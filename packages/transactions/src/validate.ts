@@ -1,0 +1,98 @@
+import { PROGRAMS } from './programs.js';
+import { ata } from './compose.js';
+import { PublicKey } from '@solana/web3.js';
+import type { DecodedMessage } from './decode.js';
+
+export type Violation = { code: string; message: string; instruction?: number };
+
+export interface Expectations {
+  user: string;
+  allowedPrograms: string[];
+  /** mints the user's own token accounts may be created for / touched */
+  mints: string[];
+  /** exact settlement transfer expected (pay flows); absent for swap/earn */
+  settlement?: { recipient: string; mint: string; units: bigint; decimals: number; reference?: string };
+  /** for direct sends */
+  directSol?: { recipient: string; lamports: bigint };
+  /** maximum lamports the user may move via system transfers (wrapping input, not fees) */
+  maxSystemTransferLamports: bigint;
+  /** Jupiter / Earn route instruction may appear at most this many times */
+  maxRouteInstructions: number;
+  /** compute unit price ceiling (micro-lamports) to prevent fee-bloat */
+  maxComputeUnitPriceMicroLamports: bigint;
+}
+
+/**
+ * Pre-signing static validation of the exact message bytes. Rejects (not warns on) anything the intent did not authorize:
+ * unknown programs, token approvals/delegates/authority changes, closing anyone else's accounts, unexpected token transfers,
+ * extra signers, fee-payer mismatch, unresolved lookup tables. Hard protocol bounds must be in the signed message.
+ */
+export function validateMessage(m: DecodedMessage, e: Expectations): Violation[] {
+  const v: Violation[] = [];
+  const push = (code: string, message: string, instruction?: number) => v.push({ code, message, instruction });
+  if (m.feePayer !== e.user) push('FEE_PAYER', 'Fee payer is not the authorizing user');
+  if (m.requiredSignatures !== 1 || m.signers[0] !== e.user) push('EXTRA_SIGNER', `Message requires ${m.requiredSignatures} signature(s); only the user may sign`);
+  if (m.unresolvedLookups.length) push('UNRESOLVED_LOOKUP', 'Address lookup tables were not resolved; cannot verify account roles');
+  const userAtas = new Set(e.mints.map((mt) => ata(new PublicKey(e.user), new PublicKey(mt)).toBase58()));
+  const userAtas22 = new Set(e.mints.map((mt) => ata(new PublicKey(e.user), new PublicKey(mt), new PublicKey(PROGRAMS.token2022)).toBase58()));
+  const isUserAta = (a: string) => userAtas.has(a) || userAtas22.has(a);
+  let routeCount = 0, settlementSeen = 0, sysLamports = 0n, solDirectSeen = 0;
+
+  for (const ix of m.instructions) {
+    if (!e.allowedPrograms.includes(ix.program)) { push('PROGRAM_NOT_ALLOWED', `Unapproved program ${ix.program}`, ix.index); continue; }
+    switch (ix.kind) {
+      case 'jupiter.route': case 'jupiter.lend': routeCount++; break;
+      case 'computeBudget': {
+        const d = ix.data;
+        if (d.length === 0) { push('COMPUTE_BUDGET', 'Empty compute budget instruction', ix.index); break; }
+        if (d[0] === 3 && d.length >= 9) { const price = Buffer.from(d).readBigUInt64LE(1); if (price > e.maxComputeUnitPriceMicroLamports) push('PRIORITY_FEE', `Compute unit price ${price} exceeds bound`, ix.index); }
+        else if (d[0] !== 2 && d[0] !== 1 && d[0] !== 4) push('COMPUTE_BUDGET', `Unexpected compute budget instruction ${d[0]}`, ix.index);
+        break;
+      }
+      case 'system.transfer': {
+        const { from, to, lamports } = ix.detail!;
+        if (from !== e.user) { push('SYSTEM_TRANSFER_SOURCE', 'System transfer not from the user', ix.index); break; }
+        const l = BigInt(lamports!);
+        if (e.directSol && to === e.directSol.recipient && l === e.directSol.lamports) { solDirectSeen++; break; }
+        if (!isUserAta(to!)) { push('SYSTEM_TRANSFER_DEST', `SOL sent to unexpected account ${to}`, ix.index); break; }
+        sysLamports += l; break;
+      }
+      case 'token.syncNative': if (!isUserAta(ix.detail!.account!)) push('SYNC_NATIVE', 'syncNative on non-user account', ix.index); break;
+      case 'token.closeAccount': {
+        const d = ix.detail!;
+        if (!isUserAta(d.account!)) push('CLOSE_ACCOUNT', `Closes account ${d.account} that is not the user's own token account`, ix.index);
+        if (d.destination !== e.user) push('CLOSE_DEST', 'Close destination is not the user', ix.index);
+        break;
+      }
+      case 'token.transferChecked': {
+        const d = ix.detail!; const s = e.settlement;
+        if (!s) { if (!isUserAta(d.dest!)) push('TRANSFER_UNEXPECTED', 'Token transfer out of the user not covered by the reviewed intent', ix.index); break; }
+        const recipAta = ata(new PublicKey(s.recipient), new PublicKey(s.mint)).toBase58();
+        const recipAta22 = ata(new PublicKey(s.recipient), new PublicKey(s.mint), new PublicKey(PROGRAMS.token2022)).toBase58();
+        const okDest = d.dest === recipAta || d.dest === recipAta22;
+        if (d.authority !== e.user) push('TRANSFER_AUTHORITY', 'Token transfer authority is not the user', ix.index);
+        if (d.mint === s.mint && okDest && BigInt(d.amount!) === s.units && Number(d.decimals) === s.decimals) {
+          settlementSeen++;
+          if (s.reference && !ix.accounts.some((a) => a.pubkey === s.reference)) push('REFERENCE_MISSING', 'Request reference is not bound into the transfer', ix.index);
+        } else push('TRANSFER_UNEXPECTED', `Unexpected token transfer of ${d.amount} (mint ${d.mint}) to ${d.dest}`, ix.index);
+        break;
+      }
+      case 'token.transfer': push('UNCHECKED_TRANSFER', 'Unchecked token transfer (no mint/decimals binding) is not permitted', ix.index); break;
+      case 'ata.createIdempotent': case 'ata.create': {
+        const d = ix.detail!;
+        const ownerOk = d.owner === e.user || (e.settlement && d.owner === e.settlement.recipient);
+        if (!ownerOk) push('ATA_OWNER', `Creates a token account for unexpected owner ${d.owner}`, ix.index);
+        if (!e.mints.includes(d.mint!)) push('ATA_MINT', `Creates a token account for unexpected mint ${d.mint}`, ix.index);
+        if (d.funder !== e.user) push('ATA_FUNDER', 'Account creation funded by someone other than the user', ix.index);
+        break;
+      }
+      case 'memo': break;
+      default: push('INSTRUCTION_NOT_ALLOWED', `Instruction ${ix.kind} is not permitted`, ix.index);
+    }
+  }
+  if (sysLamports > e.maxSystemTransferLamports) push('SYSTEM_TRANSFER_TOTAL', `User system transfers ${sysLamports} lamports exceed bound ${e.maxSystemTransferLamports}`);
+  if (routeCount > e.maxRouteInstructions) push('ROUTE_COUNT', 'Too many route instructions');
+  if (e.settlement && settlementSeen !== 1) push('SETTLEMENT_COUNT', `Expected exactly one settlement transfer, found ${settlementSeen}`);
+  if (e.directSol && solDirectSeen !== 1) push('DIRECT_SOL_COUNT', `Expected exactly one direct SOL transfer, found ${solDirectSeen}`);
+  return v;
+}

@@ -13,6 +13,6 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "esModuleInterop": true,
-    "types": []
+    "types": ["node"]
   }
 }

@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-10T22:59:41.900Z",
+  "tool": "surfpool 1.10.0 fork of mainnet via Helius",
+  "steps": [
+    {
+      "s": "funded payer (local fork only)",
+      "d": "BT3Q76TAqLpNsUE5N4ecGo8Y9EEr8oXTmGctkXWZtHAo"
+    },
+    {
+      "s": "A swap: decoded ix kinds",
+      "d": [
+        "computeBudget",
+        "ata.createIdempotent",
+        "system.transfer",
+        "token.syncNative",
+        "ata.createIdempotent",
+        "jupiter.route",
+        "token.closeAccount"
+      ]
+    },
+    {
+      "s": "A swap: violations",
+      "d": []
+    },
+    {
+      "s": "A swap: simulation",
+      "d": {
+        "ok": true,
+        "err": null,
+        "units": 225142
+      }
+    },
+    {
+      "s": "A swap: reconciled",
+      "d": {
+        "sig": "FsTnEK1mXvaQJ4nPUJU8U4EtdDFY816rGksN4L2A5LDxCdJHURifPHu4ypXCxLntGdcwxYZR7xKPZsYLNJuhS3u",
+        "status": "finalized",
+        "slot": 479976000,
+        "fee": "11814",
+        "expectedOut": "58156376",
+        "minOut": "57865595",
+        "actualOut": "58101744",
+        "solDelta": "-1001500254"
+      }
+    },
+    {
+      "s": "B pay: quote",
+      "d": {
+        "inAmount": "86834846",
+        "out": "5049817",
+        "minOut": "5024568",
+        "route": [
+          "Raydium CLMM",
+          "Byreal",
+          "PancakeSwap",
+          "1DEX"
+        ]
+      }
+    },
+    {
+      "s": "B pay: violations",
+      "d": []
+    },
+    {
+      "s": "B pay: simulation",
+      "d": {
+        "ok": true,
+        "err": null
+      }
+    },
+    {
+      "s": "B pay: reconciled",
+      "d": {
+        "sig": "2GBi26pX9s9x6phQoaSgQVWEKXqNCe9cr5DHDV3pFeMxGY7mHSpMAT7xdvL9ar8o1CEf5jaPr6t5jRjCNZygMAjq",
+        "status": "finalized",
+        "verdict": {
+          "paid": true,
+          "actualUnits": "5000000"
+        },
+        "fee": "13815",
+        "payerSurplusUsdc": "49841",
+        "minSurplusGuaranteed": "24568",
+        "solDeltaPayer": "-88337101"
+      }
+    },
+    {
+      "s": "C adversarial extra transfer: violations",
+      "d": [
+        "TRANSFER_UNEXPECTED"
+      ]
+    },
+    {
+      "s": "C replay rejected by chain",
+      "d": "rpc sendTransaction -32002: Transaction simulation failed: This transaction has already been processed"
+    }
+  ]
+}

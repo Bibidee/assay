@@ -1,0 +1,9 @@
+{
+  "error": "Error: jupiter 0: fetch failed",
+  "steps": [
+    {
+      "s": "funded payer (local fork only)",
+      "d": "35WRxNWkLtbqH8dPU5jsxTM4BuVnExowuax6ZMu5k5Ny"
+    }
+  ]
+}
