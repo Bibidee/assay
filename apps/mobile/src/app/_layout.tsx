@@ -1,62 +1,31 @@
-import '../global.css'
+import { Stack } from 'expo-router/stack'
+import { StatusBar } from 'expo-status-bar'
+import { Providers } from '@/assay/providers'
+import { useColors } from '@/assay/theme'
 
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { Tabs } from 'expo-router/js-tabs'
-import { AppProviders } from '@/features/core/data-access/app-providers'
-import { useTheme } from '@/features/shell/data-access/use-theme'
-
-export default function Layout() {
+function Inner() {
+  const c = useColors()
   return (
-    <AppProviders>
-      <AppTabs />
-    </AppProviders>
+    <>
+      <StatusBar style={c.dark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, contentStyle: { backgroundColor: c.bg } }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="token/[mint]" options={{ title: 'Inspect' }} />
+        <Stack.Screen name="pay/[id]" options={{ title: 'Pay' }} />
+        <Stack.Screen name="merchant" options={{ title: 'Merchant terminal' }} />
+        <Stack.Screen name="earn" options={{ title: 'Earn' }} />
+        <Stack.Screen name="rwa" options={{ title: 'Real-world assets' }} />
+        <Stack.Screen name="policy" options={{ title: 'Policy' }} />
+        <Stack.Screen name="watch" options={{ title: 'Watch & alerts' }} />
+        <Stack.Screen name="diagnostics" options={{ title: 'Diagnostics' }} />
+      </Stack>
+    </>
   )
 }
-
-function AppTabs() {
-  const { backgroundColor, isDark, mutedColor, tintColor } = useTheme()
-
+export default function Layout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor },
-        tabBarActiveTintColor: tintColor,
-        tabBarHideOnKeyboard: true,
-        tabBarInactiveTintColor: mutedColor,
-        tabBarStyle: {
-          backgroundColor,
-          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="(wallet)"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
-          ),
-          title: 'Wallet',
-        }}
-      />
-      <Tabs.Screen
-        name="tools"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'construct' : 'construct-outline'} size={size} />
-          ),
-          title: 'Tools',
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'settings' : 'settings-outline'} size={size} />
-          ),
-          title: 'Settings',
-        }}
-      />
-    </Tabs>
+    <Providers>
+      <Inner />
+    </Providers>
   )
 }

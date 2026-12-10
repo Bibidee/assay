@@ -1,19 +1,32 @@
 const { getDefaultConfig } = require('expo/metro-config')
-const { withUniwindConfig } = require('uniwind/metro') // make sure this import exists
+const { withUniwindConfig } = require('uniwind/metro')
 const path = require('path')
+const fs = require('fs')
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname)
 
-// Apply uniwind modifications before exporting
+// ASSAY shares the pure-TypeScript decision engine with the Worker (identical hashes/decisions on device).
+const decisionSrc = path.resolve(__dirname, '../../packages/decision/src')
+config.watchFolders = [...(config.watchFolders ?? []), decisionSrc]
+config.resolver.extraNodeModules = { ...(config.resolver.extraNodeModules ?? {}), '@assay/decision': decisionSrc }
+
+// The shared sources use NodeNext-style "./x.js" specifiers that point at "./x.ts".
+const upstream = config.resolver.resolveRequest
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName.startsWith('.') && moduleName.endsWith('.js') && context.originModulePath.startsWith(decisionSrc)) {
+    const ts = path.resolve(path.dirname(context.originModulePath), moduleName.replace(/\.js$/, '.ts'))
+    if (fs.existsSync(ts)) return { type: 'sourceFile', filePath: ts }
+  }
+  if (moduleName === '@assay/decision') return { type: 'sourceFile', filePath: path.join(decisionSrc, 'index.ts') }
+  return (upstream ?? context.resolveRequest)(context, moduleName, platform)
+}
+
 const uniwindConfig = withUniwindConfig(config, {
-  // relative path to your global.css file
   cssEntryFile: './src/global.css',
-  // optional: path to typings
   dtsFile: './src/uniwind-types.d.ts',
 })
 
-// Cache transforms per project; the machine-wide Metro cache can serve stale transforms from other projects.
 uniwindConfig.cacheStores = ({ FileStore }) => [
   new FileStore({ root: path.join(__dirname, 'node_modules', '.cache', 'metro') }),
 ]
