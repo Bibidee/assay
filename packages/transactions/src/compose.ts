@@ -84,6 +84,6 @@ export function composeDirectSol(p: { user: PublicKey; recipient: PublicKey; lam
 }
 
 /** Earn deposit/withdraw: Jupiter Lend instructions bound to the signer, composed with compute budget. */
-export function composeEarn(p: { user: PublicKey; instructions: JupInstruction[]; blockhash: string; lookupTables?: AddressLookupTableAccount[] }): Compiled {
-  return compile(p.user, p.blockhash, [ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), ...p.instructions.map(toIx)], p.lookupTables ?? []);
+export function composeEarn(p: { user: PublicKey; instructions: JupInstruction[]; blockhash: string; lookupTables?: AddressLookupTableAccount[]; extraPre?: TransactionInstruction[] }): Compiled {
+  return compile(p.user, p.blockhash, [ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), ...(p.extraPre ?? []), ...p.instructions.map(toIx)], p.lookupTables ?? []);
 }

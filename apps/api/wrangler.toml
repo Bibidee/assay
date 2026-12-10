@@ -1,0 +1,69 @@
+name = "assay-api"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+# ---- production (mainnet) ----
+[env.production]
+name = "assay-api"
+[env.production.vars]
+APP_ENV = "production"
+NETWORK = "mainnet"
+ALLOWED_WEB_ORIGINS = ""
+FLAG_SWAP = "on"
+FLAG_PAY = "on"
+FLAG_EARN = "on"
+FLAG_RWA = "on"
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "assay-prod"
+database_id = "cc18fed8-6066-4115-9005-d2d749333d18"
+migrations_dir = "../../migrations"
+[env.production.triggers]
+crons = ["*/10 * * * *"]
+
+# ---- judge (devnet) ----
+[env.judge]
+name = "assay-api-judge"
+[env.judge.vars]
+APP_ENV = "judge"
+NETWORK = "devnet"
+ALLOWED_WEB_ORIGINS = ""
+FLAG_SWAP = "off"   # no Jupiter/Lend liquidity on devnet: not claimed
+FLAG_PAY = "on"
+FLAG_EARN = "off"
+FLAG_RWA = "off"
+[[env.judge.d1_databases]]
+binding = "DB"
+database_name = "assay-judge"
+database_id = "ac598a24-f6e4-459a-81db-8fe9a17bad1a"
+migrations_dir = "../../migrations"
+[env.judge.triggers]
+crons = ["*/15 * * * *"]
+
+# Secrets (set with `wrangler secret put <NAME> --env <env>`; never committed):
+# COINGECKO_API_KEY, JUPITER_API_KEY, HELIUS_API_KEY, SESSION_SIGNING_SECRET, FCM_PROJECT_ID (optional), FCM_SERVICE_ACCOUNT_JSON (optional)
+
+# ---- local test only (never deployed): isolated D1, private Surfpool fork RPC ----
+[env.test]
+name = "assay-api-test"
+[env.test.vars]
+APP_ENV = "test"
+NETWORK = "fork"
+ALLOWED_WEB_ORIGINS = ""
+FLAG_SWAP = "on"
+FLAG_PAY = "on"
+FLAG_EARN = "on"
+FLAG_RWA = "on"
+FORK_RPC_URL = "http://127.0.0.1:8899"
+TEST_CG_BASE = "http://127.0.0.1:8788/cg"
+TEST_JUP_BASE = "http://127.0.0.1:8788/jup"
+[[env.test.d1_databases]]
+binding = "DB"
+database_name = "assay-test-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../migrations"

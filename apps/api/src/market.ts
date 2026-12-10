@@ -1,0 +1,76 @@
+import { DEFAULT_HARD, DEFAULT_SOFT, ablate, evaluate, formatScaled, type Intent } from '@assay/decision';
+import { rwaSolanaTokens } from '@assay/adapters';
+import type { Env } from './env.js';
+import { flagOn, network } from './env.js';
+import { clients, gatherEvidence, memo } from './services.js';
+import { HttpError, isAddress } from './util.js';
+
+type Cl = ReturnType<typeof clients>;
+const attribution = 'Data provided by CoinGecko';
+
+export async function discover(c: Cl, kind: string, page: number) {
+  const r = await memo(`disc:${kind}:${page}`, 30_000, () => (kind === 'new' ? c.cg.newPools(page) : kind === 'established' ? c.cg.topPools(page) : c.cg.trendingPools('1h', page)));
+  return { kind, page, scope: 'Solana pools (CoinGecko onchain)', fetchedAtMs: r.meta.fetchedAtMs, rankingBasis: kind === 'new' ? 'pool_created_at (most recent first, provider order)' : kind === 'established' ? 'provider default: pools by liquidity/volume' : 'provider trending_pools metric (1h)', pools: r.pools, attribution };
+}
+
+export async function search(c: Cl, q: string) {
+  q = String(q);
+  if (isAddress(q)) { const [info, pools] = await Promise.all([memo(`info:${q}`, 300_000, () => c.cg.tokenInfo(q)).catch(() => null), memo(`pools:${q}`, 60_000, () => c.cg.tokenPools(q)).catch(() => null)]); return { candidates: info?.info ? [{ ...info.info, poolCount: pools?.pools.length ?? 0 }] : [], note: info?.info ? undefined : 'No CoinGecko record; verify the mint on-chain before any action', attribution }; }
+  if (q.length < 2 || q.length > 64) throw new HttpError(400, 'BAD_QUERY', 'Query must be 2–64 characters');
+  const r = await memo(`s:${q.toLowerCase()}`, 60_000, () => c.cg.searchPools(q));
+  // Duplicate tickers are never auto-resolved: each candidate carries chain, mint and pool context.
+  const seen = new Map<string, any>();
+  for (const p of r.pools) { const mint = p.baseMint; if (!mint) continue; const cur = seen.get(mint); if (!cur || BigInt(p.reserveUsdE18 ?? '0') > BigInt(cur.bestPoolReserveUsdE18 ?? '0')) seen.set(mint, { chain: 'solana', mint, pairName: p.name, bestPool: p.address, bestPoolReserveUsdE18: p.reserveUsdE18, dex: p.dex, createdAt: p.createdAt }); }
+  return { candidates: [...seen.values()], requiresExplicitSelection: seen.size > 1, attribution };
+}
+
+/** Evidence card: every dimension reports pass/fail/unknown with metric + threshold + observation time. */
+export async function inspect(env: Env, c: Cl, mint: string, amountUnits?: string) {
+  if (!isAddress(mint)) throw new HttpError(400, 'BAD_MINT', 'Invalid mint');
+  await c.rpc.assertChain();
+  const { evidence, gaps } = await gatherEvidence(env, c, [mint], { holders: true });
+  const f = evidence.mintFacts[mint];
+  const info = await memo(`info:${mint}`, 300_000, () => c.cg.tokenInfo(mint)).catch(() => null);
+  const pools = await memo(`pools:${mint}`, 60_000, () => c.cg.tokenPools(mint)).catch(() => null);
+  const px = evidence.prices[0]; const liq = evidence.liquidity.find((l) => l.mint === mint && l.poolAddress) ?? evidence.liquidity.find((l) => l.mint === mint); const hold = evidence.holders[0]; const sec = evidence.security[0];
+  const dim = (name: string, outcome: 'pass' | 'fail' | 'unknown', detail: string, extra: object = {}) => ({ name, outcome, detail, ...extra });
+  const dims = [
+    f ? dim('identity', f.extensions.some((e) => DEFAULT_HARD.blockedTokenExtensions.includes(e)) ? 'fail' : 'pass', `On-chain mint verified; program ${f.tokenProgram.slice(0, 6)}…, ${f.decimals} decimals${f.extensions.length ? ', extensions: ' + f.extensions.join(',') : ''}.`, { tokenProgram: f.tokenProgram, decimals: f.decimals, extensions: f.extensions, mintAuthority: f.mintAuthority, freezeAuthority: f.freezeAuthority }) : dim('identity', 'unknown', 'Mint could not be verified on-chain.'),
+    liq?.reserveUsdE18 ? dim('liquidity', BigInt(liq.reserveUsdE18) >= BigInt(DEFAULT_SOFT.minReserveUsdE18) ? 'pass' : 'fail', `Provider-reported reserve $${formatScaled(BigInt(liq.reserveUsdE18), 18, 0)} (reserve is not executable depth).`, { metric: 'reserve_usd', observedAtMs: liq.fetchedAtMs, pool: liq.poolAddress, dex: liq.dex }) : dim('liquidity', 'unknown', 'No provider liquidity data.'),
+    liq?.volume24hUsdE18 ? dim('activity', BigInt(liq.volume24hUsdE18) >= BigInt(DEFAULT_SOFT.minVolume24hUsdE18) ? 'pass' : 'fail', `24h volume $${formatScaled(BigInt(liq.volume24hUsdE18), 18, 0)}; buys ${liq.buys24h ?? '?'}, sells ${liq.sells24h ?? '?'}. Not a guarantee of organic volume.`, { metric: 'volume24h_usd', observedAtMs: liq.fetchedAtMs }) : dim('activity', 'unknown', 'No activity data.'),
+    hold?.top10PctBps !== undefined ? dim('concentration', hold.top10PctBps <= DEFAULT_SOFT.maxTop10HolderBps ? 'pass' : 'fail', `Top-10 holders: ${(hold.top10PctBps / 100).toFixed(1)}%. Concentration is not fraud and known pools/escrow may be included.`, { metric: 'top10_pct_bps', observedAtMs: hold.fetchedAtMs }) : dim('concentration', 'unknown', 'Holder data unavailable.'),
+    sec ? dim('security', sec.mintAuthorityPresent || sec.freezeAuthorityPresent ? 'fail' : 'pass', `Provider: mint authority ${sec.mintAuthorityPresent === undefined ? 'unknown' : sec.mintAuthorityPresent ? 'present' : 'none'}, freeze authority ${sec.freezeAuthorityPresent === undefined ? 'unknown' : sec.freezeAuthorityPresent ? 'present' : 'none'}. Absence of flags is not safety.`, { gtScore: sec.gtScore, gtVerified: sec.gtVerified, observedAtMs: sec.fetchedAtMs }) : dim('security', 'unknown', 'No provider security data.'),
+  ];
+  // Size ladder (measured quotes only, capped) when amount given and swaps available.
+  let ladder: any[] | undefined;
+  if (amountUnits && flagOn(env, 'SWAP') && f) {
+    ladder = [];
+    for (const mult of [1n, 2n, 5n]) {
+      const amt = (BigInt(amountUnits) * mult).toString();
+      try { const q = await c.jup.order({ inputMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', outputMint: mint, amount: amt }); ladder.push({ multiple: Number(mult), inUnits: amt, outUnits: q.quote.outAmount, priceImpactBps: q.quote.priceImpactBps, route: q.quote.route, fetchedAtMs: q.quote.fetchedAtMs }); } catch { ladder.push({ multiple: Number(mult), unavailable: true }); }
+    }
+  }
+  return { mint, network: network(env), name: info?.info?.name, symbol: info?.info?.symbol, imageUrl: info?.info?.imageUrl, priceUsdE18: px?.priceE18, priceFetchedAtMs: px?.fetchedAtMs, pools: pools?.pools.slice(0, 5), dimensions: dims, sizeLadderUsdcIn: ladder, gaps, disclaimer: 'Starting point for due diligence; not investment advice. Eligibility describes policy at observation time, not a prediction.', attribution };
+}
+
+export async function rwa(env: Env, c: Cl) {
+  if (!flagOn(env, 'RWA')) return { enabled: false, reason: 'RWA discovery is only available on the mainnet build', attribution };
+  const [markets, issuers] = await Promise.all([memo('rwa:m', 120_000, () => c.cg.rwaMarkets()), memo('rwa:i', 600_000, () => c.cg.rwaIssuers())]);
+  return { enabled: true, assets: markets.assets.slice(0, 100), issuers: issuers.issuers, note: 'A token is not direct ownership of the underlying instrument. Mapping is by verified Solana mint from the issuer endpoint.', attribution };
+}
+
+export async function rwaIssuerSolana(c: Cl, issuerId: string) {
+  const r = await memo(`rwai:${issuerId}`, 600_000, () => c.cg.rwaIssuer(issuerId));
+  const tokens = rwaSolanaTokens(r.issuer);
+  return { issuer: { id: r.issuer.id, name: r.issuer.name, marketCap: r.issuer.market_cap }, solanaTokens: tokens.slice(0, 200), count: tokens.length, attribution };
+}
+
+export async function wallet(env: Env, c: Cl, address: string) {
+  if (!isAddress(address)) throw new HttpError(400, 'BAD_ADDRESS', 'Invalid address');
+  await c.rpc.assertChain();
+  const [sol, toks, cg, pnl] = await Promise.all([c.rpc.solBalance(address), c.rpc.tokenBalances(address), network(env) === 'mainnet' ? c.cg.walletBalances(address).catch(() => null) : Promise.resolve(null), network(env) === 'mainnet' ? c.cg.walletPnl(address).catch(() => null) : Promise.resolve(null)]);
+  const priced = new Map<string, any>((cg?.balances ?? []).map((b: any) => [b.address, b]));
+  const holdings = toks.filter((t) => t.amount !== '0').map((t) => { const p = priced.get(t.mint); return { mint: t.mint, units: t.amount, decimals: t.decimals, tokenProgram: t.tokenProgram, symbol: p?.symbol, valueUsd: p?.value_usd ?? null, priceUsd: p?.price_usd ?? null, valueStatus: p ? 'reference' : 'unquoted' }; });
+  return { address, network: network(env), solLamports: sol.toString(), holdings, referenceValueUsd: cg?.totalUsd ?? null, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
+}
+void evaluate; void ablate; void ({} as Intent);

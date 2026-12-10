@@ -1,0 +1,365 @@
+{
+  "date": "2026-12-10T23:10:27.712Z",
+  "api": "local workerd + local D1 (test env)",
+  "fork": "surfpool 1.10.0 mainnet fork",
+  "steps": [
+    {
+      "s": "auth: login ok; nonce replay rejected",
+      "d": {
+        "replay": 401,
+        "code": "NONCE_REUSED"
+      }
+    },
+    {
+      "s": "auth: unknown challenge rejected",
+      "d": "BAD_CHALLENGE"
+    },
+    {
+      "s": "auth: forged token rejected",
+      "d": 401
+    },
+    {
+      "s": "inspect USDC",
+      "d": [
+        "identity:pass",
+        "liquidity:pass",
+        "activity:pass",
+        "concentration:pass",
+        "security:fail"
+      ]
+    },
+    {
+      "s": "inspect JUP",
+      "d": [
+        "identity:pass",
+        "liquidity:pass",
+        "activity:pass",
+        "concentration:pass",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap intent decision",
+      "d": {
+        "status": "eligible",
+        "reasons": [
+          "OK:pass"
+        ],
+        "ablation": {
+          "withoutCoinGecko": {
+            "status": "unknown",
+            "degraded": [
+              "PRICE_UNAVAILABLE",
+              "PRICE_UNAVAILABLE",
+              "LIQUIDITY_UNAVAILABLE",
+              "CONCENTRATION_UNAVAILABLE",
+              "MARKET_EVIDENCE_REQUIRED"
+            ]
+          }
+        },
+        "gap": 188
+      }
+    },
+    {
+      "s": "idempotency conflict",
+      "d": "IDEMPOTENCY_CONFLICT"
+    },
+    {
+      "s": "swap prepare",
+      "d": {
+        "status": 200,
+        "prepared": true,
+        "digest": "9cf8bb785f40f67e37bbb7bf841900294dc17e388dd0b32576c5fc07366fa4b8",
+        "effects": {
+          "maxSolDebitLamports": "513000000",
+          "maxInUnits": "500000000",
+          "minOutUnits": "148565732",
+          "unitsConsumed": 117408,
+          "instructions": [
+            "computeBudget",
+            "ata.createIdempotent",
+            "system.transfer",
+            "token.syncNative",
+            "ata.createIdempotent",
+            "jupiter.route",
+            "token.closeAccount"
+          ]
+        }
+      }
+    },
+    {
+      "s": "swap submit",
+      "d": {
+        "signature": "ZwsvUSR2cBPymtGRaWtZ3LZspNJgCUSjG3e6T2gsQPBaHK4dJ6PFBvyiMgszF6xSmpx6oRbjmsPNZGRUr4aoxeH",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "swap duplicate submit is idempotent",
+      "d": {
+        "signature": "ZwsvUSR2cBPymtGRaWtZ3LZspNJgCUSjG3e6T2gsQPBaHK4dJ6PFBvyiMgszF6xSmpx6oRbjmsPNZGRUr4aoxeH",
+        "state": "submitted",
+        "duplicate": true
+      }
+    },
+    {
+      "s": "swap reconciled",
+      "d": {
+        "signature": "ZwsvUSR2cBPymtGRaWtZ3LZspNJgCUSjG3e6T2gsQPBaHK4dJ6PFBvyiMgszF6xSmpx6oRbjmsPNZGRUr4aoxeH",
+        "network": "fork",
+        "status": "finalized",
+        "slot": 479979171,
+        "feeLamports": "7012",
+        "tokenDeltas": [
+          {
+            "owner": "AoQRgbiBF8NFhPo4RxpPorv6UuJFqWzPALkoMLzWhxCo",
+            "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+            "delta": "149312293",
+            "decimals": 6
+          }
+        ],
+        "source": "rpc-chain-data"
+      }
+    },
+    {
+      "s": "policy relaxed by user (soft only)",
+      "d": {
+        "max": 300
+      }
+    },
+    {
+      "s": "merchant request",
+      "d": {
+        "id": "d56a71c9-936b-4c6b-a1fc-dfaf02be4691",
+        "link": "assay://pay/06a407b3bfae77e2da03bdea"
+      }
+    },
+    {
+      "s": "public request view (no merchant private data)",
+      "d": [
+        "publicId",
+        "network",
+        "recipient",
+        "mint",
+        "decimals",
+        "units",
+        "reference",
+        "referenceAmount",
+        "purpose",
+        "status",
+        "expiresAt"
+      ]
+    },
+    {
+      "s": "pay intent decision",
+      "d": {
+        "status": "eligible",
+        "premium": {
+          "grossCommittedV18": "5122303393647095509",
+          "settlementV18": "4999125977272104670",
+          "grossPremiumBps": 246,
+          "expectedNetCostV18": "5081796475678455100",
+          "expectedPremiumBps": 165,
+          "worstCaseNetCostV18": "5106994070254297416",
+          "worstCasePremiumBps": 216,
+          "expectedSurplusUnits": "40514",
+          "minSurplusUnits": "15312"
+        },
+        "reasons": [
+          "OK"
+        ],
+        "search": [
+          {
+            "inAmount": "86223458",
+            "minOut": "4967819",
+            "outAmount": "4992782"
+          },
+          {
+            "inAmount": "87042350",
+            "minOut": "5015312",
+            "outAmount": "5040514"
+          }
+        ]
+      }
+    },
+    {
+      "s": "pay prepare",
+      "d": {
+        "prepared": true,
+        "effects": {
+          "maxSolDebitLamports": "100036884",
+          "settlement": {
+            "recipient": "6GtgCohfWe74WyUGaNR4txJqZVnfeWKgLXBka49tnMst",
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "units": "5000000"
+          },
+          "maxInUnits": "87036884",
+          "minOutUnits": "5014815",
+          "unitsConsumed": 161575,
+          "instructions": [
+            "computeBudget",
+            "ata.createIdempotent",
+            "system.transfer",
+            "token.syncNative",
+            "ata.createIdempotent",
+            "jupiter.route",
+            "token.closeAccount",
+            "ata.createIdempotent",
+            "token.transferChecked"
+          ]
+        }
+      }
+    },
+    {
+      "s": "merchant status before payment",
+      "d": {
+        "status": "waiting"
+      }
+    },
+    {
+      "s": "tampered message rejected before broadcast",
+      "d": "MESSAGE_CHANGED"
+    },
+    {
+      "s": "pay submit",
+      "d": {
+        "signature": "64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "merchant status after payment (verified from chain)",
+      "d": {
+        "status": "paid",
+        "signature": "64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu",
+        "finality": "finalized"
+      }
+    },
+    {
+      "s": "payer reconciliation",
+      "d": {
+        "signature": "64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu",
+        "network": "fork",
+        "status": "finalized",
+        "slot": 479979182,
+        "feeLamports": "9024",
+        "tokenDeltas": [
+          {
+            "owner": "AoQRgbiBF8NFhPo4RxpPorv6UuJFqWzPALkoMLzWhxCo",
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "delta": "40015",
+            "decimals": 6
+          },
+          {
+            "owner": "6GtgCohfWe74WyUGaNR4txJqZVnfeWKgLXBka49tnMst",
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "delta": "5000000",
+            "decimals": 6
+          }
+        ],
+        "verdict": {
+          "paid": true,
+          "actualUnits": "5000000"
+        },
+        "source": "rpc-chain-data"
+      }
+    },
+    {
+      "s": "public receipt",
+      "d": {
+        "network": "fork",
+        "signature": "64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu",
+        "slot": 479979182,
+        "finality": "finalized",
+        "feeLamports": "9024",
+        "deltas": [
+          {
+            "owner": "6GtgCohfWe74WyUGaNR4txJqZVnfeWKgLXBka49tnMst",
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "delta": "5000000",
+            "decimals": 6
+          }
+        ],
+        "explorer": "https://explorer.solana.com/tx/64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu?cluster=devnet",
+        "note": "Verified from chain data"
+      }
+    },
+    {
+      "s": "policy patch (unknown keys ignored)",
+      "d": {
+        "max": 300
+      }
+    },
+    {
+      "s": "earn markets",
+      "d": {
+        "n": 8,
+        "sample": {
+          "id": 9,
+          "shareToken": "7GxATsNMnaC88vdwd2t3mwrFuQwwGvmYPrUQ4D6FotXk",
+          "symbol": "jlJupUSD",
+          "asset": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+          "assetSymbol": "JupUSD",
+          "decimals": 6,
+          "supplyRateBps": 418,
+          "rewardsRateBps": 24,
+          "totalRateBps": 442,
+          "totalAssets": "35046349185067",
+          "convertToAssets": "1052229",
+          "assetPriceUsd": "0.999345486812",
+          "assetCoingeckoId": "jupusd"
+        }
+      }
+    },
+    {
+      "s": "earn deposit prepare",
+      "d": {
+        "prepared": true,
+        "rateBps": 325
+      }
+    },
+    {
+      "s": "earn submit",
+      "d": {
+        "signature": "4Pz9oDG5DZo94X64CCZAwyGRDRWmjhEfcpLzgrgH7aBfeH4qr1QTNPYfd5j4569CZwKf2rGsRyWEzpSkNmksucVb",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "earn deposit reconciled: asset debit + share credit from chain data",
+      "d": {
+        "signature": "4Pz9oDG5DZo94X64CCZAwyGRDRWmjhEfcpLzgrgH7aBfeH4qr1QTNPYfd5j4569CZwKf2rGsRyWEzpSkNmksucVb",
+        "network": "fork",
+        "status": "finalized",
+        "slot": 479979191,
+        "feeLamports": "5000",
+        "tokenDeltas": [
+          {
+            "owner": "AoQRgbiBF8NFhPo4RxpPorv6UuJFqWzPALkoMLzWhxCo",
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "delta": "-10000000",
+            "decimals": 6
+          },
+          {
+            "owner": "AoQRgbiBF8NFhPo4RxpPorv6UuJFqWzPALkoMLzWhxCo",
+            "mint": "9BEcn9aPEmhSPbPQeFGjidRiEKki46fVQDyPpSQXPA2D",
+            "delta": "9321949",
+            "decimals": 6
+          }
+        ],
+        "source": "rpc-chain-data"
+      }
+    },
+    {
+      "s": "earn positions API (reads live mainnet, not the fork: expected empty)",
+      "d": {
+        "fetchedAtMs": 1796944236701,
+        "positions": [],
+        "source": "protocol-state"
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{ "name": "@assay/api", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": { "dev": "wrangler dev", "deploy:prod": "wrangler deploy --env production", "deploy:judge": "wrangler deploy --env judge" },
+  "dependencies": { "@assay/decision": "*", "@assay/adapters": "*", "@assay/transactions": "*", "@solana/web3.js": "^1.98.0", "bs58": "^6.0.0" },
+  "devDependencies": { "wrangler": "^4.0.0", "@cloudflare/workers-types": "^4.20250101.0" } }

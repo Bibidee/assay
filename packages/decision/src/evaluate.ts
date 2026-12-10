@@ -4,6 +4,9 @@ import { DEFAULT_HARD } from './defaults.js';
 import type { Decision, EvidenceSet, HardInvariants, Intent, LiquidityObservation, Observation, PriceObservation, Quote, Reason, SoftPolicy, Status } from './types.js';
 import { TOKEN_2022_PROGRAM, USDC_MAINNET, WSOL_MINT } from './types.js';
 
+/** Canonical, deeply liquid mints whose identity is allowlisted; pool-level evidence is not required (price still is). */
+export const CANONICAL_LIQUID = new Set<string>([WSOL_MINT, USDC_MAINNET, 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
+
 export interface EvaluateInput {
   intent: Intent;
   quote?: Quote;
@@ -15,8 +18,6 @@ export interface EvaluateInput {
   acknowledged?: string[];
 }
 
-/** Canonical, deeply liquid mints whose identity is allowlisted; pool-level evidence is not required (price still is). */
-export const CANONICAL_LIQUID = new Set<string>([WSOL_MINT, USDC_MAINNET, 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
 const fresh = (o: { expiresAtMs: number }, nowMs: number) => o.expiresAtMs > nowMs;
 
 function latest<T extends Observation>(obs: T[], mint: string, now: number): { o?: T; stale?: T } {
@@ -48,8 +49,10 @@ export function evaluate(inp: EvaluateInput): Decision {
     if (f.tokenProgram !== a.tokenProgram) add({ code: 'TOKEN_PROGRAM_MISMATCH', kind: 'hard', outcome: 'fail', message: `${label}: token program mismatch.` });
     const bad = f.extensions.filter((e) => hard.blockedTokenExtensions.includes(e));
     if (bad.length) add({ code: 'UNSUPPORTED_EXTENSION', kind: 'hard', outcome: 'fail', message: `${label}: unsupported Token-2022 extension(s): ${bad.join(', ')}.`, observed: bad.join(',') });
-    if (f.freezeAuthority && !policy.allowFreezeAuthority) add({ code: 'FREEZE_AUTHORITY', kind: 'soft', outcome: 'fail', message: `${label}: a freeze authority exists and can freeze your balance.`, observed: f.freezeAuthority });
-    if (f.mintAuthority && !policy.allowMintAuthority) add({ code: 'MINT_AUTHORITY', kind: 'soft', outcome: 'fail', message: `${label}: a mint authority exists and can inflate supply.`, observed: f.mintAuthority });
+    const canonical = CANONICAL_LIQUID.has(a.mint);
+    if (canonical && (f.freezeAuthority || f.mintAuthority)) add({ code: 'OK', kind: 'info', outcome: 'pass', message: `${label}: issuer-controlled stablecoin — the issuer can freeze balances or mint supply. Accepted for canonical mints; disclosed, not hidden.` });
+    if (!canonical && f.freezeAuthority && !policy.allowFreezeAuthority) add({ code: 'FREEZE_AUTHORITY', kind: 'soft', outcome: 'fail', message: `${label}: a freeze authority exists and can freeze your balance.`, observed: f.freezeAuthority });
+    if (!canonical && f.mintAuthority && !policy.allowMintAuthority) add({ code: 'MINT_AUTHORITY', kind: 'soft', outcome: 'fail', message: `${label}: a mint authority exists and can inflate supply.`, observed: f.mintAuthority });
   };
   checkAsset(intent.input, 'Input token');
   if (intent.output) checkAsset(intent.output, 'Output token');
@@ -65,7 +68,8 @@ export function evaluate(inp: EvaluateInput): Decision {
       const age = nowMs - q.fetchedAtMs;
       const maxAge = Math.min(policy.maxQuoteAgeMs, hard.maxQuoteAgeMs);
       if (q.expiresAtMs <= nowMs || age > maxAge) add({ code: 'QUOTE_EXPIRED', kind: 'hard', outcome: 'fail', message: `Quote is ${Math.round(age / 1000)}s old (limit ${Math.round(maxAge / 1000)}s) or past provider expiry.`, observed: String(age), threshold: String(maxAge) });
-      if (q.inMint !== intent.input.mint || (intent.output && q.outMint !== intent.output.mint)) add({ code: 'QUOTE_MINT_MISMATCH', kind: 'hard', outcome: 'fail', message: 'Quote mints do not match the reviewed intent.' });
+      const nm = (x: string) => (x === 'SOL' ? WSOL_MINT : x);
+      if (q.inMint !== nm(intent.input.mint) || (intent.output && q.outMint !== nm(intent.output.mint))) add({ code: 'QUOTE_MINT_MISMATCH', kind: 'hard', outcome: 'fail', message: 'Quote mints do not match the reviewed intent.' });
       const bad = hard.allowedRoutePrograms.length ? q.routePrograms.filter((p) => !hard.allowedRoutePrograms.includes(p)) : [];
       if (bad.length) add({ code: 'ROUTE_PROGRAM_NOT_ALLOWED', kind: 'hard', outcome: 'fail', message: `Route uses non-approved program(s): ${bad.join(', ')}.`, observed: bad.join(',') });
       if (intent.operation === 'pay-any-token' && BigInt(q.minOutAmount) < parseUnits(intent.amountUnits)) add({ code: 'MIN_OUT_BELOW_SETTLEMENT', kind: 'hard', outcome: 'fail', message: 'Guaranteed minimum output does not cover the exact settlement amount; atomic settlement is not possible on this route.' });
