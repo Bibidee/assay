@@ -1,0 +1,17 @@
+{
+  "name": "assay",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ASSAY — native Solana financial operating system for Seeker (CoinGecko × Solana)",
+  "license": "MIT",
+  "workspaces": ["packages/*", "apps/api"],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -b packages/decision packages/adapters packages/transactions packages/contracts apps/api",
+    "secret-scan": "node scripts/secret-scan.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

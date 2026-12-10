@@ -1,0 +1,41 @@
+// ASSAY app config. APP_ENV selects the production (mainnet) or judge (devnet) build identity.
+const APP_ENV = process.env.APP_ENV || 'production';
+if (!['production', 'judge'].includes(APP_ENV)) throw new Error(`Unsupported APP_ENV: ${APP_ENV}`);
+const judge = APP_ENV === 'judge';
+
+module.exports = {
+  expo: {
+    name: judge ? 'ASSAY Judge (devnet)' : 'ASSAY',
+    slug: 'assay-seeker',
+    scheme: judge ? 'assay-judge' : 'assay',
+    version: '0.1.0',
+    orientation: 'portrait',
+    userInterfaceStyle: 'automatic',
+    icon: './assets/images/icon.png',
+    android: {
+      package: judge ? 'app.assay.seeker.judge' : 'app.assay.seeker',
+      versionCode: 1,
+      adaptiveIcon: {
+        backgroundColor: '#142539',
+        backgroundImage: './assets/images/android-icon-background.png',
+        foregroundImage: './assets/images/android-icon-foreground.png',
+        monochromeImage: './assets/images/android-icon-monochrome.png',
+      },
+      blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW'],
+      predictiveBackGestureEnabled: false,
+      allowBackup: false,
+    },
+    experiments: { reactCompiler: true, typedRoutes: true },
+    plugins: [
+      ['expo-dev-client', { showMenuAtLaunch: false, skipOnboarding: true }],
+      'expo-router',
+      ['expo-splash-screen', { android: { image: './assets/images/splash-icon.png', imageWidth: 76 }, backgroundColor: '#142539' }],
+      'expo-status-bar',
+      'expo-font',
+    ],
+    extra: {
+      appEnv: APP_ENV,
+      apiBaseUrl: process.env.API_BASE_URL || (judge ? 'https://assay-judge.example.invalid' : 'https://assay-api.example.invalid'),
+    },
+  },
+};
