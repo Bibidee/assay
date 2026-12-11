@@ -32,6 +32,9 @@ module.exports = {
       ['expo-splash-screen', { android: { image: './assets/images/splash-icon.png', imageWidth: 76 }, backgroundColor: '#142539' }],
       'expo-status-bar',
       'expo-font',
+      './plugins/withReleaseSigning',
+      ['expo-camera', { cameraPermission: 'ASSAY uses the camera only to scan payment QR codes.', recordAudioAndroidPermission: false }],
+      'expo-secure-store',
     ],
     extra: {
       appEnv: APP_ENV,
