@@ -8,7 +8,7 @@
 | test | local only | local | private Surfpool fork | test hooks (never deployed) |
 
 ## Secrets (Worker secrets, never in Git)
-`COINGECKO_API_KEY`, `JUPITER_API_KEY`, `HELIUS_API_KEY`, `SESSION_SIGNING_SECRET` (independent random per env), optional FCM credentials.
+`COINGECKO_API_KEY`, `JUPITER_API_KEY`, `HELIUS_API_KEY`, `SESSION_SIGNING_SECRET` (independent random per env), `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON` (set on both Workers; service account `assay-fcm-sender@assay-seeker-fcm`, role `firebasecloudmessaging.admin`; rotate the key in Google Cloud IAM and re-run `wrangler secret put`). Migration 0004 adds `push_log` (dedupe), a device token index and `kv_cache` (shared provider-evidence cache, pruned by the cron).
 ```
 cd apps/api
 npx wrangler secret put COINGECKO_API_KEY --env production   # repeat per secret and for --env judge

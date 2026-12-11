@@ -4,12 +4,14 @@ Every item is labelled with its network. Nothing here is a mainnet confirmation;
 
 | What | How to reproduce | Network | Result |
 |---|---|---|---|
-| Unit, contract, adversarial and SQL-guard tests | `npx vitest run` | none | 55 pass (decision 32, transactions 15, API guard 4, contracts 4) |
+| Unit, contract, adversarial and SQL-guard tests | `npx vitest run` | none | 80 pass (decision, transactions incl. movements, API attempt/reference/review guards, requests, push, evidence cache, contracts, paylink) |
 | Surfpool swap + atomic exact settlement spike | `tests/fork/spike-swap-pay.ts` | private mainnet fork | `evidence/fork/spike-swap-pay.json` |
 | Worker e2e: auth, inspect, swap, atomic pay, merchant verification, tamper/replay/idempotency, Earn deposit | `tests/fork/e2e-api.ts` | private mainnet fork | `evidence/fork/e2e-api.json` |
-| Worker e2e: revision guard, SOL and USDC direct pay, fork receipts, bill split, Earn deposit + withdraw | `tests/fork/e2e-extra.ts` | private mainnet fork | `evidence/fork/e2e-extra.json` |
+| Worker e2e: revision guard, SOL and USDC direct pay, fork receipts, bill split sync, round-up from verified payment, duplicate-request refusal, unrelated-signature not verified, Earn deposit + withdraw | `tests/fork/e2e-extra.ts` | private mainnet fork | `evidence/fork/e2e-extra.json` |
 | CoinGecko ablation, 30 live mints | `tests/eval/coingecko-ablation.mts` | mainnet reads only | `evidence/coingecko/` |
-| Worker CPU / D1 / latency | Cloudflare GraphQL analytics + client probe | production | `evidence/deployed/performance-2026-12-11.md` |
+| Worker CPU / D1 / latency, before and after the D1 evidence cache | Cloudflare GraphQL analytics + `tests/perf/*` | production | `evidence/deployed/performance-2026-12-11.md`, `...-after.md` (target not met) |
+| RWA execution attempt | `tests/fork/e2e-rwa.ts` | private mainnet fork | `evidence/fork/e2e-rwa.json`: not executed; every candidate was blocked or unknown by policy |
+| FCM provider authentication and invalid-token response | `validate_only` call with the service account | Firebase project | verified; device delivery not verified |
 | Deployed smoke tests | `tests/fork/smoke-deployed.ts` | production / devnet | `evidence/deployed/` |
 | APK verification (certs, permissions, secret scan) | see `docs/RELEASE.md` | n/a | `evidence/release/` |
 | UI previews | `tests/ui/*` | **fixtures, browser only** | `evidence/ui-preview/` (not device evidence) |

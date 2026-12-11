@@ -12,7 +12,7 @@ Status: **not submitted, not approved.** Nothing here claims publication.
 2. Funding: dApp Store mints and storage cost small amounts of SOL (and Arweave/storage credits) from the owner's wallet. No spend was made.
 3. Publisher portal account/KYC-style verification if the portal requires it.
 4. Listing assets: 512×512 icon, 1200×600 banner, ≥4 genuine screenshots from an installed build (not yet captured: no device here), short/long description.
-5. Hosted privacy policy and ToS URLs, support email, license URL (MIT, in repo).
+5. Hosted privacy policy and ToS URLs (the GitHub-rendered pages of `docs/PRIVACY.md` / `docs/TERMS.md` on the public repository work without owning a domain; a registered domain is optional and would also give wallets a verifiable app identity), support email, license URL (MIT, in repo).
 6. Final release APK built against the production Worker URL and signed with the release keystore; record its SHA-256.
 
 ## Config to add once identity exists
