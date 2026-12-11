@@ -55,4 +55,5 @@ export class Jupiter {
   async earnPositions(user: string) { const { data, meta } = await this.req<Obj[]>(`/lend/v1/earn/positions?users=${user}`); return { positions: data, meta }; }
   async earnDepositInstructions(p: { asset: string; signer: string; amount: string }) { const { data, meta } = await this.req<{ instructions: JupInstruction[] }>('/lend/v1/earn/deposit-instructions', { method: 'POST', body: p }); return { instructions: data.instructions, meta }; }
   async earnWithdrawInstructions(p: { asset: string; signer: string; amount: string }) { const { data, meta } = await this.req<{ instructions: JupInstruction[] }>('/lend/v1/earn/withdraw-instructions', { method: 'POST', body: p }); return { instructions: data.instructions, meta }; }
+  async earnRedeemInstructions(p: { asset: string; signer: string; shares: string }) { const { data, meta } = await this.req<{ instructions: JupInstruction[] }>('/lend/v1/earn/redeem-instructions', { method: 'POST', body: p }); return { instructions: data.instructions, meta }; }
 }

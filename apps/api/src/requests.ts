@@ -45,7 +45,7 @@ export async function requestStatus(env: Env, c: Cl, s: Session, id: string) {
       // Atomic: request status, receipt and the matching group share change together or not at all.
       await env.DB.batch([
         env.DB.prepare("UPDATE payment_requests SET status='paid', paid_signature=? WHERE id=? AND status IN ('open','expired')").bind(si.signature, id),
-        env.DB.prepare('INSERT INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,request_id,public,created_at) VALUES (?,?,?,?,?,?,?,?,1,?) ON CONFLICT(network,signature) DO UPDATE SET public=1, request_id=excluded.request_id, finality=excluded.finality').bind(rid(), network(env), si.signature, rec.slot ?? null, rec.status, rec.feeLamports?.toString() ?? null, JSON.stringify(rec.tokenDeltas.filter((d) => d.owner === r.recipient), (_, x) => (typeof x === 'bigint' ? x.toString() : x)), id, now()),
+        env.DB.prepare('INSERT INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,request_id,public,created_at) VALUES (?,?,?,?,?,?,?,?,1,?) ON CONFLICT(network,signature) DO UPDATE SET public=1, request_id=excluded.request_id, finality=CASE WHEN tx_receipts.finality=\'finalized\' THEN \'finalized\' ELSE excluded.finality END').bind(rid(), network(env), si.signature, rec.slot ?? null, rec.status, rec.feeLamports?.toString() ?? null, JSON.stringify(rec.tokenDeltas.filter((d) => d.owner === r.recipient), (_, x) => (typeof x === 'bigint' ? x.toString() : x)), id, now()),
         env.DB.prepare("UPDATE group_shares SET status='paid' WHERE request_id=?").bind(id),
       ]);
       return { status: 'paid', signature: si.signature, finality: rec.status };

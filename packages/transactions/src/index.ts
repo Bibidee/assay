@@ -6,3 +6,5 @@ export * from './simulate.js';
 export * from './reconcile.js';
 export * from './plan.js';
 export * from './movements.js';
+export * from './guards.js';
+export * from './lend.js';

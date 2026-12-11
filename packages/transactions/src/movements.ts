@@ -2,7 +2,10 @@ import type { Intent } from '@assay/decision';
 import type { Reconciliation } from './reconcile.js';
 
 const abs = (a: bigint) => (a < 0n ? -a : a);
-export interface ReviewedEffects { maxInUnits?: string; minOutUnits?: string; maxSolDebitLamports?: string }
+/** Earn bounds fixed at review time: exact share mint, exact share count for a full exit, and an exchange-rate band derived from the market at review. */
+export interface EarnEffects { action: 'deposit' | 'withdraw' | 'redeem'; shareMint: string; shares?: string; /** assets per share x 1e9 */ rateLo: string; rateHi: string }
+export interface ReviewedEffects { maxInUnits?: string; minOutUnits?: string; maxSolDebitLamports?: string; earn?: EarnEffects }
+const RENT_TOKEN_ACCOUNT = 2_039_280n;
 
 /**
  * Compare ACTUAL asset movements (from chain data) with what the user reviewed. Returns a human-readable deviation, or undefined when
@@ -13,17 +16,31 @@ export function verifyMovements(intent: Intent, eff: ReviewedEffects | undefined
   const sol = r.lamportDeltas[user];
   const inMint = mapMint(intent.input.mint); const amount = BigInt(intent.amountUnits);
   switch (intent.operation) {
-    case 'earn-deposit': {
-      const debit = tok(inMint);
-      if (debit !== -amount) return `deposit moved ${debit} of the asset instead of -${amount}`;
-      const shares = r.tokenDeltas.filter((d) => d.owner === user && d.mint !== inMint && d.delta > 0n);
-      if (!shares.length) return 'no share token was credited';
-      return undefined;
-    }
-    case 'earn-withdraw': {
-      const credit = tok(inMint); const tol = amount / 1000n > 1n ? amount / 1000n : 1n;
-      if (credit <= 0n || abs(credit - amount) > tol) return `withdrawal returned ${credit} of the asset instead of about ${amount}`;
-      if (!r.tokenDeltas.some((d) => d.owner === user && d.mint !== inMint && d.delta < 0n)) return 'no share token was debited';
+    case 'earn-deposit': case 'earn-withdraw': {
+      const e = eff?.earn; if (!e) return 'reviewed Earn bounds are missing';
+      const assetDelta = tok(inMint); const shareDelta = tok(e.shareMint);
+      // Nothing else may move for the owner: every other mint is unchanged.
+      for (const d of r.tokenDeltas) if (d.owner === user && d.mint !== inMint && d.mint !== e.shareMint && d.delta !== 0n) return `unexpected movement of token ${d.mint}`;
+      if (sol !== undefined) { const rent = e.action === 'deposit' ? RENT_TOKEN_ACCOUNT : RENT_TOKEN_ACCOUNT; if (-sol > (r.feeLamports ?? 0n) + rent) return `SOL debit ${-sol} exceeds fee plus one account rent`; }
+      let impliedAssets = 0n, impliedShares = 0n;
+      if (e.action === 'deposit') {
+        if (assetDelta !== -amount) return `deposit moved ${assetDelta} of the asset instead of -${amount}`;
+        if (shareDelta <= 0n) return 'no shares of the reviewed share mint were credited';
+        impliedAssets = amount; impliedShares = shareDelta;
+      } else if (e.action === 'withdraw') {
+        if (assetDelta !== amount) return `withdrawal returned ${assetDelta} of the asset instead of exactly ${amount}`;
+        if (shareDelta >= 0n) return 'no shares of the reviewed share mint were burned';
+        impliedAssets = amount; impliedShares = -shareDelta;
+      } else {
+        if (e.shares === undefined) return 'reviewed share count is missing';
+        if (shareDelta !== -BigInt(e.shares)) return `redemption burned ${-shareDelta} shares instead of the reviewed ${e.shares}`;
+        const left = r.postBalances.filter((b) => b.owner === user && b.mint === e.shareMint).reduce((a, b) => a + b.amount, 0n);
+        if (left !== 0n) return `${left} shares remain after a full redemption`;
+        if (assetDelta <= 0n) return 'redemption paid no assets';
+        impliedAssets = assetDelta; impliedShares = -shareDelta;
+      }
+      const rate = (impliedAssets * 1_000_000_000n) / impliedShares;
+      if (rate < BigInt(e.rateLo) || rate > BigInt(e.rateHi)) return `implied exchange rate ${rate} is outside the reviewed band ${e.rateLo}..${e.rateHi}`;
       return undefined;
     }
     case 'swap': case 'pay-any-token': {

@@ -46,7 +46,7 @@ export async function getGroup(env: Env, c: Cl, s: Session, id: string) {
  * no deviation, or explicitly by the client for an already-verified signature). They are suggestions: ASSAY never moves savings by itself.
  */
 export async function recordRoundupFor(env: Env, s: Session, signature: string, incrementUnits?: number) {
-  const a = await env.DB.prepare("SELECT a.state, i.operation, i.envelope FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.signature=? AND a.network=? AND i.address=? AND a.state IN ('confirmed','finalized')").bind(signature, network(env), s.address).first<any>();
+  const a = await env.DB.prepare("SELECT a.state, i.operation, i.envelope FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision JOIN tx_receipts t ON t.network=a.network AND t.signature=a.signature AND t.verified=1 AND t.address=i.address WHERE a.signature=? AND a.network=? AND i.address=? AND a.state IN ('confirmed','finalized')").bind(signature, network(env), s.address).first<any>();
   if (!a) throw new HttpError(409, 'NOT_VERIFIED', 'Round-up needs a confirmed, verified transaction of this wallet');
   const intent = JSON.parse(a.envelope).intent;
   // Only dollar-pegged 6-decimal settlements (USDC) have an exact dollar cost without a price snapshot.

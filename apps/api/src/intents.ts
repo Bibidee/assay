@@ -1,8 +1,9 @@
 import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { ablate, authorized, DEFAULT_HARD, DEFAULT_SOFT, digestOf, evaluate, evaluated, parseScaled, prepared, propose, sha256Hex as sha256HexPure, TOKEN_PROGRAM, USDC_MAINNET, WSOL_MINT, type Intent, type Quote, type SoftPolicy } from '@assay/decision';
-import { ata, composeAtomicPay, composeDirectSol, composeDirectSpl, composeEarn, decodeMessage, DEFAULT_ALLOWED_PROGRAMS, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, planAnyTokenPay, reconcile, readState, verifyMovements, simulate, swapParts, validateMessage, verifyPayment, compile, type Expectations } from '@assay/transactions';
+import { coreDigest, matchSigned, type SignedMatch, ata, composeAtomicPay, composeDirectSol, composeDirectSpl, composeEarn, decodeMessage, DEFAULT_ALLOWED_PROGRAMS, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, planAnyTokenPay, reconcile, readState, verifyMovements, simulate, swapParts, validateMessage, verifyPayment, compile, type Expectations } from '@assay/transactions';
 import type { Env } from './env.js';
+import { packExp, tablesOf, unpackExp } from './expect.js';
 import { flagOn, network } from './env.js';
 import type { Session } from './auth.js';
 import { clients, gatherEvidence } from './services.js';
@@ -101,7 +102,7 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   /** Persist a refreshed evaluation as its own revision so the user's next approval binds to exactly what they saw. */
   const persistRefreshed = async () => {
     await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, rev.revision, rev.network, s.address, intent.operation, row.body, JSON.stringify({ ...ev.out, ablation: ev.ablation, policySnapshot: rePolicy }), ev.envelopeObj.envelopeDigest, ev.quote?.expiresAtMs ?? null, 'evaluated', t).run();
-    await env.DB.prepare("UPDATE intents SET phase='superseded' WHERE id=? AND revision<? AND phase IN ('prepared','evaluated')").bind(intent.id, rev.revision).run();
+  await env.DB.prepare("UPDATE intents SET phase='superseded' WHERE id=? AND revision<? AND phase IN ('prepared','evaluated')").bind(intent.id, rev.revision).run();
   };
   if (ev.decision.status === 'blocked' || ev.decision.status === 'unknown') return { ...view, prepared: false, reason: ev.decision.status };
   // Only 'eligible' may be prepared. A 'review' that still stands after the supplied acknowledgements needs (more) user approval.
@@ -143,6 +144,7 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   const envl = prepared(ev.envelopeObj, compiled.messageDigest, effects);
   const expiresAt = Math.min(ev.quote?.expiresAtMs ?? Infinity, t + 55_000);
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, rev.revision, rev.network, s.address, intent.operation, row.body, JSON.stringify({ ...ev.out, envelope: envl, expectedEffects: effects, policySnapshot: rePolicy, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight }), envl.envelopeDigest, compiled.messageDigest, expiresAt === Infinity ? null : expiresAt, 'prepared', t).run();
+  await env.DB.prepare('UPDATE intents SET core_digest=?, blockhash=?, expectations=? WHERE id=? AND revision=?').bind(coreDigest(decoded), decoded.recentBlockhash, packExp(exp), intent.id, rev.revision).run();
   await env.DB.prepare("UPDATE intents SET phase='superseded' WHERE id=? AND revision<? AND phase IN ('prepared','evaluated')").bind(intent.id, rev.revision).run();
   return { ...view, prepared: true, revision: rev.revision, envelope: envl, expectedEffects: effects, transaction: compiled.wireBase64, messageDigest: compiled.messageDigest, expiresAt, lastValidBlockHeight: bh.value.lastValidBlockHeight };
 }
@@ -235,18 +237,26 @@ export async function submitSigned(env: Env, c: Cl, s: Session, b: any) {
   if (!row || row.phase !== 'prepared') throw new HttpError(409, 'NOT_PREPARED', 'Intent revision is not in the prepared state');
   if (row.expires_at && row.expires_at < now()) throw new HttpError(409, 'EXPIRED', 'Prepared message expired; review again', 'reprepare');
   const tx = VersionedTransaction.deserialize(Uint8Array.from(atob(signed), (x) => x.charCodeAt(0)));
-  const digest = sha256HexPure(tx.message.serialize());
-  if (digest !== row.message_digest) throw new HttpError(422, 'MESSAGE_CHANGED', 'The signed message differs from the message you reviewed. Nothing was sent.');
+  const signedBytes = tx.message.serialize();
+  const match = await acceptSigned(c, row, signedBytes);
+  if (!match.ok) { await audit(env, 'submit.rejected', { id, code: match.code, reviewed: match.reviewedDigest, signed: match.signedDigest }); throw new HttpError(422, match.code === 'MESSAGE_SUBSTITUTED' || !match.code ? 'MESSAGE_CHANGED' : match.code, `${match.message} Nothing was sent.`, match.code === 'BLOCKHASH_CHANGED' ? 'reprepare' : undefined); }
+  const digest = match.signedDigest;
   const payerSig = tx.signatures[0]; if (!payerSig || payerSig.every((x) => x === 0)) throw new HttpError(422, 'NOT_SIGNED', 'Transaction has no user signature');
   const sig = bs58.encode(payerSig);
   const key = await crypto.subtle.importKey('raw', bs58.decode(s.address) as unknown as BufferSource, { name: 'Ed25519' }, false, ['verify']);
   if (!(await crypto.subtle.verify('Ed25519', key, payerSig as unknown as BufferSource, tx.message.serialize() as unknown as BufferSource))) throw new HttpError(422, 'BAD_SIGNATURE', 'Signature invalid for the authorizing wallet');
+  if (!match.exact) {
+    // The wallet changed the bytes (read-only guards / fee tuning): the exact bytes that will be broadcast are simulated first. Identical-byte retries only for transient errors.
+    const sim = await simulateSigned(c, signed);
+    if (!sim.ok) { await audit(env, 'submit.resim_failed', { id, err: JSON.stringify(sim.err).slice(0, 200), signed: digest }); throw new HttpError(422, 'RESIMULATION_FAILED', `Simulation of the wallet-modified transaction failed: ${JSON.stringify(sim.err).slice(0, 160)}. Nothing was sent.`, 'reprepare'); }
+  }
   const aid = rid(); const t = now();
   const ref = (JSON.parse(row.envelope).intent?.reference as string | undefined) ?? null;
   const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at,reference) VALUES (?,?,?,?,?,?,?,?,?)').bind(aid, id, revision, network(env), sig, 'submitting', t, t, ref).run();
   if (!ins.meta.changes) { await assertReferenceFree(env, id, ref); const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature ?? sig, state: ex?.state ?? 'submitting', duplicate: true }; }
+  await env.DB.prepare('UPDATE attempts SET signed_digest=?, wallet_modified=? WHERE id=?').bind(digest, match.exact ? 0 : 1, aid).run();
   try {
-    await c.rpc.call('sendTransaction', [signed, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 0 }], false);
+    await sendIdentical(c, signed);
     await env.DB.prepare("UPDATE attempts SET state='submitted', updated_at=? WHERE id=?").bind(now(), aid).run();
     return { signature: sig, state: 'submitted', duplicate: false };
   } catch (e) {
@@ -257,6 +267,34 @@ export async function submitSigned(env: Env, c: Cl, s: Session, b: any) {
     if (landed) return { signature: sig, state: 'submitted', duplicate: false };
     throw new HttpError(502, 'SUBMIT_UNKNOWN', `Submission outcome unknown (${(e as Error).message.slice(0, 120)}). Do not retry; check status.`, 'check-status');
   }
+}
+
+/** Which transient errors justify re-sending/re-simulating the IDENTICAL bytes. Never a different transaction or blockhash. */
+export const isTransient = (e: unknown) => /BlockhashNotFound|Blockhash not found|429|too many requests|timed? ?out|ECONNRESET|fetch failed|502|503|504/i.test(typeof e === 'string' ? e : (e as Error)?.message ?? JSON.stringify(e));
+async function simulateSigned(c: Cl, wire: string): Promise<{ ok: boolean; err: unknown }> {
+  let last: { ok: boolean; err: unknown } = { ok: false, err: 'not simulated' };
+  for (let i = 0; i < 3; i++) {
+    try { const r = await simulate(c.rpc, wire, []); last = { ok: r.ok, err: r.err }; if (r.ok || !isTransient(r.err)) return last; } catch (e) { last = { ok: false, err: (e as Error).message }; if (!isTransient(e)) return last; }
+    await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+  }
+  return last;
+}
+async function sendIdentical(c: Cl, signed: string): Promise<void> {
+  let err: unknown;
+  for (let i = 0; i < 3; i++) {
+    try { await c.rpc.call('sendTransaction', [signed, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 0 }], false); return; } catch (e) { err = e; if (!isTransient(e)) throw e; await new Promise((r) => setTimeout(r, 400 * (i + 1))); }
+  }
+  throw err;
+}
+/** Accept exact reviewed bytes, or a wallet-modified message only when its financial core, blockhash and fee payer are unchanged and every addition is a bounded read-only guard. */
+async function acceptSigned(c: Cl, row: any, signedBytes: Uint8Array): Promise<SignedMatch> {
+  const reviewed = { messageDigest: row.message_digest as string, coreDigest: (row.core_digest ?? '') as string, recentBlockhash: (row.blockhash ?? '') as string, feePayer: row.address as string };
+  const digest = sha256HexPure(signedBytes);
+  if (digest === reviewed.messageDigest) return { ok: true, exact: true, reviewedDigest: digest, signedDigest: digest };
+  if (!reviewed.coreDigest || !row.expectations) return { ok: false, exact: false, reviewedDigest: reviewed.messageDigest, signedDigest: digest, code: 'MESSAGE_CHANGED', message: 'The signed message differs from the message you reviewed.' };
+  const exp = unpackExp(row.expectations);
+  let tables; try { tables = await tablesOf(c.rpc, signedBytes); } catch { return { ok: false, exact: false, reviewedDigest: reviewed.messageDigest, signedDigest: digest, code: 'UNRESOLVED_LOOKUP', message: 'Lookup tables of the signed message could not be resolved.' }; }
+  return matchSigned(reviewed, signedBytes, tables, (m) => validateMessage(m, { ...exp, allowWalletGuards: true }));
 }
 
 /** Wallet sign-and-send path: the wallet reports a signature; we record it and verify the ACTUAL on-chain message independently. */
@@ -271,17 +309,19 @@ export async function reportSignature(env: Env, c: Cl, s: Session, b: any) {
   return { signature: sig, state: 'reported', duplicate: false };
 }
 
-/** On-chain message digest (the bytes the network actually executed), independent of anything the client claims. */
-async function onChainMessage(c: Cl, signature: string): Promise<{ digest: string; feePayer: string } | null> {
+/** On-chain message (the bytes the network actually executed), independent of anything the client claims. */
+async function onChainMessage(c: Cl, signature: string): Promise<{ digest: string; feePayer: string; bytes: Uint8Array; blockTime?: number } | null> {
   const tx = await c.rpc.call<any>('getTransaction', [signature, { encoding: 'base64', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]).catch(() => null);
   const raw = tx?.transaction?.[0]; if (typeof raw !== 'string') return null;
   const vt = VersionedTransaction.deserialize(Uint8Array.from(atob(raw), (x) => x.charCodeAt(0)));
-  return { digest: sha256HexPure(vt.message.serialize()), feePayer: vt.message.staticAccountKeys[0]!.toBase58() };
+  const bytes = vt.message.serialize();
+  return { digest: sha256HexPure(bytes), feePayer: vt.message.staticAccountKeys[0]!.toBase58(), bytes, blockTime: typeof tx.blockTime === 'number' ? tx.blockTime : undefined };
 }
+const FIN_RANK = (f: string) => (f === 'finalized' ? 3 : f === 'confirmed' ? 2 : f === 'processed' ? 1 : 0);
 
 /** Independent chain verification: the executed message must equal the reviewed message, and actual asset movements must match what was reviewed. */
 export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
-  const a = await env.DB.prepare('SELECT a.*, i.message_digest, i.envelope, i.operation, i.body FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.intent_id=? AND i.address=? AND a.network=? ORDER BY a.revision DESC LIMIT 1').bind(id, s.address, network(env)).first<any>();
+  const a = await env.DB.prepare('SELECT a.*, i.message_digest, i.core_digest, i.blockhash, i.expectations, i.address, i.envelope, i.operation, i.body FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.intent_id=? AND i.address=? AND a.network=? ORDER BY a.revision DESC LIMIT 1').bind(id, s.address, network(env)).first<any>();
   if (!a || !a.signature) throw new HttpError(404, 'NO_ATTEMPT', 'No submission for this intent');
   const r = await reconcile(c.rpc, a.signature);
   const env0 = JSON.parse(a.envelope); const intent: Intent = env0.intent;
@@ -290,8 +330,12 @@ export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
     // 1. Is this really the reviewed transaction? (A reported signature may be unrelated.)
     const chain = await onChainMessage(c, a.signature);
     if (!chain) deviation = 'the executed message could not be retrieved to compare with the reviewed message';
-    else if (chain.digest !== a.message_digest) deviation = 'the transaction on chain is not the message you reviewed';
-    else if (chain.feePayer !== s.address) deviation = 'the transaction on chain was not paid for by your wallet';
+    else if (a.signed_digest ? chain.digest !== a.signed_digest : chain.digest !== a.message_digest) {
+      // A reported signature (no recorded signed digest) may still be the reviewed financial core with wallet-added read-only guards.
+      const m2 = a.signed_digest ? null : await acceptSigned(c, a, chain.bytes).catch(() => null);
+      if (!m2?.ok) deviation = 'the transaction on chain is not the message you reviewed';
+    }
+    if (!deviation && chain && chain.feePayer !== s.address) deviation = 'the transaction on chain was not paid for by your wallet';
     const mismatched = !!deviation;
     const ids = r.tokenDeltas.filter((d) => d.owner === s.address);
     void ids;
@@ -300,13 +344,17 @@ export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
       if (verdict && !verdict.paid) deviation = `payment not verified: ${verdict.exception}`;
       deviation = deviation ?? verifyMovements(intent, env0.expectedEffects, r, s.address, m);
     }
-    const final = mismatched ? (a.state === 'reported' ? 'rejected' : a.state) : r.status;
+    const final = mismatched ? (a.state === 'reported' ? 'rejected' : a.state) : (FIN_RANK(a.state) > FIN_RANK(r.status) ? a.state : r.status);
     await env.DB.batch([
-      env.DB.prepare('INSERT OR IGNORE INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,intent_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(rid(), network(env), a.signature, r.slot ?? null, r.status, r.feeLamports?.toString() ?? null, JSON.stringify(r.tokenDeltas, (_, v) => (typeof v === 'bigint' ? v.toString() : v)), id, now()),
+      env.DB.prepare('INSERT OR IGNORE INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,intent_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(rid(), network(env), a.signature, r.slot ?? null, r.status, r.feeLamports?.toString() ?? null, JSON.stringify(r.tokenDeltas.filter((d) => d.owner === s.address || d.owner === intent.recipient), (_, v) => (typeof v === 'bigint' ? v.toString() : v)), id, now()),
+      // Authoritative verdict: verified is set only here, after digest + effect checks. Finality never regresses; a receipt owned by another wallet is never overwritten.
+      env.DB.prepare(`UPDATE tx_receipts SET address=?, operation=?, verified=?, deviation=?, block_time=?, signed_digest=?, movements=?, slot=COALESCE(?,slot),
+        finality=CASE WHEN finality='finalized' THEN 'finalized' WHEN ?='finalized' THEN 'finalized' ELSE ? END
+        WHERE network=? AND signature=? AND (address IS NULL OR address=?) AND (verified=0 OR ?=1)`).bind(s.address, intent.operation, deviation ? 0 : 1, deviation ?? null, chain?.blockTime ?? null, chain?.digest ?? null, JSON.stringify(r.tokenDeltas.filter((d) => d.owner === s.address).map((d) => ({ mint: d.mint, delta: d.delta.toString(), decimals: d.decimals })) ), r.slot ?? null, r.status, r.status, network(env), a.signature, s.address, deviation ? 0 : 1),
       env.DB.prepare('UPDATE attempts SET state=?, updated_at=? WHERE id=?').bind(final, now(), a.id),
     ]);
     if (mismatched && a.state === 'reported') status = 'rejected';
-    if (deviation) await audit(env, 'invariant.deviation', { id, deviation });
+    if (deviation) { await audit(env, 'invariant.deviation', { id, deviation }); await env.DB.prepare('INSERT INTO exceptions (network,request_id,signature,reason,detail,created_at) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM exceptions WHERE signature=? AND reason=?)').bind(network(env), id, a.signature, 'INTENT_DEVIATION', deviation.slice(0, 300), now(), a.signature, 'INTENT_DEVIATION').run(); }
     else await recordRoundupFor(env, s, a.signature).catch(() => {});
   } else if (r.status === 'failed') await env.DB.prepare("UPDATE attempts SET state='failed', updated_at=? WHERE id=?").bind(now(), a.id).run();
   return { signature: a.signature, network: network(env), status, slot: r.slot, feeLamports: r.feeLamports?.toString(), tokenDeltas: r.tokenDeltas.filter((d) => d.owner === s.address || d.owner === intent.recipient).map((d) => ({ ...d, delta: d.delta.toString() })), verdict: verdict ? { ...verdict, actualUnits: verdict.actualUnits?.toString() } : undefined, deviation, verified: (r.status === 'confirmed' || r.status === 'finalized') && !deviation, source: 'rpc-chain-data' };

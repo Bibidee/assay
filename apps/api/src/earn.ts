@@ -1,6 +1,9 @@
 import { PublicKey } from '@solana/web3.js';
 import { DEFAULT_SOFT, evaluated, prepared, propose, evaluate, DEFAULT_HARD, type Intent } from '@assay/decision';
 import { composeEarn, createAtaIdempotent, decodeMessage, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, simulate, validateMessage, PROGRAMS } from '@assay/transactions';
+import type { Expectations, EarnEffects } from '@assay/transactions';
+import { coreDigest } from '@assay/transactions';
+import { packExp } from './expect.js';
 import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import type { Session } from './auth.js';
@@ -26,12 +29,21 @@ export async function positions(env: Env, c: Cl, address: string) {
 /** Deposit/withdraw through approved Jupiter Lend program instructions bound to the signer; exact message validated + simulated. */
 export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
   if (!flagOn(env, 'EARN')) throw new HttpError(503, 'FLOW_DISABLED', 'Earn is not available on this network build');
-  const op = b.operation === 'withdraw' ? 'earn-withdraw' : 'earn-deposit'; const asset = reqStr(b.asset, 'asset'); const amount = reqUnits(b.amountUnits, 'amountUnits');
+  const action: 'deposit' | 'withdraw' | 'redeem' = b.operation === 'redeem' ? 'redeem' : b.operation === 'withdraw' ? 'withdraw' : 'deposit'; const op = action === 'deposit' ? 'earn-deposit' : 'earn-withdraw'; const asset = reqStr(b.asset, 'asset'); let amount = action === 'redeem' ? '1' : reqUnits(b.amountUnits, 'amountUnits');
   if (!isAddress(asset)) throw new HttpError(400, 'BAD_MINT', 'Invalid asset');
   await c.rpc.assertChain();
   const facts = await c.rpc.mintFacts(asset); if (!facts) throw new HttpError(422, 'MINT_NOT_FOUND', 'Asset not found');
   const mk = (await memo('earn:tokens', 60_000, () => c.jup.earnTokens())).markets.find((m: any) => m.assetAddress === asset);
   if (!mk) throw new HttpError(422, 'UNSUPPORTED_ASSET', 'No Jupiter Lend Earn market for this asset');
+  // Exact share holdings come from a fresh RPC read: a full redemption burns exactly this many shares and must leave none.
+  const shareHeld = BigInt((await c.rpc.tokenBalances(s.address)).find((x) => x.mint === mk.address)?.amount ?? '0');
+  const perShare = BigInt(String(mk.convertToAssets ?? '0')); const unit = 10n ** BigInt(mk.decimals ?? facts.decimals);
+  let shares: string | undefined;
+  if (action === 'redeem') {
+    if (shareHeld === 0n) throw new HttpError(422, 'NO_POSITION', 'This wallet holds no shares of this market');
+    shares = shareHeld.toString(); amount = ((shareHeld * perShare) / unit || 1n).toString();
+  }
+  if (action === 'withdraw' && shareHeld === 0n) throw new HttpError(422, 'NO_POSITION', 'This wallet holds no shares of this market');
   const { evidence } = await gatherEvidence(env, c, [asset]);
   const intent: Intent = { id: rid(), revision: 1, operation: op, network: network(env), signer: s.address, input: { network: network(env), mint: asset, tokenProgram: facts.tokenProgram, decimals: facts.decimals }, amountUnits: amount, policyVersion: DEFAULT_SOFT.version, createdAtMs: now() };
   const policy = await loadPolicy(env, s);
@@ -45,23 +57,30 @@ export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
   // Deposits need independent evidence: unknown/insufficient evidence and unacknowledged review never prepare. Withdrawals (exits) are refused only on hard failures.
   if (decision.status === 'blocked') return { prepared: false, decision, reason: 'blocked' };
   if (op === 'earn-deposit' && decision.status !== 'eligible') return { prepared: false, decision, reason: decision.status === 'unknown' ? 'unknown' : 'ACKNOWLEDGEMENT_REQUIRED' };
-  const ixs = op === 'earn-deposit' ? await c.jup.earnDepositInstructions({ asset, signer: s.address, amount }) : await c.jup.earnWithdrawInstructions({ asset, signer: s.address, amount });
+  const ixs = action === 'deposit' ? await c.jup.earnDepositInstructions({ asset, signer: s.address, amount }) : action === 'withdraw' ? await c.jup.earnWithdrawInstructions({ asset, signer: s.address, amount }) : await c.jup.earnRedeemInstructions({ asset, signer: s.address, shares: shares! });
   const bh = await c.rpc.call<any>('getLatestBlockhash', [{ commitment: 'confirmed' }]);
   const userPk = new PublicKey(s.address);
   // Jupiter Lend expects the user's share-token account to exist for deposits; create idempotently (user pays rent, disclosed).
   const pre = op === 'earn-deposit' ? [createAtaIdempotent(userPk, userPk, new PublicKey(mk.address))] : [];
   const compiled = composeEarn({ user: userPk, instructions: ixs.instructions, blockhash: bh.value.blockhash, extraPre: pre });
   const dec = decodeMessage(compiled.messageBytes, []);
-  const viol = validateMessage(dec, { user: s.address, allowedPrograms: EARN_ALLOWED_PROGRAMS, mints: [asset, mk.address], maxSystemTransferLamports: 0n, maxRouteInstructions: 3, maxComputeUnitPriceMicroLamports: 5_000_000n });
-  // Earn instructions may touch only approved programs; token-level moves by the lend program happen inside CPI and are verified by simulation + post-chain deltas.
-  const hardViol = viol.filter((v) => !['TRANSFER_UNEXPECTED', 'ATA_MINT'].includes(v.code));
-  if (hardViol.length) throw new HttpError(422, 'MESSAGE_REJECTED', `Earn message failed validation: ${hardViol.map((v) => v.code).join(', ')}`);
+  const lend = { action, owner: s.address, asset, shareMint: mk.address, amount: BigInt(action === 'redeem' ? shares! : amount) };
+  const exp = { user: s.address, allowedPrograms: EARN_ALLOWED_PROGRAMS, mints: [asset, mk.address], maxSystemTransferLamports: 0n, maxRouteInstructions: 3, maxComputeUnitPriceMicroLamports: 5_000_000n, lend } as Expectations;
+  // Operation-specific validation: no broad exceptions. Every instruction is checked against the exact reviewed operation.
+  const viol = validateMessage(dec, exp);
+  if (viol.length) throw new HttpError(422, 'MESSAGE_REJECTED', `Earn message failed validation: ${viol.map((v) => v.code).join(', ')}`);
   const watch = [{ label: 'userAsset', address: (await import('@assay/transactions')).ata(new PublicKey(s.address), new PublicKey(asset)).toBase58() }];
   const sim = await simulate(c.rpc, compiled.wireBase64, watch);
   if (!sim.ok) throw new HttpError(422, 'SIMULATION_FAILED', `Simulation failed: ${JSON.stringify(sim.err)}`);
-  const envl = prepared(evaluated(propose(intent, policy), evidence, undefined, decision, acknowledged), compiled.messageDigest, { op, asset, amount });
+  // Reviewed exchange-rate band (assets per share x1e9): market rate at review +-2%; unavailable market data means the band cannot be set, so refuse.
+  if (perShare <= 0n) throw new HttpError(422, 'RATE_UNAVAILABLE', 'The protocol exchange rate is unavailable; nothing was prepared.');
+  const centre = (perShare * 1_000_000_000n) / unit;
+  const earn: EarnEffects = { action, shareMint: mk.address, shares, rateLo: ((centre * 98n) / 100n).toString(), rateHi: ((centre * 102n) / 100n + 1n).toString() };
+  const effects = { earn, op, asset, amount };
+  const envl = prepared(evaluated(propose(intent, policy), evidence, undefined, decision, acknowledged), compiled.messageDigest, effects);
   const expiresAt = now() + 55_000;
-  await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, 1, network(env), s.address, op, JSON.stringify(b), JSON.stringify({ intent, envelope: envl, decision }), envl.envelopeDigest, compiled.messageDigest, expiresAt, 'prepared', now()).run();
-  return { prepared: true, intentId: intent.id, revision: 1, decision, transaction: compiled.wireBase64, messageDigest: compiled.messageDigest, expiresAt, program: PROGRAMS.jupiterLend, rateBps: Number(mk.totalRate), exit: op === 'earn-deposit' ? 'Withdraw anytime up to the market\'s currently available liquidity; availability is set by the protocol and can be limited.' : undefined, risks: ['Variable rate; may fall to zero', 'Smart-contract and protocol risk; not insured', 'Withdrawals depend on protocol liquidity at the time'] };
+  await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, 1, network(env), s.address, op, JSON.stringify(b), JSON.stringify({ intent, envelope: envl, decision, expectedEffects: effects, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight }), envl.envelopeDigest, compiled.messageDigest, expiresAt, 'prepared', now()).run();
+  await env.DB.prepare('UPDATE intents SET core_digest=?, blockhash=?, expectations=? WHERE id=? AND revision=1').bind(coreDigest(dec), dec.recentBlockhash, packExp(exp), intent.id).run();
+  return { prepared: true, intentId: intent.id, revision: 1, decision, transaction: compiled.wireBase64, messageDigest: compiled.messageDigest, expiresAt, program: PROGRAMS.jupiterLend, rateBps: Number(mk.totalRate), action, shares, exit: action === 'deposit' ? 'Withdraw anytime up to the market\'s currently available liquidity; availability is set by the protocol and can be limited.' : undefined, risks: ['Variable rate; may fall to zero', 'Smart-contract and protocol risk; not insured', 'Withdrawals depend on protocol liquidity at the time'] };
 }
 void lookupTablesFrom; void ({} as AddressLookupTableAccount);

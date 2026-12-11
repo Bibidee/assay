@@ -59,6 +59,10 @@ describe('regression: merchant request settlement', () => {
     raw.prepare("INSERT INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at) VALUES ('a1','i1',2,'mainnet','SIGX','submitted',1,1)").run();
     await expect(recordRoundupFor(env, s, 'SIGX')).rejects.toMatchObject({ code: 'NOT_VERIFIED' });
     raw.prepare("UPDATE attempts SET state='finalized' WHERE id='a1'").run();
+    // Finalized on chain but no persisted verified verdict: still no round-up (confirmation alone never creates one).
+    raw.prepare("INSERT INTO tx_receipts (id,network,signature,finality,deltas,created_at,address,verified) VALUES ('r1','mainnet','SIGX','finalized','[]',1,?,0)").run(MERCHANT);
+    await expect(recordRoundupFor(env, s, 'SIGX')).rejects.toMatchObject({ code: 'NOT_VERIFIED' });
+    raw.prepare("UPDATE tx_receipts SET verified=1 WHERE id='r1'").run();
     const a = await recordRoundupFor(env, s, 'SIGX'); expect(a).toMatchObject({ recorded: true, suggestionUnits: '750000' });
     expect(await recordRoundupFor(env, s, 'SIGX')).toMatchObject({ recorded: false, duplicate: true });
   });

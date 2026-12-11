@@ -10,6 +10,8 @@ export interface Reconciliation {
   tokenDeltas: Array<{ owner: string; mint: string; delta: bigint; decimals: number }>;
   /** net lamport delta by account key */
   lamportDeltas: Record<string, bigint>;
+  /** post-transaction token balances per (owner, mint): lets verifiers prove a position is fully closed */
+  postBalances: Array<{ owner: string; mint: string; amount: bigint }>;
   accountKeys: string[];
   referencesPresent: string[];
   messageDigestSource: 'rpc';
@@ -17,7 +19,7 @@ export interface Reconciliation {
 
 /** Independent verification from chain data (never from client claims, quotes or simulation). */
 export async function reconcile(rpc: Rpc, signature: string): Promise<Reconciliation> {
-  const base: Reconciliation = { status: 'not_found', signature, tokenDeltas: [], lamportDeltas: {}, accountKeys: [], referencesPresent: [], messageDigestSource: 'rpc' };
+  const base: Reconciliation = { status: 'not_found', signature, tokenDeltas: [], lamportDeltas: {}, postBalances: [], accountKeys: [], referencesPresent: [], messageDigestSource: 'rpc' };
   const st = await rpc.call<{ value: Array<Obj | null> }>('getSignatureStatuses', [[signature], { searchTransactionHistory: true }]);
   const s = st.value[0];
   if (!s) return base;
@@ -34,7 +36,7 @@ export async function reconcile(rpc: Rpc, signature: string): Promise<Reconcilia
   (meta.postTokenBalances ?? []).forEach((b: Obj) => add(b, 1n));
   const failed = meta.err != null;
   const status: Reconciliation['status'] = failed ? 'failed' : s.confirmationStatus === 'finalized' ? 'finalized' : 'confirmed';
-  return { status, signature, slot: tx.slot, blockTime: tx.blockTime, feeLamports: BigInt(meta.fee ?? 0), err: meta.err ?? undefined, tokenDeltas: [...agg.values()].filter((d) => d.delta !== 0n), lamportDeltas, accountKeys: keys, referencesPresent: keys, messageDigestSource: 'rpc' };
+  return { status, signature, slot: tx.slot, blockTime: tx.blockTime, feeLamports: BigInt(meta.fee ?? 0), err: meta.err ?? undefined, tokenDeltas: [...agg.values()].filter((d) => d.delta !== 0n), lamportDeltas, postBalances: (meta.postTokenBalances ?? []).filter((b: Obj) => b.owner).map((b: Obj) => ({ owner: b.owner, mint: b.mint, amount: BigInt(b.uiTokenAmount.amount) })), accountKeys: keys, referencesPresent: keys, messageDigestSource: 'rpc' };
 }
 
 export interface PaymentExpectation { network: string; recipient: string; mint: string; units: bigint; reference?: string; payer: string; /** request expiry (epoch ms); a settlement whose block time is later is never "paid" */ expiresAtMs?: number }
