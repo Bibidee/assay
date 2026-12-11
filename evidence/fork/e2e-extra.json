@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-11T09:12:36.797Z",
+  "api": "local workerd + local D1 (test env)",
+  "fork": "surfpool 1.10.0 mainnet fork",
+  "steps": [
+    {
+      "s": "two prepares",
+      "d": {
+        "r1": 2,
+        "r2": 3
+      }
+    },
+    {
+      "s": "older revision is no longer signable",
+      "d": "NOT_PREPARED"
+    },
+    {
+      "s": "latest revision submitted",
+      "d": {
+        "signature": "5EiYpH5oeo4m8ah7oswf9V8Q2oxuHZmc2vuNwshPURrpsp8WKSMLveK9x2SmDNubrUt8PdduNVYnvvRpE2KtDPSy",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "re-prepare after submit is refused",
+      "d": "ATTEMPT_IN_FLIGHT"
+    },
+    {
+      "s": "swap reconciled",
+      "d": {
+        "status": "finalized",
+        "verified": true
+      }
+    },
+    {
+      "s": "direct SOL pay prepare",
+      "d": {
+        "decision": "eligible",
+        "prepared": true
+      }
+    },
+    {
+      "s": "direct SOL submit",
+      "d": {
+        "signature": "4BTyvJMa5kLEJqcFg4y1ovHefYn5WZAFEFnDigF1xdt9AcDUVaqbM16rKSYqUV4D8ttKmmcn1tGwbSc9DtNHFY3h",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "SOL request verified from chain",
+      "d": {
+        "status": "paid",
+        "signature": "4BTyvJMa5kLEJqcFg4y1ovHefYn5WZAFEFnDigF1xdt9AcDUVaqbM16rKSYqUV4D8ttKmmcn1tGwbSc9DtNHFY3h",
+        "finality": "finalized"
+      }
+    },
+    {
+      "s": "fork receipt has no explorer link",
+      "d": {
+        "network": "fork",
+        "explorer": null
+      }
+    },
+    {
+      "s": "direct USDC submit",
+      "d": {
+        "decision": "eligible",
+        "signature": "4WBZki2F4krZaY1BieBRYP5s3C1qpuZFFZtWgC1f1ArvL2ZvBkRXxiKTHKAdGWCrXPNz6qdRXB4gnsdzfHhJBKg4",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "USDC request verified",
+      "d": {
+        "status": "paid",
+        "signature": "4WBZki2F4krZaY1BieBRYP5s3C1qpuZFFZtWgC1f1ArvL2ZvBkRXxiKTHKAdGWCrXPNz6qdRXB4gnsdzfHhJBKg4",
+        "finality": "finalized"
+      }
+    },
+    {
+      "s": "group shares sum exactly",
+      "d": {
+        "shares": [
+          "3333334",
+          "3333334",
+          "3333333"
+        ],
+        "check": true
+      }
+    },
+    {
+      "s": "earn deposit",
+      "d": {
+        "prepared": true,
+        "decision": "eligible"
+      }
+    },
+    {
+      "s": "earn deposit submit",
+      "d": {
+        "signature": "4WNaRFyT47TP8PJQmcQgm4SkJu4ywofd1krxqXRWgFNPrwg9mknTfMnjNFMZb4L5yusVVxnNhedsPHA4fV76bBdN",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "earn deposit reconciled",
+      "d": {
+        "status": "finalized",
+        "verified": true
+      }
+    },
+    {
+      "s": "earn withdraw prepare",
+      "d": {
+        "prepared": true
+      }
+    },
+    {
+      "s": "earn withdraw submit",
+      "d": {
+        "signature": "2NjJTUN5ooEwr3iJ3G4gY2gNmktJk2brV94LCMchfmNxmEj6LKpRJt9B6PBUTKk5TJSQUpRFvVzLuBKqSZ8SPBfk",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "earn withdraw reconciled",
+      "d": {
+        "status": "finalized",
+        "deltas": [
+          {
+            "owner": "6V62M9EPpkJCHq3dz3gQi1pLuHZcL3AGj4qB11EpgLv4",
+            "mint": "9BEcn9aPEmhSPbPQeFGjidRiEKki46fVQDyPpSQXPA2D",
+            "delta": "-3728641",
+            "decimals": 6
+          },
+          {
+            "owner": "6V62M9EPpkJCHq3dz3gQi1pLuHZcL3AGj4qB11EpgLv4",
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "delta": "4000000",
+            "decimals": 6
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-10T23:10:27.712Z",
+  "date": "2026-12-11T09:11:59.416Z",
   "api": "local workerd + local D1 (test env)",
   "fork": "surfpool 1.10.0 mainnet fork",
   "steps": [
@@ -54,10 +54,11 @@
               "LIQUIDITY_UNAVAILABLE",
               "CONCENTRATION_UNAVAILABLE",
               "MARKET_EVIDENCE_REQUIRED"
-            ]
+            ],
+            "materialDifference": true
           }
         },
-        "gap": 188
+        "gap": 112
       }
     },
     {
@@ -69,12 +70,12 @@
       "d": {
         "status": 200,
         "prepared": true,
-        "digest": "9cf8bb785f40f67e37bbb7bf841900294dc17e388dd0b32576c5fc07366fa4b8",
+        "digest": "3be8348ee4c99a7a3c2576abb5214102591a736c2a8723e238d4048e5e367dfc",
         "effects": {
           "maxSolDebitLamports": "513000000",
           "maxInUnits": "500000000",
-          "minOutUnits": "148565732",
-          "unitsConsumed": 117408,
+          "minOutUnits": "149227455",
+          "unitsConsumed": 106330,
           "instructions": [
             "computeBudget",
             "ata.createIdempotent",
@@ -90,7 +91,7 @@
     {
       "s": "swap submit",
       "d": {
-        "signature": "ZwsvUSR2cBPymtGRaWtZ3LZspNJgCUSjG3e6T2gsQPBaHK4dJ6PFBvyiMgszF6xSmpx6oRbjmsPNZGRUr4aoxeH",
+        "signature": "3YMvmzCa81oAyjkd91W6heMxMiCe26poHPeybVbz48JHXyZZreus2W6sLZmzgkAMgBXNYGTftaqd9PhZ4QUxnLtq",
         "state": "submitted",
         "duplicate": false
       }
@@ -98,7 +99,7 @@
     {
       "s": "swap duplicate submit is idempotent",
       "d": {
-        "signature": "ZwsvUSR2cBPymtGRaWtZ3LZspNJgCUSjG3e6T2gsQPBaHK4dJ6PFBvyiMgszF6xSmpx6oRbjmsPNZGRUr4aoxeH",
+        "signature": "3YMvmzCa81oAyjkd91W6heMxMiCe26poHPeybVbz48JHXyZZreus2W6sLZmzgkAMgBXNYGTftaqd9PhZ4QUxnLtq",
         "state": "submitted",
         "duplicate": true
       }
@@ -106,19 +107,20 @@
     {
       "s": "swap reconciled",
       "d": {
-        "signature": "ZwsvUSR2cBPymtGRaWtZ3LZspNJgCUSjG3e6T2gsQPBaHK4dJ6PFBvyiMgszF6xSmpx6oRbjmsPNZGRUr4aoxeH",
+        "signature": "3YMvmzCa81oAyjkd91W6heMxMiCe26poHPeybVbz48JHXyZZreus2W6sLZmzgkAMgBXNYGTftaqd9PhZ4QUxnLtq",
         "network": "fork",
         "status": "finalized",
-        "slot": 479979171,
-        "feeLamports": "7012",
+        "slot": 480147383,
+        "feeLamports": "7988",
         "tokenDeltas": [
           {
-            "owner": "AoQRgbiBF8NFhPo4RxpPorv6UuJFqWzPALkoMLzWhxCo",
+            "owner": "J4ync1mRTkF7pHBXYyYtZbu9DF4PFP3Lq6KmfYK7dBXf",
             "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-            "delta": "149312293",
+            "delta": "149977341",
             "decimals": 6
           }
         ],
+        "verified": true,
         "source": "rpc-chain-data"
       }
     },
@@ -131,8 +133,8 @@
     {
       "s": "merchant request",
       "d": {
-        "id": "d56a71c9-936b-4c6b-a1fc-dfaf02be4691",
-        "link": "assay://pay/06a407b3bfae77e2da03bdea"
+        "id": "555681fd-0f46-4625-8022-cbfcb1515429",
+        "link": "assay://pay/19dc8527817777aae9ce4c37"
       }
     },
     {
@@ -156,29 +158,29 @@
       "d": {
         "status": "eligible",
         "premium": {
-          "grossCommittedV18": "5122303393647095509",
-          "settlementV18": "4999125977272104670",
-          "grossPremiumBps": 246,
-          "expectedNetCostV18": "5081796475678455100",
-          "expectedPremiumBps": 165,
-          "worstCaseNetCostV18": "5106994070254297416",
-          "worstCasePremiumBps": 216,
-          "expectedSurplusUnits": "40514",
-          "minSurplusUnits": "15312"
+          "grossCommittedV18": "5110873110525000000",
+          "settlementV18": "4994852404308491990",
+          "grossPremiumBps": 232,
+          "expectedNetCostV18": "5070715496164840587",
+          "expectedPremiumBps": 152,
+          "worstCaseNetCostV18": "5095889552282555386",
+          "worstCasePremiumBps": 202,
+          "expectedSurplusUnits": "40199",
+          "minSurplusUnits": "14999"
         },
         "reasons": [
           "OK"
         ],
         "search": [
           {
-            "inAmount": "86223458",
-            "minOut": "4967819",
-            "outAmount": "4992782"
+            "inAmount": "88131685",
+            "minOut": "4974673",
+            "outAmount": "4999671"
           },
           {
-            "inAmount": "87042350",
-            "minOut": "5015312",
-            "outAmount": "5040514"
+            "inAmount": "88846121",
+            "minOut": "5014999",
+            "outAmount": "5040199"
           }
         ]
       }
@@ -188,15 +190,15 @@
       "d": {
         "prepared": true,
         "effects": {
-          "maxSolDebitLamports": "100036884",
+          "maxSolDebitLamports": "101846085",
           "settlement": {
-            "recipient": "6GtgCohfWe74WyUGaNR4txJqZVnfeWKgLXBka49tnMst",
+            "recipient": "7AsusUMVLp3xCmzfKL91bcL7tDhqNZFHwb3heYmt2nVr",
             "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
             "units": "5000000"
           },
-          "maxInUnits": "87036884",
-          "minOutUnits": "5014815",
-          "unitsConsumed": 161575,
+          "maxInUnits": "88846085",
+          "minOutUnits": "5014998",
+          "unitsConsumed": 201288,
           "instructions": [
             "computeBudget",
             "ata.createIdempotent",
@@ -224,7 +226,7 @@
     {
       "s": "pay submit",
       "d": {
-        "signature": "64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu",
+        "signature": "4iJRsTiDdSSRQ68UvMWpByv7umFyQmnnYSTfLUwY6q41cS86FHUuMfcvQWesfq9uuB6pHmVJNToFT9CicGRqBdvk",
         "state": "submitted",
         "duplicate": false
       }
@@ -233,27 +235,27 @@
       "s": "merchant status after payment (verified from chain)",
       "d": {
         "status": "paid",
-        "signature": "64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu",
+        "signature": "4iJRsTiDdSSRQ68UvMWpByv7umFyQmnnYSTfLUwY6q41cS86FHUuMfcvQWesfq9uuB6pHmVJNToFT9CicGRqBdvk",
         "finality": "finalized"
       }
     },
     {
       "s": "payer reconciliation",
       "d": {
-        "signature": "64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu",
+        "signature": "4iJRsTiDdSSRQ68UvMWpByv7umFyQmnnYSTfLUwY6q41cS86FHUuMfcvQWesfq9uuB6pHmVJNToFT9CicGRqBdvk",
         "network": "fork",
         "status": "finalized",
-        "slot": 479979182,
-        "feeLamports": "9024",
+        "slot": 480147393,
+        "feeLamports": "9158",
         "tokenDeltas": [
           {
-            "owner": "AoQRgbiBF8NFhPo4RxpPorv6UuJFqWzPALkoMLzWhxCo",
+            "owner": "J4ync1mRTkF7pHBXYyYtZbu9DF4PFP3Lq6KmfYK7dBXf",
             "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-            "delta": "40015",
+            "delta": "40198",
             "decimals": 6
           },
           {
-            "owner": "6GtgCohfWe74WyUGaNR4txJqZVnfeWKgLXBka49tnMst",
+            "owner": "7AsusUMVLp3xCmzfKL91bcL7tDhqNZFHwb3heYmt2nVr",
             "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
             "delta": "5000000",
             "decimals": 6
@@ -263,6 +265,7 @@
           "paid": true,
           "actualUnits": "5000000"
         },
+        "verified": true,
         "source": "rpc-chain-data"
       }
     },
@@ -270,20 +273,20 @@
       "s": "public receipt",
       "d": {
         "network": "fork",
-        "signature": "64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu",
-        "slot": 479979182,
+        "signature": "4iJRsTiDdSSRQ68UvMWpByv7umFyQmnnYSTfLUwY6q41cS86FHUuMfcvQWesfq9uuB6pHmVJNToFT9CicGRqBdvk",
+        "slot": 480147393,
         "finality": "finalized",
-        "feeLamports": "9024",
+        "feeLamports": "9158",
         "deltas": [
           {
-            "owner": "6GtgCohfWe74WyUGaNR4txJqZVnfeWKgLXBka49tnMst",
+            "owner": "7AsusUMVLp3xCmzfKL91bcL7tDhqNZFHwb3heYmt2nVr",
             "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
             "delta": "5000000",
             "decimals": 6
           }
         ],
-        "explorer": "https://explorer.solana.com/tx/64ukd5PeE53sPw58RF3UQ2dQd5Hs3D9s8zfHNy1SRFCfEeWVQwBruGc1eLXUxq2wGbjuC2i6XjGcrYzY9C9cYStu?cluster=devnet",
-        "note": "Verified from chain data"
+        "explorer": null,
+        "note": "Settled on a local fork (Surfpool). Not a mainnet transaction; no public explorer entry exists."
       }
     },
     {
@@ -303,12 +306,12 @@
           "asset": "JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
           "assetSymbol": "JupUSD",
           "decimals": 6,
-          "supplyRateBps": 418,
+          "supplyRateBps": 410,
           "rewardsRateBps": 24,
-          "totalRateBps": 442,
-          "totalAssets": "35046349185067",
-          "convertToAssets": "1052229",
-          "assetPriceUsd": "0.999345486812",
+          "totalRateBps": 434,
+          "totalAssets": "35034413724727",
+          "convertToAssets": "1052282",
+          "assetPriceUsd": "0.99935015194",
           "assetCoingeckoId": "jupusd"
         }
       }
@@ -317,13 +320,13 @@
       "s": "earn deposit prepare",
       "d": {
         "prepared": true,
-        "rateBps": 325
+        "rateBps": 324
       }
     },
     {
       "s": "earn submit",
       "d": {
-        "signature": "4Pz9oDG5DZo94X64CCZAwyGRDRWmjhEfcpLzgrgH7aBfeH4qr1QTNPYfd5j4569CZwKf2rGsRyWEzpSkNmksucVb",
+        "signature": "5JV9Eta3uZ2j8iju7xRkRNTMhZtQB6CjX9tBa1cccJfhAXYthPokzLBXVzuyzpJ2tKHcEffgfwgZVyAM5YpCg9qS",
         "state": "submitted",
         "duplicate": false
       }
@@ -331,32 +334,33 @@
     {
       "s": "earn deposit reconciled: asset debit + share credit from chain data",
       "d": {
-        "signature": "4Pz9oDG5DZo94X64CCZAwyGRDRWmjhEfcpLzgrgH7aBfeH4qr1QTNPYfd5j4569CZwKf2rGsRyWEzpSkNmksucVb",
+        "signature": "5JV9Eta3uZ2j8iju7xRkRNTMhZtQB6CjX9tBa1cccJfhAXYthPokzLBXVzuyzpJ2tKHcEffgfwgZVyAM5YpCg9qS",
         "network": "fork",
         "status": "finalized",
-        "slot": 479979191,
+        "slot": 480147402,
         "feeLamports": "5000",
         "tokenDeltas": [
           {
-            "owner": "AoQRgbiBF8NFhPo4RxpPorv6UuJFqWzPALkoMLzWhxCo",
+            "owner": "J4ync1mRTkF7pHBXYyYtZbu9DF4PFP3Lq6KmfYK7dBXf",
             "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
             "delta": "-10000000",
             "decimals": 6
           },
           {
-            "owner": "AoQRgbiBF8NFhPo4RxpPorv6UuJFqWzPALkoMLzWhxCo",
+            "owner": "J4ync1mRTkF7pHBXYyYtZbu9DF4PFP3Lq6KmfYK7dBXf",
             "mint": "9BEcn9aPEmhSPbPQeFGjidRiEKki46fVQDyPpSQXPA2D",
-            "delta": "9321949",
+            "delta": "9321601",
             "decimals": 6
           }
         ],
+        "verified": true,
         "source": "rpc-chain-data"
       }
     },
     {
       "s": "earn positions API (reads live mainnet, not the fork: expected empty)",
       "d": {
-        "fetchedAtMs": 1796944236701,
+        "fetchedAtMs": 1796980328705,
         "positions": [],
         "source": "protocol-state"
       }
