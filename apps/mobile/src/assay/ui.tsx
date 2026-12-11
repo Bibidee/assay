@@ -90,7 +90,7 @@ export function Hero({ children, style }: { children: ReactNode; style?: ViewSty
   )
 }
 export function HeroArt() {
-  return <View pointerEvents="none" style={{ position: 'absolute', right: 16, top: 16, opacity: 0.95 }}><HeroGeo size={104} /></View>
+  return <View pointerEvents="none" style={{ position: 'absolute', right: -90, top: -70 }}><HeroGeo size={300} /></View>
 }
 
 export function Btn({ title, onPress, kind = 'primary', busy, disabled, icon, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean; icon?: ReactNode; small?: boolean }) {

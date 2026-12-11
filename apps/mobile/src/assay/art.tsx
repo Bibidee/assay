@@ -63,16 +63,19 @@ export function IngotStack({ width = 260 }: { width?: number }) {
   )
 }
 
-/** Hallmark: nested diamonds with a status glyph. Colour follows the verdict. */
-export function Seal({ size = 76, color = '#F2B63C', glyph = 'check' }: { size?: number; color?: string; glyph?: 'check' | 'warn' | 'x' | 'q' }) {
+/** Hallmark seal: serrated ring, inner ring, status glyph. Colour follows the verdict. */
+export function Seal({ size = 76, color = '#E8B84A', glyph = 'check' }: { size?: number; color?: string; glyph?: 'check' | 'warn' | 'x' | 'q' }) {
   const c = size / 2
-  const d = (r: number) => `${c},${c - r} ${c + r},${c} ${c},${c + r} ${c - r},${c}`
-  const g = glyph === 'check' ? `M${c - size * 0.13} ${c + 1} L${c - size * 0.03} ${c + size * 0.1} L${c + size * 0.15} ${c - size * 0.1}` : glyph === 'x' ? `M${c - size * 0.1} ${c - size * 0.1} L${c + size * 0.1} ${c + size * 0.1} M${c + size * 0.1} ${c - size * 0.1} L${c - size * 0.1} ${c + size * 0.1}` : glyph === 'warn' ? `M${c} ${c - size * 0.14} L${c} ${c + size * 0.03} M${c} ${c + size * 0.11} L${c} ${c + size * 0.12}` : `M${c - size * 0.06} ${c - size * 0.09} Q${c} ${c - size * 0.18} ${c + size * 0.07} ${c - size * 0.07} Q${c + size * 0.07} ${c} ${c} ${c + size * 0.03} M${c} ${c + size * 0.11} L${c} ${c + size * 0.12}`
+  const ticks = Array.from({ length: 36 }, (_, i) => i)
+  const g = glyph === 'check' ? `M${c - size * 0.15} ${c + 1} L${c - size * 0.04} ${c + size * 0.12} L${c + size * 0.17} ${c - size * 0.12}` : glyph === 'x' ? `M${c - size * 0.12} ${c - size * 0.12} L${c + size * 0.12} ${c + size * 0.12} M${c + size * 0.12} ${c - size * 0.12} L${c - size * 0.12} ${c + size * 0.12}` : glyph === 'warn' ? `M${c} ${c - size * 0.16} L${c} ${c + size * 0.03} M${c} ${c + size * 0.13} L${c} ${c + size * 0.14}` : `M${c - size * 0.07} ${c - size * 0.1} Q${c} ${c - size * 0.2} ${c + size * 0.08} ${c - size * 0.08} Q${c + size * 0.08} ${c} ${c} ${c + size * 0.03} M${c} ${c + size * 0.13} L${c} ${c + size * 0.14}`
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <Polygon points={d(c - 2)} stroke={color} strokeWidth={2} fill={color} fillOpacity={0.12} strokeLinejoin="miter" />
-      <Polygon points={d(c * 0.72)} stroke={color} strokeOpacity={0.55} strokeWidth={1.2} fill="none" />
-      <Path d={g} stroke={color} strokeWidth={size * 0.06} strokeLinecap="square" strokeLinejoin="miter" fill="none" />
+      {ticks.map((i) => (
+        <Line key={i} x1={c} y1={1.5} x2={c} y2={size * 0.07} stroke={color} strokeWidth={size * 0.022} strokeLinecap="round" transform={`rotate(${i * 10} ${c} ${c})`} />
+      ))}
+      <Circle cx={c} cy={c} r={c * 0.8} stroke={color} strokeWidth={1.5} fill={color} fillOpacity={0.1} />
+      <Circle cx={c} cy={c} r={c * 0.64} stroke={color} strokeOpacity={0.5} strokeWidth={1} fill="none" />
+      <Path d={g} stroke={color} strokeWidth={size * 0.06} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </Svg>
   )
 }
@@ -167,9 +170,9 @@ export function Geo({ variant = 0, a = '#5B3DF5', b = '#F2B63C', c = '#14102B', 
     <Svg width={size} height={size} viewBox="0 0 160 160">
       {variant === 0 ? (
         <G>
-          <Polygon points="160,0 160,120 40,0" fill={a} />
-          <Polygon points="160,160 70,160 160,70" fill={b} />
-          <Rect x="40" y="26" width="22" height="22" fill={c} transform="rotate(45 51 37)" />
+          <Circle cx="104" cy="58" r="56" fill={a} />
+          <Path d="M158 150 A30 30 0 0 0 98 150 Z" fill={b} />
+          <Circle cx="48" cy="34" r="12" fill={c} />
         </G>
       ) : variant === 1 ? (
         <G>
@@ -180,37 +183,28 @@ export function Geo({ variant = 0, a = '#5B3DF5', b = '#F2B63C', c = '#14102B', 
         </G>
       ) : variant === 2 ? (
         <G>
-          {Array.from({ length: 4 }, (_, r) => Array.from({ length: 4 }, (_, q) => <Rect key={`${r}${q}`} x={28 + q * 34} y={28 + r * 34} width={(r + q) % 3 === 0 ? 16 : 9} height={(r + q) % 3 === 0 ? 16 : 9} fill={(r + q) % 3 === 0 ? b : a} transform={`rotate(45 ${36 + q * 34} ${36 + r * 34})`} />))}
+          {Array.from({ length: 5 }, (_, r) => Array.from({ length: 5 }, (_, q) => <Circle key={`${r}${q}`} cx={22 + q * 28} cy={22 + r * 28} r={(r + q) % 3 === 0 ? 8 : 4} fill={(r + q) % 3 === 0 ? b : a} />))}
         </G>
       ) : (
         <G>
-          <Polygon points="100,0 160,60 100,120 40,60" fill="none" stroke={a} strokeWidth="3" />
-          <Polygon points="100,22 138,60 100,98 62,60" fill="none" stroke={a} strokeWidth="3" />
-          <Polygon points="100,44 116,60 100,76 84,60" fill={b} />
-          <Polygon points="160,160 160,100 100,160" fill={c} />
+          <Circle cx="110" cy="80" r="70" stroke={a} strokeWidth="3" fill="none" />
+          <Circle cx="110" cy="80" r="48" stroke={a} strokeWidth="3" fill="none" />
+          <Circle cx="110" cy="80" r="26" fill={b} />
+          <Path d="M110 54 L136 80 L110 106 L84 80 Z" fill={c} />
         </G>
       )}
     </Svg>
   )
 }
 
-/** Hero-block ornament: a faceted gem cut in flat violet tints, one gold facet. Angular on purpose. */
-export function HeroGeo({ size = 300 }: { size?: number; tint?: string }) {
-  // Crown-cut diamond: girdle y=110, table y=60, culet at the bottom.
-  const P = { a: [90, 60], b: [210, 60], c: [290, 110], d: [200, 280], e: [10, 110], f: [150, 110], g: [115, 110], h: [185, 110] } as const
-  const pt = (...k: (keyof typeof P)[]) => k.map((x) => P[x].join(',')).join(' ')
+/** Hero-block ornament: large flat circle, ring, gold dot. Sits clipped in a corner. */
+export function HeroGeo({ size = 300, tint = '#5B3DF5' }: { size?: number; tint?: string }) {
   return (
     <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 300 300">
-      <Polygon points={pt('a', 'b', 'h', 'g')} fill="#7C63FF" />
-      <Polygon points={pt('e', 'a', 'g')} fill="#5B3DF5" />
-      <Polygon points={pt('b', 'c', 'h')} fill="#4A2FE0" />
-      <Polygon points="10,110 115,110 150,110 100,200" fill="#6A4FFA" />
-      <Polygon points={`10,110 150,110 ${P.d.join(',')}`} fill="#5035E8" />
-      <Polygon points={`150,110 290,110 ${P.d.join(',')}`} fill="#3E27C9" />
-      <Polygon points={`115,110 185,110 150,110 ${P.d.join(',')}`} fill="#F2B63C" fillOpacity={0.0} />
-      <Polygon points="115,110 185,110 150,230" fill="#F2B63C" />
-      <Polygon points={pt('a', 'b', 'c', 'd', 'e')} stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth="1.2" fill="none" />
-      <Line x1="10" y1="110" x2="290" y2="110" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth="1.2" />
+      <Circle cx="200" cy="100" r="150" fill={tint} />
+      <Circle cx="200" cy="100" r="104" stroke="#FFFFFF" strokeOpacity={0.22} strokeWidth="1.5" fill="none" />
+      <Circle cx="200" cy="100" r="64" stroke="#FFFFFF" strokeOpacity={0.22} strokeWidth="1.5" fill="none" />
+      <Circle cx="200" cy="100" r="16" fill="#F2B63C" />
     </Svg>
   )
 }

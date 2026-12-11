@@ -25,17 +25,17 @@ export default function Scan() {
     setErr(null); setDone(true); router.push(`/pay/${id}`)
     setTimeout(() => setDone(false), 1500)
   }
-  const corner = (pos: object) => <View style={[{ position: 'absolute', width: 34, height: 34, borderColor: '#F2B63C', borderWidth: 0 }, pos]} />
+  const corner = (pos: object) => <View style={[{ position: 'absolute', width: 34, height: 34, borderColor: '#FFFFFF', borderWidth: 0 }, pos]} />
   return (
     <Screen large title="Scan" subtitle="Point at an ASSAY payment QR.">
       {perm?.granted ? (
         <View style={{ height: 340, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000' }}>
           <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={done ? undefined : (e: { data: string }) => go(e.data)} />
           <View pointerEvents="none" style={{ position: 'absolute', inset: 48 } as any}>
-            {corner({ top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5 })}
-            {corner({ top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5 })}
-            {corner({ bottom: 0, left: 0, borderBottomWidth: 5, borderLeftWidth: 5 })}
-            {corner({ bottom: 0, right: 0, borderBottomWidth: 5, borderRightWidth: 5 })}
+            {corner({ top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 14 })}
+            {corner({ top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 14 })}
+            {corner({ bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 14 })}
+            {corner({ bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 14 })}
           </View>
         </View>
       ) : (
