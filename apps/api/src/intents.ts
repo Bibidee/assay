@@ -360,3 +360,9 @@ export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
   return { signature: a.signature, network: network(env), status, slot: r.slot, feeLamports: r.feeLamports?.toString(), tokenDeltas: r.tokenDeltas.filter((d) => d.owner === s.address || d.owner === intent.recipient).map((d) => ({ ...d, delta: d.delta.toString() })), verdict: verdict ? { ...verdict, actualUnits: verdict.actualUnits?.toString() } : undefined, deviation, verified: (r.status === 'confirmed' || r.status === 'finalized') && !deviation, source: 'rpc-chain-data' };
 }
 void parseScaled; void digestOf; void TOKEN_PROGRAM; void USDC_MAINNET; void lookupTablesFrom; void authorized; void readState; void composeEarn; void EARN_ALLOWED_PROGRAMS;
+
+/** Verified settlements of the signed-in wallet only (the persisted verdict, not chain confirmation). Unverified/deviating transactions are never listed. */
+export async function activity(env: Env, s: Session) {
+  const rows = (await env.DB.prepare('SELECT signature,operation,finality,fee_lamports,block_time,slot,movements FROM tx_receipts WHERE network=? AND address=? AND verified=1 ORDER BY COALESCE(block_time, created_at) DESC LIMIT 50').bind(network(env), s.address).all<any>()).results;
+  return { records: rows.map((r) => ({ signature: r.signature, operation: r.operation, finality: r.finality, feeLamports: r.fee_lamports, blockTime: r.block_time, slot: r.slot, movements: r.movements ? JSON.parse(r.movements) : [] })), source: 'persisted-verified-receipts' };
+}

@@ -1,0 +1,223 @@
+{
+  "date": "2026-12-11T21:35:06.422Z",
+  "api": "local workerd + local D1 (test env)",
+  "fork": "surfpool 1.10.0 mainnet fork",
+  "steps": [
+    {
+      "s": "auth: login ok; nonce replay rejected",
+      "d": {
+        "replay": 401,
+        "code": "NONCE_REUSED"
+      }
+    },
+    {
+      "s": "auth: unknown challenge rejected",
+      "d": "BAD_CHALLENGE"
+    },
+    {
+      "s": "auth: forged token rejected",
+      "d": 401
+    },
+    {
+      "s": "inspect USDC",
+      "d": [
+        "identity:pass",
+        "liquidity:pass",
+        "activity:pass",
+        "concentration:pass",
+        "security:fail"
+      ]
+    },
+    {
+      "s": "inspect JUP",
+      "d": [
+        "identity:pass",
+        "liquidity:pass",
+        "activity:pass",
+        "concentration:pass",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap intent decision",
+      "d": {
+        "status": "eligible",
+        "reasons": [
+          "OK:pass"
+        ],
+        "ablation": {
+          "withoutCoinGecko": {
+            "status": "unknown",
+            "degraded": [
+              "PRICE_UNAVAILABLE",
+              "PRICE_UNAVAILABLE",
+              "LIQUIDITY_UNAVAILABLE",
+              "CONCENTRATION_UNAVAILABLE",
+              "MARKET_EVIDENCE_REQUIRED"
+            ],
+            "materialDifference": true
+          }
+        },
+        "gap": -121
+      }
+    },
+    {
+      "s": "idempotency conflict",
+      "d": "IDEMPOTENCY_CONFLICT"
+    },
+    {
+      "s": "swap prepare",
+      "d": {
+        "status": 200,
+        "prepared": true,
+        "digest": "707a38e8ab51e2196399de78f80141bc1522b969594c5ae27ca3c8360ff97c88",
+        "effects": {
+          "maxSolDebitLamports": "513000000",
+          "maxInUnits": "500000000",
+          "minOutUnits": "146370631",
+          "unitsConsumed": 110444,
+          "instructions": [
+            "computeBudget",
+            "ata.createIdempotent",
+            "system.transfer",
+            "token.syncNative",
+            "ata.createIdempotent",
+            "jupiter.route",
+            "token.closeAccount"
+          ]
+        }
+      }
+    },
+    {
+      "s": "swap submit",
+      "d": {
+        "signature": "QYpj9x6TecgyNMVgXDLiv9uZMuUiDBhtdFPaxAGoLssLbE8jpdWc5rK84vSF7A7FuXRCejmuwpx8eaVeSi9Z8KH",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "swap duplicate submit is idempotent",
+      "d": {
+        "signature": "QYpj9x6TecgyNMVgXDLiv9uZMuUiDBhtdFPaxAGoLssLbE8jpdWc5rK84vSF7A7FuXRCejmuwpx8eaVeSi9Z8KH",
+        "state": "submitted",
+        "duplicate": true
+      }
+    },
+    {
+      "s": "swap reconciled",
+      "d": {
+        "signature": "QYpj9x6TecgyNMVgXDLiv9uZMuUiDBhtdFPaxAGoLssLbE8jpdWc5rK84vSF7A7FuXRCejmuwpx8eaVeSi9Z8KH",
+        "network": "fork",
+        "status": "finalized",
+        "slot": 480355034,
+        "feeLamports": "15257",
+        "tokenDeltas": [
+          {
+            "owner": "DGJpw6yKcKdukJFYnYJoH6cfa6sqyoxZ4wJS6JC8xkYP",
+            "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+            "delta": "147106161",
+            "decimals": 6
+          }
+        ],
+        "verified": true,
+        "source": "rpc-chain-data"
+      }
+    },
+    {
+      "s": "policy relaxed by user (soft only)",
+      "d": {
+        "max": 300
+      }
+    },
+    {
+      "s": "merchant request",
+      "d": {
+        "id": "5dbc54c2-8a3c-4c03-a892-c077cafa7378",
+        "link": "assay://pay/e6c24047078e4ba54f286eac"
+      }
+    },
+    {
+      "s": "public request view (no merchant private data)",
+      "d": [
+        "publicId",
+        "network",
+        "recipient",
+        "mint",
+        "decimals",
+        "units",
+        "reference",
+        "referenceAmount",
+        "purpose",
+        "status",
+        "expiresAt"
+      ]
+    },
+    {
+      "s": "pay intent decision",
+      "d": {
+        "status": "eligible",
+        "premium": {
+          "grossCommittedV18": "5069742988252958233",
+          "settlementV18": "4994820639560849040",
+          "grossPremiumBps": 150,
+          "expectedNetCostV18": "4949809352984078951",
+          "expectedPremiumBps": -90,
+          "worstCaseNetCostV18": "4975382834658630498",
+          "worstCasePremiumBps": -39,
+          "expectedSurplusUnits": "120058",
+          "minSurplusUnits": "94458"
+        },
+        "reasons": [
+          "OK"
+        ],
+        "search": [
+          {
+            "inAmount": "90346301",
+            "minOut": "5094458",
+            "outAmount": "5120058"
+          }
+        ]
+      }
+    },
+    {
+      "s": "pay prepare",
+      "d": {
+        "prepared": true,
+        "effects": {
+          "maxSolDebitLamports": "103346301",
+          "settlement": {
+            "recipient": "3Z4XtBSHDUxVQu64mU4mYmTPNrpoJG3fGR95AAd6BEqJ",
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "units": "5000000"
+          },
+          "maxInUnits": "90346301",
+          "minOutUnits": "5094458",
+          "unitsConsumed": 152616,
+          "instructions": [
+            "computeBudget",
+            "ata.createIdempotent",
+            "system.transfer",
+            "token.syncNative",
+            "ata.createIdempotent",
+            "jupiter.route",
+            "token.closeAccount",
+            "ata.createIdempotent",
+            "token.transferChecked"
+          ]
+        }
+      }
+    },
+    {
+      "s": "merchant status before payment",
+      "d": {
+        "status": "waiting"
+      }
+    },
+    {
+      "s": "tampered message rejected before broadcast",
+      "d": "BLOCKHASH_CHANGED"
+    }
+  ],
+  "failure": "Error: tampered message not rejected"
+}

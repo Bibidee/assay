@@ -1,0 +1,65 @@
+{
+  "note": "MAINNET simulation only (nothing signed, nothing broadcast)",
+  "at": "2026-12-11T21:37:24.830Z",
+  "results": [
+    {
+      "sym": "jlUSDC",
+      "action": "withdraw",
+      "holderShares": "149840690952125",
+      "validationViolations": [],
+      "simulated": true,
+      "err": null,
+      "unitsConsumed": 55208,
+      "instructionKinds": [
+        "computeBudget",
+        "jupiter.lend"
+      ]
+    },
+    {
+      "sym": "jlUSDC",
+      "action": "redeem",
+      "holderShares": "149840690952125",
+      "validationViolations": [],
+      "simulated": false,
+      "err": {
+        "InstructionError": [
+          1,
+          {
+            "Custom": 6013
+          }
+        ]
+      },
+      "unitsConsumed": 61939,
+      "instructionKinds": [
+        "computeBudget",
+        "jupiter.lend"
+      ]
+    },
+    {
+      "sym": "jlWSOL",
+      "action": "withdraw",
+      "holderShares": "58739913206038",
+      "validationViolations": [],
+      "simulated": true,
+      "err": null,
+      "unitsConsumed": 55107,
+      "instructionKinds": [
+        "computeBudget",
+        "jupiter.lend"
+      ]
+    },
+    {
+      "sym": "jlWSOL",
+      "action": "redeem",
+      "holderShares": "58739913206038",
+      "validationViolations": [],
+      "simulated": true,
+      "err": null,
+      "unitsConsumed": 65177,
+      "instructionKinds": [
+        "computeBudget",
+        "jupiter.lend"
+      ]
+    }
+  ]
+}

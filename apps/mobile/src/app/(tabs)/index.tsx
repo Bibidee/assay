@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { fmtUnits } from '../../assay/amount'
 import { useCallback, useEffect, useState } from 'react'
+import { useRefreshTick } from '../../assay/refresh'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { Text } from '@/assay/text'
 import { router } from 'expo-router'
@@ -44,7 +45,8 @@ export default function Home() {
       setData(w); setInbox(a.alerts ?? [])
     } catch (e: any) { setErr(e.message) }
   }, [s.address])
-  useEffect(() => { void load() }, [load])
+  const tick = useRefreshTick()
+  useEffect(() => { void load() }, [load, tick])
 
   if (s.status === 'loading') return <Screen large><Loading /></Screen>
 
@@ -82,7 +84,7 @@ export default function Home() {
       </Screen>
     )
 
-  const value = data?.referenceValueUsd ? Number(formatScaled(BigInt(data.referenceValueUsd), 18, 2).replace(/,/g, '')) : null
+  const value = data?.referenceValueUsd ? Number(data.referenceValueUsd) : null
   const cw = W * 0.8
   return (
     <Screen large>

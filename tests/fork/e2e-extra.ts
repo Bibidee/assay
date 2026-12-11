@@ -111,6 +111,15 @@ async function main() {
       await new Promise((r) => setTimeout(r, 2000));
       const wst = await http('GET', `/v1/transactions/${ew.body.intentId}`, A.token); log('earn withdraw reconciled', { status: wst.body.status, verified: wst.body.verified, deviation: wst.body.deviation });
     }
+    // Full redemption: exact share count from a fresh RPC read; verification requires zero shares remaining.
+    const er = await http('POST', '/v1/earn/intents', A.token, { operation: 'redeem', asset: USDC, acknowledged: [] });
+    log('earn full redemption prepare', { prepared: er.body.prepared, shares: er.body.shares, reason: er.body.reason, error: er.body.error });
+    if (er.body.prepared) {
+      const rs = await http('POST', '/v1/transactions/submit', A.token, { intentId: er.body.intentId, revision: 1, signedTransaction: signTx(w, er.body.transaction) }); log('earn full redemption submit', rs.body);
+      await new Promise((r) => setTimeout(r, 2000));
+      const rst = await http('GET', `/v1/transactions/${er.body.intentId}`, A.token); log('earn full redemption reconciled', { status: rst.body.status, verified: rst.body.verified, deviation: rst.body.deviation });
+      if (!rst.body.verified) throw new Error('full redemption not verified: ' + rst.body.deviation);
+    }
   }
   // 6. Round-up from a genuinely verified USDC payment (statusOf verifies the on-chain message + movements first)
   const pst = await http('GET', `/v1/transactions/${di.body.intent.id}`, A.token); log('USDC payment verified by chain data', { verified: pst.body.verified, deviation: pst.body.deviation });

@@ -93,6 +93,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   }
   if (m === 'POST' && p === '/v1/transactions/submit') return done(json(await intents.submitSigned(env, c, s, await body(req, 24_000))));
   if (m === 'POST' && p === '/v1/transactions/report') return done(json(await intents.reportSignature(env, c, s, await body(req))));
+  if (m === 'GET' && p === '/v1/activity') return done(json(await intents.activity(env, s)));
   if (m === 'GET' && p.startsWith('/v1/transactions/')) return done(json(await intents.statusOf(env, c, s, p.split('/')[3]!)));
 
   // ---- merchant requests ----

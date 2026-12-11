@@ -70,7 +70,13 @@ export async function wallet(env: Env, c: Cl, address: string) {
   await c.rpc.assertChain();
   const [sol, toks, cg, pnl] = await Promise.all([c.rpc.solBalance(address), c.rpc.tokenBalances(address), network(env) === 'mainnet' ? c.cg.walletBalances(address).catch(() => null) : Promise.resolve(null), network(env) === 'mainnet' ? c.cg.walletPnl(address).catch(() => null) : Promise.resolve(null)]);
   const priced = new Map<string, any>((cg?.balances ?? []).map((b: any) => [b.address, b]));
-  const holdings = toks.filter((t) => t.amount !== '0').map((t) => { const p = priced.get(t.mint); return { mint: t.mint, units: t.amount, decimals: t.decimals, tokenProgram: t.tokenProgram, symbol: p?.symbol, valueUsd: p?.value_usd ?? null, priceUsd: p?.price_usd ?? null, valueStatus: p ? 'reference' : 'unquoted' }; });
-  return { address, network: network(env), solLamports: sol.toString(), holdings, referenceValueUsd: cg?.totalUsd ?? null, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
+  // Units always come from a fresh RPC read; only the PRICE comes from CoinGecko. Provider balance rows lag settlements by seconds, so the
+  // value is recomputed from fresh units x provider price (never from the provider's own possibly stale value).
+  const usd = (units: string, dec: number, price: unknown) => { const pr = Number(price); return Number.isFinite(pr) && pr > 0 ? Number(((Number(units) / 10 ** dec) * pr).toFixed(2)) : null; };
+  let stale = false;
+  const holdings = toks.filter((t) => t.amount !== '0').map((t) => { const p = priced.get(t.mint); if (p?.balance_raw !== undefined && String(p.balance_raw) !== t.amount) stale = true; return { mint: t.mint, units: t.amount, decimals: t.decimals, tokenProgram: t.tokenProgram, symbol: p?.symbol, valueUsd: p ? usd(t.amount, t.decimals, p.price_usd) : null, priceUsd: p?.price_usd ?? null, valueStatus: p ? 'reference' : 'unquoted' }; });
+  const solRow = priced.get('11111111111111111111111111111111'); const solValueUsd = solRow ? usd(sol.toString(), 9, solRow.price_usd) : null;
+  const freshTotal = holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0) + (solValueUsd ?? 0);
+  return { address, network: network(env), solLamports: sol.toString(), holdings, referenceValueUsd: cg ? freshTotal.toFixed(2) : null, solValueUsd, providerBalanceStale: stale, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
 }
 void evaluate; void ablate; void ({} as Intent);

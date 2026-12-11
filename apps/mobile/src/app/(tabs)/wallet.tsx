@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useRefreshTick } from '../../assay/refresh'
 import { fmtUnits } from '../../assay/amount'
 import { View } from 'react-native'
 import { Text } from '@/assay/text'
@@ -14,9 +15,10 @@ export default function WalletTab() {
   const c = useColors()
   const [w, setW] = useState<any>(null)
   const [err, setErr] = useState<string | null>(null)
-  useEffect(() => { if (s.address) get(`/v1/wallet/${s.address}`).then(setW).catch((e) => setErr(e.message)) }, [s.address])
+  const tick = useRefreshTick()
+  useEffect(() => { if (s.address) get(`/v1/wallet/${s.address}`).then(setW).catch((e) => setErr(e.message)) }, [s.address, tick])
   if (s.status !== 'signed-in') return <Screen large title="Wallet"><Empty title="Not connected" body="Connect your wallet on the Home tab to see your balances." /></Screen>
-  const value = w?.referenceValueUsd ? Number(formatScaled(BigInt(w.referenceValueUsd), 18, 2).replace(/,/g, '')) : null
+  const value = w?.referenceValueUsd ? Number(w.referenceValueUsd) : null
   return (
     <Screen large title="Wallet" subtitle={short(s.address!, 6)}>
       <ErrorNote message={err} />

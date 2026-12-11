@@ -1,3 +1,4 @@
+import { useRefreshTick } from '../assay/refresh'
 import { useEffect, useState } from 'react'
 import { parseAmount, fmtUnits } from '../assay/amount'
 import { View } from 'react-native'
@@ -17,17 +18,20 @@ export default function Earn() {
   const [sel, setSel] = useState<any>(null)
   const [amt, setAmt] = useState('10')
   const flow = useProtectedFlow()
+  const tick = useRefreshTick()
   useEffect(() => {
     get('/v1/earn/markets').then(setM).catch((e) => setErr(e.message))
     if (s.address) get(`/v1/earn/positions?address=${s.address}`).then((r) => setPos(r.positions ?? [])).catch(() => {})
-  }, [s.address])
+  }, [s.address, tick])
   if (!m && !err) return <Screen><Loading /></Screen>
   if (m && !m.enabled) return <Screen><Empty title="Not on this build" body={m.reason} /></Screen>
-  const run = (operation: 'deposit' | 'withdraw') => {
+  const run = (operation: 'deposit' | 'withdraw' | 'redeem') => {
     if (!sel) return
     // optional chaining keeps React Compiler from reading sel.* before sel exists
-    let units: string
-    try { units = parseAmount(amt, sel?.decimals ?? 6) } catch (e: any) { setErr(e.message); return }
+    let units = '1'
+    if (operation !== 'redeem') {
+      try { units = parseAmount(amt, sel?.decimals ?? 6) } catch (e: any) { setErr(e.message); return }
+    }
     void flow.startPrepared('/v1/earn/intents', { operation, asset: sel?.asset, amountUnits: units })
   }
   return (
@@ -69,6 +73,7 @@ export default function Earn() {
             <View style={{ flexDirection: 'row', gap: space.sm }}>
               <View style={{ flex: 1 }}><Btn title="Deposit" onPress={() => run('deposit')} /></View>
               <View style={{ flex: 1 }}><Btn kind="secondary" title="Withdraw" onPress={() => run('withdraw')} /></View>
+              {pos.some((p) => p.asset === sel?.asset) ? <View style={{ flex: 1 }}><Btn kind="secondary" title="Withdraw all" onPress={() => run('redeem')} /></View> : null}
             </View>
           ) : null}
           {!flow.ev ? <ErrorNote message={flow.error} /> : null}

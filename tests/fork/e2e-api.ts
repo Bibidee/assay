@@ -108,7 +108,12 @@ async function main() {
     tampered.sign([payer]);
     const tr = await http('POST', '/v1/transactions/submit', A.token, { intentId: pi.body.intent.id, revision: pp.body.revision, signedTransaction: Buffer.from(tampered.serialize()).toString('base64') });
     log('tampered message rejected before broadcast', tr.body.error?.code);
-    if (tr.body.error?.code !== 'MESSAGE_CHANGED') throw new Error('tampered message not rejected');
+    if (tr.body.error?.code !== 'BLOCKHASH_CHANGED') throw new Error('tampered blockhash not rejected');
+    // Substitution: a different financial core (extra transfer to an attacker) signed by the payer must be rejected pre-broadcast.
+    const sub2 = VersionedTransaction.deserialize(Buffer.from(pp.body.transaction, 'base64')); sub2.message.compiledInstructions[sub2.message.compiledInstructions.length - 1]!.data = Buffer.from([...sub2.message.compiledInstructions[sub2.message.compiledInstructions.length - 1]!.data, 0]); sub2.sign([payer]);
+    const sr = await http('POST', '/v1/transactions/submit', A.token, { intentId: pi.body.intent.id, revision: pp.body.revision, signedTransaction: Buffer.from(sub2.serialize()).toString('base64') });
+    log('instruction substitution rejected before broadcast', sr.body.error?.code);
+    if (!['MESSAGE_CHANGED', 'MESSAGE_REJECTED'].includes(sr.body.error?.code)) throw new Error('substituted message not rejected');
     void other;
     const sub = await http('POST', '/v1/transactions/submit', A.token, { intentId: pi.body.intent.id, revision: pp.body.revision, signedTransaction: signed }); log('pay submit', sub.body);
     await new Promise((r) => setTimeout(r, 1500));

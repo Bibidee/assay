@@ -1,3 +1,4 @@
+import { settled } from './refresh'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as SecureStore from 'expo-secure-store'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
@@ -92,7 +93,13 @@ export function useProtectedFlow() {
     for (let i = 0; i < tries; i++) {
       const st = await get(`/v1/transactions/${intentId}`).catch(() => null)
       if (st) setResult(st)
-      if (st && ['confirmed', 'finalized'].includes(st.status)) { await saveInflight(null); setPhase('done'); return }
+      if (st && st.status === 'rejected') { await saveInflight(null); setError('The transaction on chain is not the one you reviewed, so it was not counted. Check your wallet history.'); setPhase('failed'); return }
+      if (st && ['confirmed', 'finalized'].includes(st.status)) {
+        await saveInflight(null)
+        // Confirmation alone is not success: the server's independent verification must pass.
+        if (st.deviation) { setError(`Confirmed on chain, but not verified: ${st.deviation}`); setPhase('failed'); settled(); return }
+        setPhase('done'); settled(); return
+      }
       if (st && st.status === 'failed') { await saveInflight(null); setError('The transaction failed on chain. No funds moved except the network fee.'); setPhase('failed'); return }
       await new Promise((r) => setTimeout(r, 2000))
     }

@@ -27,6 +27,26 @@ export function digestOfWire(b64: string): string {
 
 export class MessageMismatch extends Error {}
 
+/** v0 message anchors read from the wire bytes: signer count, fee payer (first static key), recent blockhash. */
+export function anchorsOf(m: Uint8Array): { requiredSignatures: number; feePayer: string; blockhash: string } {
+  let i = 0
+  if (m[0]! & 0x80) i = 1
+  const requiredSignatures = m[i]!
+  i += 3
+  let n = 0
+  let shift = 0
+  for (;;) {
+    const b = m[i++]
+    if (b === undefined) throw new MessageMismatch('Malformed message')
+    n |= (b & 0x7f) << shift
+    if ((b & 0x80) === 0) break
+    shift += 7
+  }
+  const hex = (x: Uint8Array) => Array.from(x, (v) => v.toString(16).padStart(2, '0')).join('')
+  if (n < 1 || i + n * 32 + 32 > m.length) throw new MessageMismatch('Malformed message')
+  return { requiredSignatures, feePayer: hex(m.slice(i, i + 32)), blockhash: hex(m.slice(i + n * 32, i + n * 32 + 32)) }
+}
+
 /** Verify the bytes we are about to sign match what the server evaluated; sign with the wallet; verify the wallet did not alter the message. */
 export async function signPrepared(
   prepared: { transaction: string; messageDigest: string },
@@ -37,7 +57,16 @@ export async function signPrepared(
   const tx = getTransactionDecoder().decode(fromB64(prepared.transaction))
   const signed = await signTransaction(tx)
   const out = toB64(new Uint8Array(getTransactionEncoder().encode(signed)))
-  if (digestOfWire(out) !== prepared.messageDigest)
-    throw new MessageMismatch('The wallet returned a different message than the one reviewed. Nothing was submitted.')
+  if (digestOfWire(out) !== prepared.messageDigest) {
+    // Wallets may legitimately add read-only safety assertions (e.g. Lighthouse) or tune the priority fee. Locally we only enforce the
+    // invariants that are cheap and absolute (same fee payer, single signer, same blockhash); the server then re-validates every
+    // instruction against the reviewed financial core and re-simulates the exact bytes before anything is broadcast.
+    const a = anchorsOf(messageBytesOf(fromB64(prepared.transaction)))
+    const b = anchorsOf(messageBytesOf(fromB64(out)))
+    if (a.feePayer !== b.feePayer || a.requiredSignatures !== b.requiredSignatures || b.requiredSignatures !== 1)
+      throw new MessageMismatch('The wallet changed who pays or signs. Nothing was submitted.')
+    if (a.blockhash !== b.blockhash)
+      throw new MessageMismatch('The wallet changed the transaction lifetime. Review and approve again. Nothing was submitted.')
+  }
   return out
 }
