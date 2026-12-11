@@ -1,4 +1,5 @@
-import { View, Text } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/assay/text'
 import { Hero, Pill, Row, T } from './ui'
 import { radius, space, type, useColors } from './theme'
 
@@ -14,7 +15,7 @@ const SUB: Record<string, string> = {
 export function Verdict({ decision, ablation }: { decision: any; ablation?: any }) {
   const c = useColors()
   const s: string = decision.status
-  const col = s === 'eligible' ? c.ok : s === 'review' ? c.warn : s === 'blocked' ? c.bad : c.onHeroMuted
+  const col = s === 'eligible' ? '#5FE8BC' : s === 'review' ? '#FFD066' : s === 'blocked' ? '#FF8FA0' : c.onHeroMuted
   const reasons: any[] = decision.reasons ?? []
   const pass = reasons.filter((r) => r.outcome === 'pass').length
   const fail = reasons.filter((r) => r.outcome === 'fail').length
@@ -34,7 +35,7 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
       <Text style={[type.body, { color: c.onHeroMuted }]}>{SUB[s]}</Text>
       <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
         <Tally n={pass} label="passed" color={c.ok} />
-        <Tally n={fail} label="failed" color={fail ? c.warn : c.onHeroMuted} />
+        <Tally n={fail} label="failed" color={fail ? '#FFD066' : c.onHeroMuted} />
         <Tally n={unk} label="unknown" color={c.onHeroMuted} />
       </View>
       {wo ? (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
+import { Text } from '@/assay/text'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { get } from '@/assay/api'
 import { FlowPanel, useProtectedFlow } from '@/assay/flow'

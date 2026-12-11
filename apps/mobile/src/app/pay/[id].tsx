@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/assay/text'
 import { useLocalSearchParams } from 'expo-router'
 import { get } from '@/assay/api'
 import { FlowPanel, useProtectedFlow } from '@/assay/flow'

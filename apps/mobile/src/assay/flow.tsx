@@ -7,7 +7,8 @@ import { Premium, ReasonList, Stepper, Verdict } from './verdict'
 import { EXPLORER, IS_JUDGE } from './config'
 import { short } from './ui'
 import { useColors } from './theme'
-import { Linking, Text, View } from 'react-native'
+import { Linking, View } from 'react-native'
+import { Text } from '@/assay/text'
 
 export type Phase = 'idle' | 'evaluating' | 'evaluated' | 'preparing' | 'prepared' | 'signing' | 'submitting' | 'confirming' | 'done' | 'failed'
 

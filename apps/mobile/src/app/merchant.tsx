@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, Share, Text, View } from 'react-native'
+import { Pressable, Share, View } from 'react-native'
+import { Text } from '@/assay/text'
 import { get, post } from '@/assay/api'
 import { useSession } from '@/assay/session'
 import { Btn, Card, ErrorNote, Input, Notice, Pill, Row, Screen, T, short } from '@/assay/ui'

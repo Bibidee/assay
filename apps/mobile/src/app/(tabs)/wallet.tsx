@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+import { Text } from '@/assay/text'
 import { router } from 'expo-router'
 import { get } from '@/assay/api'
 import { useSession } from '@/assay/session'
