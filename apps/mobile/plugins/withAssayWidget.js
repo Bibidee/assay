@@ -1,5 +1,5 @@
 // Launcher widget: two quick actions (Scan to pay, Get paid) that open ASSAY through its own deep-link scheme.
-// No data is shown on the widget (no balances), so there is nothing sensitive to leak on a lock/home screen.
+// The portfolio value line is OPT-IN (off by default, toggled in More) so balances are not exposed on a home screen unless the user chooses.
 const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins')
 const fs = require('fs')
 const path = require('path')
@@ -29,6 +29,16 @@ class AssayWidget : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
     for (id in ids) {
       val views = RemoteViews(context.packageName, R.layout.assay_widget)
+      // Portfolio value is shown only when the user opted in inside the app (stored on-device); otherwise the line stays hidden.
+      val prefs = context.getSharedPreferences("assay_widget", Context.MODE_PRIVATE)
+      val portfolio = prefs.getString("portfolio", null)
+      if (portfolio != null) {
+        views.setTextViewText(R.id.assay_widget_value, portfolio)
+        views.setViewVisibility(R.id.assay_widget_value, android.view.View.VISIBLE)
+      } else {
+        views.setViewVisibility(R.id.assay_widget_value, android.view.View.GONE)
+      }
+      views.setOnClickPendingIntent(R.id.assay_widget_value, link(context, 3, "${scheme}://"))
       views.setOnClickPendingIntent(R.id.assay_widget_scan, link(context, 1, "${scheme}://scan"))
       views.setOnClickPendingIntent(R.id.assay_widget_get_paid, link(context, 2, "${scheme}://merchant"))
       manager.updateAppWidget(id, views)
@@ -43,13 +53,18 @@ class AssayWidget : AppWidgetProvider() {
     fs.writeFileSync(path.join(main, 'res/layout/assay_widget.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent" android:layout_height="match_parent"
-  android:orientation="horizontal" android:background="@drawable/assay_widget_bg" android:padding="8dp" android:gravity="center">
+  android:orientation="vertical" android:background="@drawable/assay_widget_bg" android:padding="8dp" android:gravity="center">
+  <TextView android:id="@+id/assay_widget_value" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="18sp" android:visibility="gone"
+    android:contentDescription="ASSAY portfolio reference value" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center">
   <TextView android:id="@+id/assay_widget_scan" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
     android:gravity="center" android:text="Scan to pay" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="15sp"
     android:contentDescription="ASSAY: scan a payment QR code" />
   <TextView android:id="@+id/assay_widget_get_paid" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
     android:gravity="center" android:text="Get paid" android:textColor="#F2B63C" android:textStyle="bold" android:textSize="15sp"
     android:contentDescription="ASSAY: create a payment request" />
+  </LinearLayout>
 </LinearLayout>
 `)
     fs.writeFileSync(path.join(main, 'res/drawable/assay_widget_bg.xml'), `<?xml version="1.0" encoding="utf-8"?>
@@ -57,8 +72,8 @@ class AssayWidget : AppWidgetProvider() {
 `)
     fs.writeFileSync(path.join(main, 'res/xml/assay_widget_info.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-  android:minWidth="180dp" android:minHeight="56dp" android:updatePeriodMillis="0"
-  android:initialLayout="@layout/assay_widget" android:resizeMode="horizontal" android:widgetCategory="home_screen" />
+  android:minWidth="180dp" android:minHeight="72dp" android:updatePeriodMillis="0"
+  android:initialLayout="@layout/assay_widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" />
 `)
     return cfg
   }])

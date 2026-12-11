@@ -6,14 +6,15 @@ import { clients, usageRecorder } from './services.js';
 import { fcmAccessToken, sendAlertPush } from './push.js';
 import { HttpError, isAddress, now, reqStr, rid } from './util.js';
 
-const METRICS = ['price_usd']; // the cron evaluates price only; unsupported metrics are rejected rather than silently never firing
+// Metrics the cron can evaluate from ONE batched CoinGecko token-price call (price, pool liquidity reserve, absolute 24h move). Metrics needing per-token calls are rejected rather than silently never firing.
+const METRICS = ['price_usd', 'liquidity_usd', 'pct_move'];
 const MAX_RULES_PER_USER = 25;
 
 export async function createRule(env: Env, s: Session, b: any) {
   const mint = reqStr(b.mint, 'mint'); if (!isAddress(mint)) throw new HttpError(400, 'BAD_MINT', 'Invalid mint');
   const metric = reqStr(b.metric, 'metric'); if (!METRICS.includes(metric)) throw new HttpError(400, 'BAD_METRIC', 'Unsupported metric');
   const direction = b.direction === 'below' ? 'below' : 'above';
-  const threshold = metric === 'top10_holder_bps' || metric === 'pct_move' ? String(Math.trunc(Number(b.threshold))) : parseScaled(String(b.threshold)).toString();
+  const threshold = metric === 'pct_move' ? String(Math.trunc(Number(b.threshold))) : parseScaled(String(b.threshold)).toString();
   if (!/^-?\d+$/.test(threshold) || BigInt(threshold) <= 0n) throw new HttpError(400, 'BAD_THRESHOLD', 'Threshold must be positive');
   const n = await env.DB.prepare('SELECT COUNT(*) c FROM watch_rules WHERE address=? AND network=?').bind(s.address, s.network).first<{ c: number }>();
   if ((n?.c ?? 0) >= MAX_RULES_PER_USER) throw new HttpError(429, 'RULE_LIMIT', `Up to ${MAX_RULES_PER_USER} rules`);
@@ -46,14 +47,18 @@ export async function runCron(env: Env, ctx: { waitUntil(p: Promise<unknown>): v
   const due = (await env.DB.prepare('SELECT * FROM watch_rules WHERE enabled=1 AND network=? AND next_due_at<=? ORDER BY next_due_at LIMIT ?').bind(network(env), t, BATCH).all<any>()).results;
   if (!due.length) return { evaluated: 0 };
   const mints = [...new Set(due.map((r) => r.mint))];
-  const { prices } = await c.cg.tokenPrices(mints);
+  const pr = await c.cg.tokenPrices(mints);
+  const { prices, liquidity } = pr;
   const byMint = new Map(prices.map((p) => [p.mint, p]));
+  const liqByMint = new Map(liquidity.map((l) => [l.mint, l]));
   const stmts: D1PreparedStatement[] = []; let fired = 0;
   for (const r of due) {
     const p = byMint.get(r.mint);
-    if (!p || r.metric !== 'price_usd') { stmts.push(env.DB.prepare('UPDATE watch_rules SET next_due_at=? WHERE id=?').bind(t + 15 * 60_000, r.id)); continue; } // missing data: no evaluation, never zero
+    // Observed value per metric; missing provider data means no evaluation (never zero).
+    const observed: bigint | undefined = !p ? undefined : r.metric === 'price_usd' ? BigInt(p.priceE18) : r.metric === 'liquidity_usd' ? (liqByMint.get(r.mint)?.reserveUsdE18 ? BigInt(liqByMint.get(r.mint)!.reserveUsdE18!) : undefined) : r.metric === 'pct_move' ? (p.change24hBps !== undefined ? BigInt(Math.abs(p.change24hBps)) : undefined) : undefined;
+    if (observed === undefined) { stmts.push(env.DB.prepare('UPDATE watch_rules SET next_due_at=? WHERE id=?').bind(t + 15 * 60_000, r.id)); continue; } // missing data: no evaluation, never zero
     const rule: WatchRule = { id: r.id, network: r.network, mint: r.mint, metric: r.metric, direction: r.direction, threshold: r.threshold, cooldownMs: r.cooldown_ms, enabled: true };
-    const { event, next } = evaluateCrossing(rule, { armed: !!r.armed, lastValue: r.last_value ?? undefined, lastFiredAtMs: r.last_fired_at ?? undefined }, BigInt(p.priceE18), t);
+    const { event, next } = evaluateCrossing(rule, { armed: !!r.armed, lastValue: r.last_value ?? undefined, lastFiredAtMs: r.last_fired_at ?? undefined }, observed, t);
     stmts.push(env.DB.prepare('UPDATE watch_rules SET last_value=?, armed=?, last_fired_at=?, next_due_at=? WHERE id=?').bind(next.lastValue ?? null, next.armed ? 1 : 0, next.lastFiredAtMs ?? null, t + 10 * 60_000, r.id));
     if (event) { fired++; stmts.push(env.DB.prepare('INSERT OR IGNORE INTO alert_events (id,rule_id,address,network,mint,value,prev_value,observed_at) VALUES (?,?,?,?,?,?,?,?)').bind(event.id, r.id, r.address, r.network, r.mint, event.value, event.prevValue, t)); ctx.waitUntil(env.FCM_SERVICE_ACCOUNT_JSON ? sendAlertPush(env, { fetch: (u, i) => fetch(u, i), token: () => fcmAccessToken(env.FCM_SERVICE_ACCOUNT_JSON!) }, r.address, r.network, event.id, r.mint).catch(() => {}) : Promise.resolve()); }
   }

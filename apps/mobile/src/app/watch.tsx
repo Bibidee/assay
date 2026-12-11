@@ -6,9 +6,9 @@ import { Btn, Card, Empty, ErrorNote, Icon, Input, ListRow, Notice, Screen, Segm
 import { space } from '@/assay/theme'
 
 import { formatScaled } from '@assay/decision'
-const fmtThreshold = (metric: string, t: string) => { try { return metric === 'price_usd' || metric === 'liquidity_usd' ? `$${formatScaled(BigInt(t), 18, 6)}` : metric === 'top10_holder_bps' ? `${Number(t) / 100}%` : `${Number(t)} bps`; } catch { return t } }
-// Only the price metric is evaluated by the server cron; other metrics are not offered until they can be evaluated reliably.
-const METRICS: [string, string][] = [['price_usd', 'Price']]
+const fmtThreshold = (metric: string, t: string) => { try { return metric === 'price_usd' || metric === 'liquidity_usd' ? `$${formatScaled(BigInt(t), 18, 6)}` : `${Number(t) / 100}%`; } catch { return t } }
+// Metrics the server cron evaluates from one batched CoinGecko call: price, pool liquidity reserve and absolute 24h move.
+const METRICS: [string, string][] = [['price_usd', 'Price'], ['liquidity_usd', 'Liquidity'], ['pct_move', '24h move']]
 
 export default function Watch() {
   const s = useSession()
@@ -28,7 +28,7 @@ export default function Watch() {
   useEffect(() => { if (s.status === 'signed-in') void load() }, [s.status, load])
   const add = async () => {
     setErr(null)
-    try { await post('/v1/watch/rules', { mint: mint.trim(), metric, direction: dir, threshold: thr }); setMint(''); setThr(''); await load() } catch (e: any) { setErr(e.message) }
+    try { await post('/v1/watch/rules', { mint: mint.trim(), metric, direction: dir, threshold: metric === 'pct_move' ? String(Math.round(Number(thr) * 100)) : thr }); setMint(''); setThr(''); await load() } catch (e: any) { setErr(e.message) }
   }
   if (s.status !== 'signed-in') return <Screen><Empty title="Not connected" body="Connect your wallet on the Home tab." /></Screen>
   return (
@@ -44,7 +44,7 @@ export default function Watch() {
         <Input label="Token mint" value={mint} onChangeText={setMint} placeholder="Mint address" />
         <Segmented value={metric} onChange={setMetric} options={METRICS} />
         <Segmented value={dir} onChange={setDir} options={[['above', 'Goes above'], ['below', 'Drops below']]} />
-        <Input label="Threshold" value={thr} onChangeText={setThr} keyboardType="decimal-pad" placeholder={metric === 'price_usd' ? 'USD, e.g. 0.80' : 'Number'} />
+        <Input label="Threshold" value={thr} onChangeText={setThr} keyboardType="decimal-pad" placeholder={metric === 'price_usd' ? 'USD, e.g. 0.80' : metric === 'liquidity_usd' ? 'Reserve in USD, e.g. 250000' : 'Percent, e.g. 15'} />
         <Btn title="Add rule" onPress={add} disabled={!mint.trim() || !thr} />
         <ErrorNote message={err} />
       </Card>

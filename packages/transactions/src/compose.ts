@@ -16,8 +16,15 @@ export function lookupTablesFrom(b: BuildResponse): AddressLookupTableAccount[] 
   return Object.entries(b.addressesByLookupTableAddress ?? {}).map(([k, addrs]) => new AddressLookupTableAccount({ key: new PublicKey(k), state: { deactivationSlot: BigInt('0xffffffffffffffff'), lastExtendedSlot: 0, lastExtendedSlotStartIndex: 0, addresses: addrs.map((a) => new PublicKey(a)) } }));
 }
 
-export function ata(owner: PublicKey, mint: PublicKey, tokenProgram = new PublicKey(PROGRAMS.token)): PublicKey {
-  return PublicKey.findProgramAddressSync([owner.toBuffer(), tokenProgram.toBuffer(), mint.toBuffer()], new PublicKey(PROGRAMS.ata))[0];
+// Program-derived addresses need an on-curve search (~ms of CPU each); the same (owner, program, mint) triples recur within and across requests.
+// Bounded memo (insertion-order eviction) so memory stays flat. Same idea as TALLY's bounded PDA cache, implemented independently.
+const ATA_CACHE = new Map<string, string>(); const ATA_CACHE_MAX = 512; const ATA_PROGRAM = new PublicKey(PROGRAMS.ata); const TOKEN_PROGRAM_PK = new PublicKey(PROGRAMS.token);
+export function ata(owner: PublicKey, mint: PublicKey, tokenProgram: PublicKey = TOKEN_PROGRAM_PK): PublicKey {
+  const key = `${owner.toBase58()}|${tokenProgram.toBase58()}|${mint.toBase58()}`;
+  const hit = ATA_CACHE.get(key); if (hit) return new PublicKey(hit);
+  const out = PublicKey.findProgramAddressSync([owner.toBuffer(), tokenProgram.toBuffer(), mint.toBuffer()], ATA_PROGRAM)[0];
+  if (ATA_CACHE.size >= ATA_CACHE_MAX) ATA_CACHE.delete(ATA_CACHE.keys().next().value!);
+  ATA_CACHE.set(key, out.toBase58()); return out;
 }
 
 /** ATA CreateIdempotent (instruction 1). Funder pays rent — surfaced to the user as an explicit cost. */

@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { fmtUnits } from '../../assay/amount'
 import { useCallback, useEffect, useState } from 'react'
 import { useRefreshTick } from '../../assay/refresh'
+import { syncWidget } from '../../assay/widget'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { Text } from '@/assay/text'
 import { router } from 'expo-router'
@@ -43,6 +44,7 @@ export default function Home() {
     try {
       const [w, a] = await Promise.all([get(`/v1/wallet/${s.address}`), get('/v1/alerts/inbox').catch(() => ({ alerts: [] }))])
       setData(w); setInbox(a.alerts ?? [])
+      void syncWidget(w?.referenceValueUsd ? Number(w.referenceValueUsd) : null)
     } catch (e: any) { setErr(e.message) }
   }, [s.address])
   const tick = useRefreshTick()
