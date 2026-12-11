@@ -2,6 +2,22 @@
 
 Nothing below has been run on hardware. Browser fixtures and the Surfpool fork are NOT device evidence. Record each result (pass/fail, device model, Android version, APK SHA-256) in `evidence/device/`.
 
+## 0. Owner acceptance checklist (physical Android/Seeker + MWA wallet) - the minimum to claim device verification
+Use the judge APK for 1, 10-12 where devnet suffices; the production APK only with amounts you accept risking. Record signature, device, Android version, APK SHA-256 in `evidence/device/`. ASSAY must produce its own mainnet evidence; do not reuse any other project's signatures.
+1. Wallet connect + authorize (MWA); disconnect/revoke and reconnect.
+2. Direct USDC payment to a merchant request; merchant screen turns "paid" from chain data; receipt shows verified.
+3. Direct SOL payment.
+4. SOL-funded atomic USDC payment (any-token merchant settlement): recipient receives the exact USDC, no leftover unexpected movements.
+5. Standalone protected swap.
+6. Earn deposit (small amount); position and wallet balance refresh without manual reload.
+7. Earn partial withdrawal.
+8. Earn full redemption ("Withdraw all"): zero shares remain; the verdict says verified.
+9. Independently verified merchant receipt (open the public receipt link: only recipient settlement is shown).
+10. Wallet rejection / safe cancellation at the signing prompt; nothing sent; retry works.
+11. Interrupted submission: kill the app after signing, relaunch, status resolves; no double send.
+12. Push, QR scan, NFC tap, widget (including the opt-in portfolio line in More), share target.
+Also, **while signing in step 2 and 6, capture the signed transaction** (`GET /v1/transactions/<intentId>` returns the accepted signed digest and `wallet_modified`; ask the maintainer to extract the message from the D1 attempt) so a real wallet-added Lighthouse layout can be added as a regression fixture. If your wallet shows `MESSAGE_CHANGED`/`MESSAGE_REJECTED`, copy the exact error and the wallet name/version.
+
 ## A. Any Android phone (API 29+, MWA-capable wallet installed, e.g. Phantom/Solflare)
 1. Install the judge APK (`app.assay.seeker.judge`, devnet); launch; cold start under 5 s; no crash.
 2. MWA connect + authorize; kill wallet mid-flow and retry; revoke authorization in wallet and reconnect.
