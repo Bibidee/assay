@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { radius, space, type, useColors, type Colors } from './theme'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { Coin, Guilloche, IngotStack } from './art'
+import { Coin, Guilloche, Seal } from './art'
 import { ScrollView as HScroll } from 'react-native'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'muted' | 'accent'
@@ -321,7 +321,6 @@ export function Banner({ title, body, cta, onPress }: { title: string; body: str
     </Pressable>
   )
 }
-export { IngotStack }
 
 /** Coloured, illustrated promo card used in the Home carousel. */
 export function Promo({ title, body, cta, onPress, colors, art, ink = '#FFFFFF', sub = 'rgba(255,255,255,0.8)', btnBg = '#FFFFFF', btnInk = '#111111', width }: { title: string; body: string; cta: string; onPress: () => void; colors: [string, string]; art: ReactNode; ink?: string; sub?: string; btnBg?: string; btnInk?: string; width: number }) {
@@ -347,3 +346,44 @@ export const Chevron = () => {
 }
 
 export const fmtUsd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+
+/** Soft entrance: fade + rise. Skips animation when the OS asks for reduced motion. */
+import { Animated, AccessibilityInfo } from 'react-native'
+import { useEffect, useRef } from 'react'
+export function FadeIn({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+  const v = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    let live = true
+    AccessibilityInfo.isReduceMotionEnabled().then((r) => {
+      if (!live) return
+      if (r) v.setValue(1)
+      else Animated.timing(v, { toValue: 1, duration: 520, delay, useNativeDriver: true }).start()
+    }).catch(() => v.setValue(1))
+    return () => { live = false }
+  }, [v, delay])
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>
+}
+
+/** Vertical step guide with a gold spine. */
+export function Steps({ items }: { items: { title: string; body: string }[] }) {
+  const c = useColors()
+  return (
+    <View>
+      {items.map((it, i) => (
+        <View key={it.title} style={{ flexDirection: 'row', gap: space.md }}>
+          <View style={{ alignItems: 'center' }}>
+            <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: c.gold, backgroundColor: c.goldSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: c.dark ? c.gold : c.goldText, fontSize: 13, fontWeight: '800' }}>{i + 1}</Text>
+            </View>
+            {i < items.length - 1 ? <View style={{ width: 1.5, flex: 1, minHeight: 22, backgroundColor: c.gold, opacity: 0.35, marginVertical: 3 }} /> : null}
+          </View>
+          <View style={{ flex: 1, paddingBottom: i < items.length - 1 ? space.lg : 0, gap: 2 }}>
+            <Text style={{ color: c.text, fontSize: 15, fontWeight: '800' }}>{it.title}</Text>
+            <Text style={{ color: c.muted, fontSize: 13, lineHeight: 19 }}>{it.body}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
