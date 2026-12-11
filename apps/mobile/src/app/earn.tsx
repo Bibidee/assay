@@ -44,7 +44,7 @@ export default function Earn() {
       {m?.markets.map((x: any) => {
         const on = sel?.id === x.id
         return (
-          <Card key={x.id ?? x.shareToken} onPress={() => { setSel(x); flow.reset() }} style={{ borderColor: on ? c.accent : c.border, borderWidth: on ? 2 : 1 }}>
+          <Card key={x.id ?? x.shareToken} onPress={() => { setSel(x); flow.reset() }} style={{ borderColor: on ? c.gold : c.border, borderWidth: on ? 2.5 : 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
               <Avatar label={x.assetSymbol ?? x.symbol} size={44} />
               <View style={{ flex: 1 }}>

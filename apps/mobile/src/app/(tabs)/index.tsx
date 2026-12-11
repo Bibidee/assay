@@ -51,7 +51,7 @@ export default function Home() {
     return (
       <Screen large>
         <View style={{ marginHorizontal: -space.lg, marginTop: -(insets.top + space.md), backgroundColor: c.hero, paddingTop: insets.top + space.lg, paddingHorizontal: space.xl, paddingBottom: space.xxl, gap: space.lg, overflow: 'hidden', borderBottomWidth: 4, borderBottomColor: c.gold }}>
-          <View pointerEvents="none" style={{ position: 'absolute', right: -100, top: -40 }}><HeroGeo size={380} /></View>
+          <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: 30 }}><HeroGeo size={330} /></View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Mark size={32} />
             <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 5 }}>ASSAY</Text>
