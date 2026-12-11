@@ -10,7 +10,7 @@ export interface AblationView { withoutCoinGecko: { status: Status; degraded: st
 export interface QuoteView { inAmount: string; outAmount: string; minOutAmount: string; priceImpactBps?: number; expiresAtMs: number }
 export interface EvaluateResponse { intent: { id: string }; envelope?: { envelopeDigest: string }; decision: Decision; ablation: AblationView; quote?: QuoteView; gaps: string[]; attribution: string }
 export interface PrepareResponse extends Omit<EvaluateResponse, 'ablation'> { ablation: AblationView; prepared: boolean; reason?: 'blocked' | 'unknown' | 'ACKNOWLEDGEMENT_REQUIRED' | 'REVIEW_CHANGED'; changes?: string[]; revision?: number; transaction?: string; messageDigest?: string; expiresAt?: number; expectedEffects?: Record<string, unknown> }
-export interface StatusResponse { signature: string; network: 'mainnet' | 'devnet' | 'fork'; status: 'not_found' | 'failed' | 'confirmed' | 'finalized'; verified: boolean; deviation?: string; source: 'rpc-chain-data' }
+export interface StatusResponse { signature: string; network: 'mainnet' | 'devnet' | 'fork'; status: 'not_found' | 'failed' | 'confirmed' | 'finalized' | 'rejected'; verified: boolean; deviation?: string; reviewedDigest?: string; signedDigest?: string; walletModified?: boolean; source: 'rpc-chain-data' }
 
 export const PREMIUM_FIELDS = ['grossPremiumBps', 'expectedPremiumBps', 'worstCasePremiumBps'] as const;
 const STATUSES = ['eligible', 'review', 'blocked', 'unknown'];

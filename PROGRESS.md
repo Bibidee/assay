@@ -7,3 +7,5 @@ Surfpool end-to-end on a private mainnet fork; 30-mint CoinGecko ablation; deplo
 Also done: Firebase/FCM project and Worker credentials, share target / launcher widget / NFC (implemented, unverified on hardware), D1 evidence cache, on-chain digest verification, review-digest gate, per-reference and duplicate-payment guards, movement verification, CI green.
 
 Open (owner-controlled): device verification (MWA, camera, TalkBack, push delivery, NFC), GitHub Release upload, signing-key backup, dApp Store submission, CoinGecko shared-key ruling, CPU-limit decision. See RELEASE_STATUS.md and docs/OWNER_BLOCKERS.md.
+
+Final pass: wallet-guard-compatible signed-message acceptance with immutable core digest, re-simulation, identical-byte transient retries, persisted verified verdicts, strict Jupiter Lend validation and accounting, Earn full redemption, post-settlement refresh, opt-in portfolio widget, liquidity/24h-move alerts, bounded ATA memo. See docs/TRANSACTION_INTEGRITY.md.

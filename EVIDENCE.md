@@ -1,13 +1,14 @@
 # Evidence index
 
-Every item is labelled with its network. Nothing here is a mainnet confirmation; no mainnet transaction has been executed by this project.
+Every item is labelled with its network. Nothing here is a mainnet confirmation; no mainnet transaction has been executed by this project (the Earn simulation above is read-only simulation).
 
 | What | How to reproduce | Network | Result |
 |---|---|---|---|
-| Unit, contract, adversarial and SQL-guard tests | `npx vitest run` | none | 80 pass (decision, transactions incl. movements, API attempt/reference/review guards, requests, push, evidence cache, contracts, paylink) |
+| Unit, contract, adversarial and SQL-guard tests | `npx vitest run` | none | 100 pass (decision, transactions incl. movements/Lighthouse guards/Lend validation, API attempt/reference/review/wallet-modified-submit/verdict guards, requests, push, evidence cache, contracts, paylink) |
 | Surfpool swap + atomic exact settlement spike | `tests/fork/spike-swap-pay.ts` | private mainnet fork | `evidence/fork/spike-swap-pay.json` |
 | Worker e2e: auth, inspect, swap, atomic pay, merchant verification, tamper/replay/idempotency, Earn deposit | `tests/fork/e2e-api.ts` | private mainnet fork | `evidence/fork/e2e-api.json` |
 | Worker e2e: revision guard, SOL and USDC direct pay, fork receipts, bill split sync, round-up from verified payment, duplicate-request refusal, unrelated-signature not verified, Earn deposit + withdraw | `tests/fork/e2e-extra.ts` | private mainnet fork | `evidence/fork/e2e-extra.json` |
+| Non-broadcast MAINNET simulation of Jupiter Lend withdraw/redeem on live state (nothing signed or sent) | `npx tsx scripts/mainnet-sim-earn.mts` | mainnet reads + simulateTransaction | `evidence/mainnet/earn-sim.json` |
 | CoinGecko ablation, 30 live mints | `tests/eval/coingecko-ablation.mts` | mainnet reads only | `evidence/coingecko/` |
 | Worker CPU / D1 / latency, before and after the D1 evidence cache | Cloudflare GraphQL analytics + `tests/perf/*` | production | `evidence/deployed/performance-2026-12-11.md`, `...-after.md` (target not met) |
 | RWA execution attempt | `tests/fork/e2e-rwa.ts` | private mainnet fork | `evidence/fork/e2e-rwa.json`: not executed; every candidate was blocked or unknown by policy |

@@ -16,7 +16,7 @@ Use the judge APK for 1, 10-12 where devnet suffices; the production APK only wi
 10. Wallet rejection / safe cancellation at the signing prompt; nothing sent; retry works.
 11. Interrupted submission: kill the app after signing, relaunch, status resolves; no double send.
 12. Push, QR scan, NFC tap, widget (including the opt-in portfolio line in More), share target.
-Also, **while signing in step 2 and 6, capture the signed transaction** (`GET /v1/transactions/<intentId>` returns the accepted signed digest and `wallet_modified`; ask the maintainer to extract the message from the D1 attempt) so a real wallet-added Lighthouse layout can be added as a regression fixture. If your wallet shows `MESSAGE_CHANGED`/`MESSAGE_REJECTED`, copy the exact error and the wallet name/version.
+Also, **in steps 2 and 6 note `walletModified`, `reviewedDigest` and `signedDigest` from `GET /v1/transactions/<intentId>`** (they differ when the wallet added guards); the on-chain transaction signature lets the maintainer fetch the real signed message to add a genuine wallet-added Lighthouse layout as a regression fixture. If your wallet shows `MESSAGE_CHANGED`/`MESSAGE_REJECTED`, copy the exact error and the wallet name/version.
 
 ## A. Any Android phone (API 29+, MWA-capable wallet installed, e.g. Phantom/Solflare)
 1. Install the judge APK (`app.assay.seeker.judge`, devnet); launch; cold start under 5 s; no crash.

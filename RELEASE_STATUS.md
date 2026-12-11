@@ -1,9 +1,12 @@
-# Release status ledger (2026-12-11)
+# Release status ledger (2026-12-11, final pass)
 
 Legend: **Verified** = automated or live evidence exists in this repo · **Impl** = code present, not independently verified · **Open** = not done. Browser previews are never device evidence.
 
 | Requirement | Status | Evidence / blocker |
 |---|---|---|
+| Wallet-modified (Lighthouse-guarded) signed messages accepted safely; substitution/privilege escalation/blockhash change/unsafe priority fee refused; exact-bytes re-simulation and identical-byte transient retries | Verified (offline adversarial tests + fork e2e); **real wallet-added layouts not yet observed on a device** | `docs/TRANSACTION_INTEGRITY.md`, `packages/transactions/test/integrity.test.ts`, `apps/api/test/intents.test.ts`, `evidence/fork/e2e-api.json` (instruction substitution and blockhash tamper rejected pre-broadcast) |
+| Persisted verified verdict (confirmation != verified), no finality regression, exceptions, verified-only round-ups and activity | Verified (offline + fork) | migration `0005_verdict.sql`, `statusOf`, tests |
+| Earn: operation-specific Lend validation; exact asset/share accounting; deposit, partial withdrawal, **full redemption (zero shares remain)** | Verified on fork; mainnet **simulation only** (non-broadcast) | `evidence/fork/e2e-extra.json`; `evidence/mainnet/earn-sim.json` (withdraw/redeem on live mainnet state validate and simulate; the largest jlUSDC holder's full redeem hits protocol liquidity error 6013, i.e. exits depend on liquidity). **No ASSAY mainnet Earn transaction has been executed** |
 | Duplicate-execution guard across revisions | Verified | `migrations/0002`, `apps/api/test/attempt-guard.test.ts`, e2e-extra (superseded revision `NOT_PREPARED`, re-prepare `ATTEMPT_IN_FLIGHT`) |
 | `unknown`/block-mode not acknowledge-overridable | Verified | decision regression tests |
 | Earn refuses unknown/unacknowledged evidence; uses user policy | Verified | code + e2e-extra deposit/withdraw |
@@ -18,14 +21,16 @@ Legend: **Verified** = automated or live evidence exists in this repo · **Impl*
 | Earn deposit + withdraw round trip | Verified on fork | `evidence/fork/e2e-extra.json` |
 | RWA discovery/inspection | Verified (read path, live) | RWA execution through a swap is not separately tested |
 | Groups (bill split) and round-up suggestions | Verified API on fork; mobile screen Impl | e2e-extra: shares sum exactly, a paid share syncs from chain, round-up suggestion (0.5 USDC) derived only from a chain-verified USDC payment, second payment of a paid request refused (`REQUEST_NOT_OPEN`) |
-| Watch rules, cron, inbox | Impl; cron deployed | price metric only; other metrics are rescheduled, not evaluated |
+| Watch rules, cron, inbox | Impl; cron deployed | metrics: price, pool liquidity reserve, absolute 24h move (one batched CoinGecko call); holder-concentration/premium alerts are not offered (need per-token calls) |
 | CoinGecko 30-mint evaluation and ablation | Verified | `evidence/coingecko/` (includes cases CoinGecko does not change) |
+| Provider/CPU efficiency review of TALLY's optimizations | Done where relevant | bounded ATA/PDA memo (0.157 -> 0.043 ms hot, `evidence/deployed/perf-ata-memo.txt`); D1 evidence cache (earlier); request coalescing and provider fan-out already batched (30-mint price calls, single wallet-balance call). Swap evaluation CPU stays above the free-plan limit |
 | Worker CPU/D1/latency measurements | Verified (24 requests/class); **target NOT met** | `evidence/deployed/performance-2026-12-11.md` (before) and `-after.md`: `intent_swap_evaluate` p50/p90/p99 17.7/26.3/52.7 ms exceeds the free-plan 10 ms CPU limit even with the D1 evidence cache; other classes 0.8–6.2 ms p50. Owner decision needed (see docs/OWNER_BLOCKERS.md) |
 | Both Workers, D1, migrations, secrets, cron, flags | Verified live | `/v1/health`, deployed smoke evidence |
 | CI | Verified | `.github/workflows/ci.yml`; green on `7aeb97d` (jobs `verify` and `android-config`, both runs) |
 | MWA connect/sign/reject/session recovery | **Open (device)** | no KVM here; needs a physical Seeker/Android device |
 | Native camera QR scan | Impl, not device-tested | |
-| Share target, launcher widget, NFC | Impl, **not device-tested** | `expo prebuild` manifest check in CI: SEND intent filter, widget receiver, NFC permission (feature not required). Behaviour on hardware unverified; NFC needs hardware/Seeker support |
+| Portfolio widget | Impl (opt-in, default off; native module + widget text line), compile-verified by the APK build; **not device-tested** | `apps/mobile/modules/assay-widget`, More > Home-screen widget |
+| Share target, launcher shortcuts widget, NFC | Impl, **not device-tested** | `expo prebuild` manifest check in CI: SEND intent filter, widget receiver, NFC permission (feature not required). Behaviour on hardware unverified; NFC needs hardware/Seeker support |
 | Push notifications (FCM) | Impl + provider auth verified; **device delivery unverified** | Firebase project `assay-seeker-fcm` (free plan), both Android apps registered, FCM sender service account, Worker secrets set (production + judge), real FCM OAuth + `validate_only` call returned INVALID_ARGUMENT for a fake token (as expected); unit tests for dedupe, invalid-token revocation, retries |
 | Signed production + judge APKs | Built from `b47e228`; signature/permission/secret checks pass | `evidence/release/apk-verification.md`, `SHA256SUMS`; include Firebase client config, NFC, share, widget, notifications |
 | GitHub Releases | **Open (owner)** | release creation is not permitted for this automation session |
