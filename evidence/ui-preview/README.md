@@ -5,7 +5,7 @@ react-native-web in headless Chromium (390×844 @2x, dark (the app is dark by de
 (clearly illustrative: not market data, not real balances). The wallet, camera and secure storage are replaced by stubs
 that exist only when `ASSAY_PREVIEW=1`; release APK builds unset that flag and are checked for preview strings.
 
-- `screens-light.png`, `screens-dark.png`: signed-out welcome, Home, Explore, Inspect, Pay, Scan, Wallet, Merchant, Earn.
+- `screens-dark.png`: signed-out welcome, Home, Explore, Inspect, Pay, Scan, Wallet, Merchant, Earn.
 - `decision-flow-*.png`: verdict → evidence with risk acknowledgement → "what your wallet will sign".
 
 Reproduce: `ASSAY_PREVIEW=1 API_BASE_URL=https://mock.assay.invalid npx expo export --platform web --output-dir /tmp/preview-dist`,
