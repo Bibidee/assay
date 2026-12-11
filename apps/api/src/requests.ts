@@ -19,7 +19,7 @@ export async function createRequest(env: Env, c: Cl, s: Session, b: any) {
   const reference = bs58.encode(crypto.getRandomValues(new Uint8Array(32)));
   const id = rid(); const publicId = randomHex(12); const t = now();
   await env.DB.prepare('INSERT INTO payment_requests (id,public_id,network,merchant,recipient,mint,decimals,units,reference,ref_currency,ref_amount,purpose,status,finality,expires_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, publicId, network(env), s.address, recipient, mint, facts.decimals, units, reference, b.refCurrency ?? null, b.refAmount ?? null, typeof b.purpose === 'string' ? b.purpose.slice(0, 120) : null, 'open', b.finality === 'finalized' ? 'finalized' : 'confirmed', t + ttl * 1000, t).run();
-  return { id, publicId, reference, expiresAt: t + ttl * 1000, link: `assay://pay/${publicId}`, httpsLink: `https://assay.app/pay/${publicId}` };
+  return { id, publicId, reference, expiresAt: t + ttl * 1000, link: `${network(env) === 'devnet' ? 'assay-judge' : 'assay'}://pay/${publicId}` };
 }
 
 /** Public view: only what a payer needs. No merchant private data. */
@@ -42,8 +42,12 @@ export async function requestStatus(env: Env, c: Cl, s: Session, id: string) {
     const rec = await reconcile(c.rpc, si.signature);
     const v = verifyPayment(rec, { network: network(env), recipient: r.recipient, mint: r.mint === 'SOL' ? 'SOL' : r.mint, units: BigInt(r.units), reference: r.reference, payer: '', expiresAtMs: r.expires_at }, r.finality);
     if (v.paid) {
-      const upd = await env.DB.prepare("UPDATE payment_requests SET status='paid', paid_signature=? WHERE id=? AND status IN ('open','expired')").bind(si.signature, id).run();
-      if (upd.meta.changes) await env.DB.prepare('INSERT OR IGNORE INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,request_id,public,created_at) VALUES (?,?,?,?,?,?,?,?,1,?)').bind(rid(), network(env), si.signature, rec.slot ?? null, rec.status, rec.feeLamports?.toString() ?? null, JSON.stringify(rec.tokenDeltas.filter((d) => d.owner === r.recipient), (_, x) => (typeof x === 'bigint' ? x.toString() : x)), id, now()).run();
+      // Atomic: request status, receipt and the matching group share change together or not at all.
+      await env.DB.batch([
+        env.DB.prepare("UPDATE payment_requests SET status='paid', paid_signature=? WHERE id=? AND status IN ('open','expired')").bind(si.signature, id),
+        env.DB.prepare('INSERT INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,request_id,public,created_at) VALUES (?,?,?,?,?,?,?,?,1,?) ON CONFLICT(network,signature) DO UPDATE SET public=1, request_id=excluded.request_id, finality=excluded.finality').bind(rid(), network(env), si.signature, rec.slot ?? null, rec.status, rec.feeLamports?.toString() ?? null, JSON.stringify(rec.tokenDeltas.filter((d) => d.owner === r.recipient), (_, x) => (typeof x === 'bigint' ? x.toString() : x)), id, now()),
+        env.DB.prepare("UPDATE group_shares SET status='paid' WHERE request_id=?").bind(id),
+      ]);
       return { status: 'paid', signature: si.signature, finality: rec.status };
     }
     exception = v.exception ?? exception;

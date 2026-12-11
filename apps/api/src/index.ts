@@ -78,7 +78,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     return json({ version: v, policy: next, note: 'Soft policy only; hard chain-safety rules cannot be changed.' });
   }
   if (m === 'POST' && p === '/v1/groups') return json(await groups.createGroup(env, c, s, await body(req)));
-  if (m === 'GET' && p.startsWith('/v1/groups/')) return json(await groups.getGroup(env, s, p.split('/')[3]!));
+  if (m === 'GET' && p.startsWith('/v1/groups/')) return json(await groups.getGroup(env, c, s, p.split('/')[3]!));
   if (m === 'POST' && p === '/v1/roundups') return json(await groups.recordRoundup(env, c, s, await body(req)));
   if (m === 'GET' && p === '/v1/roundups') return json(await groups.roundupSummary(env, s));
   if (m === 'POST' && p === '/v1/watch/rules') return json(await watch.createRule(env, s, await body(req)));

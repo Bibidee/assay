@@ -1,11 +1,12 @@
 import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { ablate, authorized, DEFAULT_HARD, DEFAULT_SOFT, digestOf, evaluate, evaluated, parseScaled, prepared, propose, sha256Hex as sha256HexPure, TOKEN_PROGRAM, USDC_MAINNET, WSOL_MINT, type Intent, type Quote, type SoftPolicy } from '@assay/decision';
-import { ata, composeAtomicPay, composeDirectSol, composeDirectSpl, composeEarn, decodeMessage, DEFAULT_ALLOWED_PROGRAMS, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, planAnyTokenPay, reconcile, readState, simulate, swapParts, validateMessage, verifyPayment, compile, type Expectations } from '@assay/transactions';
+import { ata, composeAtomicPay, composeDirectSol, composeDirectSpl, composeEarn, decodeMessage, DEFAULT_ALLOWED_PROGRAMS, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, planAnyTokenPay, reconcile, readState, verifyMovements, simulate, swapParts, validateMessage, verifyPayment, compile, type Expectations } from '@assay/transactions';
 import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import type { Session } from './auth.js';
 import { clients, gatherEvidence } from './services.js';
+import { recordRoundupFor } from './groups.js';
 import { HttpError, isAddress, now, reqStr, reqUnits, rid } from './util.js';
 
 type Cl = ReturnType<typeof clients>;
@@ -41,6 +42,7 @@ export async function createIntent(env: Env, c: Cl, s: Session, b: any) {
   const policy = { ...(await loadPolicy(env, s)), ...(typeof b.slippageBps === 'number' ? { slippageBps: Math.min(Math.max(Math.trunc(b.slippageBps), 1), 1000) } : {}), ...(typeof b.maxPremiumBps === 'number' ? { maxConversionPremiumBps: Math.min(Math.max(Math.trunc(b.maxPremiumBps), 0), 5000) } : {}) };
   const idem = typeof b.idempotencyKey === 'string' ? b.idempotencyKey.slice(0, 80) : null;
   if (idem) { const ex = await env.DB.prepare('SELECT id,revision,body FROM intents WHERE address=? AND network=? AND idempotency_key=?').bind(s.address, net, idem).first<any>(); if (ex) { if (ex.body !== JSON.stringify(canon(b))) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT', 'Idempotency key reused with a different request'); return JSON.parse((await env.DB.prepare('SELECT envelope FROM intents WHERE id=? AND revision=?').bind(ex.id, ex.revision).first<any>()).envelope); } }
+  await assertRequestPayable(env, intent);
   return evaluateIntent(env, c, s, intent, policy, b, idem);
 }
 const canon = (b: any) => ({ operation: b.operation, inputMint: b.inputMint, outputMint: b.outputMint, amountUnits: b.amountUnits, recipient: b.recipient, reference: b.reference, slippageBps: b.slippageBps, maxPremiumBps: b.maxPremiumBps });
@@ -79,21 +81,30 @@ const m = (x: string) => (x === 'SOL' ? WSOL_MINT : x);
 export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, acknowledged: string[], reviewedDigest?: string) {
   const row = await env.DB.prepare('SELECT * FROM intents WHERE id=? AND address=? AND network=? ORDER BY revision DESC LIMIT 1').bind(id, s.address, network(env)).first<any>();
   if (!row) throw new HttpError(404, 'NOT_FOUND', 'Unknown intent');
+  // The user must have reviewed the CURRENT persisted revision; the server (not the client) is authoritative.
+  if (!reviewedDigest || reviewedDigest !== row.envelope_digest) {
+    throw new HttpError(409, 'STALE_REVIEW', 'The terms you reviewed are not the current terms. Review the latest revision.', 'review-latest');
+  }
   await assertNoLiveAttempt(env, c, id);
   const prev = JSON.parse(row.envelope);
-  const intent: Intent = prev.intent; const policy: SoftPolicy = { ...DEFAULT_SOFT, ...(await loadPolicy(env, s)), ...(prev.envelope?.policySnapshot ?? {}) };
+  const intent: Intent = prev.intent;
+  await assertRequestPayable(env, intent); const policy: SoftPolicy = { ...DEFAULT_SOFT, ...(await loadPolicy(env, s)), ...(prev.envelope?.policySnapshot ?? {}) };
   const t = now();
   // Re-evaluate with fresh evidence+quote (a new revision if anything changed).
   const rev = { ...intent, revision: row.revision + 1, createdAtMs: t };
   const rePolicy = policyFromEnvelope(prev, policy);
   const ev = await evaluateIntentWithBuild(env, c, s, rev, rePolicy, acknowledged);
   const view = { ...ev.out, ablation: ev.ablation };
+  /** Persist a refreshed evaluation as its own revision so the user's next approval binds to exactly what they saw. */
+  const persistRefreshed = async () => {
+    await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, rev.revision, rev.network, s.address, intent.operation, row.body, JSON.stringify({ ...ev.out, ablation: ev.ablation, policySnapshot: rePolicy }), ev.envelopeObj.envelopeDigest, ev.quote?.expiresAtMs ?? null, 'evaluated', t).run();
+    await env.DB.prepare("UPDATE intents SET phase='superseded' WHERE id=? AND revision<? AND phase IN ('prepared','evaluated')").bind(intent.id, rev.revision).run();
+  };
   if (ev.decision.status === 'blocked' || ev.decision.status === 'unknown') return { ...view, prepared: false, reason: ev.decision.status };
   // Only 'eligible' may be prepared. A 'review' that still stands after the supplied acknowledgements needs (more) user approval.
   if (ev.decision.status !== 'eligible') return { ...view, prepared: false, reason: 'ACKNOWLEDGEMENT_REQUIRED' };
-  // Renewed approval: if the refreshed evaluation differs materially from what the user reviewed, return it for re-approval instead of preparing.
-  const change = materialChange(prev, ev, reviewedDigest);
-  if (change.length) return { ...view, prepared: false, reason: 'REVIEW_CHANGED', changes: change };
+  const change = materialChange(prev, ev);
+  if (change.length) { await persistRefreshed(); return { ...view, prepared: false, reason: 'REVIEW_CHANGED', changes: change, revision: rev.revision, reviewDigest: ev.envelopeObj.envelopeDigest }; }
   const rpc = c.rpc; await rpc.assertChain();
   const bh = await rpc.call<any>('getLatestBlockhash', [{ commitment: 'confirmed' }]);
   const user = new PublicKey(s.address);
@@ -132,6 +143,24 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   return { ...view, prepared: true, revision: rev.revision, envelope: envl, expectedEffects: effects, transaction: compiled.wireBase64, messageDigest: compiled.messageDigest, expiresAt, lastValidBlockHeight: bh.value.lastValidBlockHeight };
 }
 
+/** The insert was ignored: either this intent already has a live attempt (idempotent replay) or ANOTHER intent holds the payment reference. */
+async function assertReferenceFree(env: Env, intentId: string, ref: string | null) {
+  if (!ref) return;
+  const own = await env.DB.prepare(`SELECT 1 x FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')}) LIMIT 1`).bind(intentId, ...LIVE).first();
+  if (!own) throw new HttpError(409, 'REFERENCE_IN_USE', 'This payment request already has a payment in progress or completed from another intent. Nothing was sent.');
+}
+
+/** A merchant request can only be paid while it is open, unexpired (with room to land) and with matching recipient/asset/amount. */
+async function assertRequestPayable(env: Env, intent: Intent) {
+  if (!intent.reference || !(intent.operation === 'pay-direct' || intent.operation === 'pay-any-token')) return;
+  const r = await env.DB.prepare('SELECT status,expires_at,recipient,mint,units FROM payment_requests WHERE network=? AND reference=?').bind(network(env), intent.reference).first<any>();
+  if (!r) return;
+  const mint = intent.operation === 'pay-direct' ? intent.input.mint : intent.output!.mint;
+  if (r.status !== 'open') throw new HttpError(409, 'REQUEST_NOT_OPEN', `This payment request is ${r.status}.`);
+  if (r.expires_at < now() + 90_000) throw new HttpError(409, 'REQUEST_EXPIRED', 'This payment request has expired or is about to; ask the merchant for a new one.');
+  if (r.recipient !== intent.recipient || r.mint !== mint || r.units !== intent.amountUnits) throw new HttpError(422, 'REQUEST_MISMATCH', 'Recipient, asset or amount differs from the merchant request.');
+}
+
 const LIVE = ['submitting', 'submitted', 'reported', 'unknown', 'processed', 'confirmed', 'finalized'];
 /** Duplicate-execution guard across revisions: an intent with a live attempt cannot be prepared again until that attempt is provably dead. */
 async function assertNoLiveAttempt(env: Env, c: Cl, id: string) {
@@ -149,9 +178,8 @@ async function assertNoLiveAttempt(env: Env, c: Cl, id: string) {
 }
 
 /** Differences the user must re-approve: status, quote bounds, premium, reason set. */
-function materialChange(prev: any, ev: any, reviewedDigest?: string): string[] {
+function materialChange(prev: any, ev: any): string[] {
   const out: string[] = [];
-  if (!reviewedDigest) return out; // first-time prepare of a reviewed envelope is compared on digest only when supplied
   const before = prev.decision; const after = ev.decision;
   if (before.status !== after.status) out.push(`status ${before.status} → ${after.status}`);
   const codes = (d: any) => d.reasons.filter((r: any) => r.kind !== 'info').map((r: any) => r.code).sort().join(',');
@@ -210,8 +238,9 @@ export async function submitSigned(env: Env, c: Cl, s: Session, b: any) {
   const key = await crypto.subtle.importKey('raw', bs58.decode(s.address) as unknown as BufferSource, { name: 'Ed25519' }, false, ['verify']);
   if (!(await crypto.subtle.verify('Ed25519', key, payerSig as unknown as BufferSource, tx.message.serialize() as unknown as BufferSource))) throw new HttpError(422, 'BAD_SIGNATURE', 'Signature invalid for the authorizing wallet');
   const aid = rid(); const t = now();
-  const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(aid, id, revision, network(env), sig, 'submitting', t, t).run();
-  if (!ins.meta.changes) { const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature ?? sig, state: ex?.state ?? 'submitting', duplicate: true }; }
+  const ref = (JSON.parse(row.envelope).intent?.reference as string | undefined) ?? null;
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at,reference) VALUES (?,?,?,?,?,?,?,?,?)').bind(aid, id, revision, network(env), sig, 'submitting', t, t, ref).run();
+  if (!ins.meta.changes) { await assertReferenceFree(env, id, ref); const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature ?? sig, state: ex?.state ?? 'submitting', duplicate: true }; }
   try {
     await c.rpc.call('sendTransaction', [signed, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 0 }], false);
     await env.DB.prepare("UPDATE attempts SET state='submitted', updated_at=? WHERE id=?").bind(now(), aid).run();
@@ -232,35 +261,50 @@ export async function reportSignature(env: Env, c: Cl, s: Session, b: any) {
   const row = await env.DB.prepare('SELECT * FROM intents WHERE id=? AND revision=? AND address=? AND network=?').bind(id, revision, s.address, network(env)).first<any>();
   if (!row || row.phase !== 'prepared') throw new HttpError(409, 'NOT_PREPARED', 'Intent revision is not prepared');
   const t = now();
-  const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid(), id, revision, network(env), sig, 'reported', t, t).run();
-  if (!ins.meta.changes) { const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature, state: ex?.state, duplicate: true }; }
+  const ref = (JSON.parse(row.envelope).intent?.reference as string | undefined) ?? null;
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at,reference) VALUES (?,?,?,?,?,?,?,?,?)').bind(rid(), id, revision, network(env), sig, 'reported', t, t, ref).run();
+  if (!ins.meta.changes) { await assertReferenceFree(env, id, ref); const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature, state: ex?.state, duplicate: true }; }
   return { signature: sig, state: 'reported', duplicate: false };
 }
 
-/** Independent chain verification; also compares the on-chain message digest with the reviewed digest when retrievable. */
+/** On-chain message digest (the bytes the network actually executed), independent of anything the client claims. */
+async function onChainMessage(c: Cl, signature: string): Promise<{ digest: string; feePayer: string } | null> {
+  const tx = await c.rpc.call<any>('getTransaction', [signature, { encoding: 'base64', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]).catch(() => null);
+  const raw = tx?.transaction?.[0]; if (typeof raw !== 'string') return null;
+  const vt = VersionedTransaction.deserialize(Uint8Array.from(atob(raw), (x) => x.charCodeAt(0)));
+  return { digest: sha256HexPure(vt.message.serialize()), feePayer: vt.message.staticAccountKeys[0]!.toBase58() };
+}
+
+/** Independent chain verification: the executed message must equal the reviewed message, and actual asset movements must match what was reviewed. */
 export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
   const a = await env.DB.prepare('SELECT a.*, i.message_digest, i.envelope, i.operation, i.body FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.intent_id=? AND i.address=? AND a.network=? ORDER BY a.revision DESC LIMIT 1').bind(id, s.address, network(env)).first<any>();
   if (!a || !a.signature) throw new HttpError(404, 'NO_ATTEMPT', 'No submission for this intent');
   const r = await reconcile(c.rpc, a.signature);
   const env0 = JSON.parse(a.envelope); const intent: Intent = env0.intent;
-  let verdict: any = undefined; let deviation: string | undefined;
+  let verdict: any = undefined; let deviation: string | undefined; let status: string = r.status;
   if (r.status === 'confirmed' || r.status === 'finalized') {
+    // 1. Is this really the reviewed transaction? (A reported signature may be unrelated.)
+    const chain = await onChainMessage(c, a.signature);
+    if (!chain) deviation = 'the executed message could not be retrieved to compare with the reviewed message';
+    else if (chain.digest !== a.message_digest) deviation = 'the transaction on chain is not the message you reviewed';
+    else if (chain.feePayer !== s.address) deviation = 'the transaction on chain was not paid for by your wallet';
+    const mismatched = !!deviation;
     const ids = r.tokenDeltas.filter((d) => d.owner === s.address);
-    if (intent.operation === 'pay-direct' || intent.operation === 'pay-any-token') verdict = verifyPayment(r, { network: network(env), recipient: intent.recipient!, mint: intent.operation === 'pay-direct' ? intent.input.mint : intent.output!.mint, units: BigInt(intent.amountUnits), reference: intent.reference, payer: s.address });
-    // Deviation vs reviewed bounds
-    const eff = env0.expectedEffects;
-    if (verdict && !verdict.paid) deviation = `payment not verified: ${verdict.exception}`;
-    if (intent.operation === 'swap' && eff?.minOutUnits) {
-      const outMint = m(intent.output!.mint);
-      // Native SOL output is read from the user's lamport delta plus the fee; SPL output from token deltas. Missing data is a deviation, never a pass.
-      const got = intent.output!.mint === 'SOL' ? (r.lamportDeltas[s.address] !== undefined ? r.lamportDeltas[s.address]! + (r.feeLamports ?? 0n) : undefined) : (ids.find((d) => d.mint === outMint)?.delta ?? 0n);
-      if (got === undefined) deviation = 'output could not be determined from chain data';
-      else if (got < BigInt(eff.minOutUnits)) deviation = `output ${got} below reviewed minimum ${eff.minOutUnits}`;
+    void ids;
+    if (!mismatched) {
+      if (intent.operation === 'pay-direct' || intent.operation === 'pay-any-token') verdict = verifyPayment(r, { network: network(env), recipient: intent.recipient!, mint: intent.operation === 'pay-direct' ? intent.input.mint : intent.output!.mint, units: BigInt(intent.amountUnits), reference: intent.reference, payer: s.address });
+      if (verdict && !verdict.paid) deviation = `payment not verified: ${verdict.exception}`;
+      deviation = deviation ?? verifyMovements(intent, env0.expectedEffects, r, s.address, m);
     }
-    await env.DB.prepare('INSERT OR IGNORE INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,intent_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(rid(), network(env), a.signature, r.slot ?? null, r.status, r.feeLamports?.toString() ?? null, JSON.stringify(r.tokenDeltas, (_, v) => (typeof v === 'bigint' ? v.toString() : v)), id, now()).run();
-    await env.DB.prepare("UPDATE attempts SET state=?, updated_at=? WHERE intent_id=? AND revision=?").bind(r.status, now(), id, a.revision).run();
+    const final = mismatched ? (a.state === 'reported' ? 'rejected' : a.state) : r.status;
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR IGNORE INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,intent_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(rid(), network(env), a.signature, r.slot ?? null, r.status, r.feeLamports?.toString() ?? null, JSON.stringify(r.tokenDeltas, (_, v) => (typeof v === 'bigint' ? v.toString() : v)), id, now()),
+      env.DB.prepare('UPDATE attempts SET state=?, updated_at=? WHERE id=?').bind(final, now(), a.id),
+    ]);
+    if (mismatched && a.state === 'reported') status = 'rejected';
     if (deviation) await audit(env, 'invariant.deviation', { id, deviation });
-  } else if (r.status === 'failed') await env.DB.prepare("UPDATE attempts SET state='failed', updated_at=? WHERE intent_id=? AND revision=?").bind(now(), id, a.revision).run();
-  return { signature: a.signature, network: network(env), status: r.status, slot: r.slot, feeLamports: r.feeLamports?.toString(), tokenDeltas: r.tokenDeltas.filter((d) => d.owner === s.address || d.owner === intent.recipient).map((d) => ({ ...d, delta: d.delta.toString() })), verdict: verdict ? { ...verdict, actualUnits: verdict.actualUnits?.toString() } : undefined, deviation, verified: (r.status === 'confirmed' || r.status === 'finalized') && !deviation, source: 'rpc-chain-data' };
+    else await recordRoundupFor(env, s, a.signature).catch(() => {});
+  } else if (r.status === 'failed') await env.DB.prepare("UPDATE attempts SET state='failed', updated_at=? WHERE id=?").bind(now(), a.id).run();
+  return { signature: a.signature, network: network(env), status, slot: r.slot, feeLamports: r.feeLamports?.toString(), tokenDeltas: r.tokenDeltas.filter((d) => d.owner === s.address || d.owner === intent.recipient).map((d) => ({ ...d, delta: d.delta.toString() })), verdict: verdict ? { ...verdict, actualUnits: verdict.actualUnits?.toString() } : undefined, deviation, verified: (r.status === 'confirmed' || r.status === 'finalized') && !deviation, source: 'rpc-chain-data' };
 }
 void parseScaled; void digestOf; void TOKEN_PROGRAM; void USDC_MAINNET; void lookupTablesFrom; void authorized; void readState; void composeEarn; void EARN_ALLOWED_PROGRAMS;

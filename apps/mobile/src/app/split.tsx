@@ -61,7 +61,7 @@ export default function Split() {
             return (
               <Card key={sh.shareId} style={{ alignItems: 'center', gap: space.sm }}>
                 <ListRow title={sh.label} subtitle={`${fmtUnits(sh.units, decimals, 6)} ${unit}`} right={<Pill label={st === 'paid' ? 'Paid · verified' : st === 'expired' ? 'Expired' : 'Open'} tone={st === 'paid' ? 'ok' : st === 'expired' ? 'bad' : 'warn'} dot />} last />
-                {st !== 'paid' ? <><QrCode value={sh.link} size={180} /><Btn kind="secondary" small title="Share link" onPress={() => Share.share({ message: sh.httpsLink })} /></> : null}
+                {st !== 'paid' ? <><QrCode value={sh.link} size={180} /><Btn kind="secondary" small title="Share link" onPress={() => Share.share({ message: sh.link })} /></> : null}
               </Card>
             )
           })}

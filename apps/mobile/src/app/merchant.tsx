@@ -71,7 +71,7 @@ export default function Merchant() {
             {st?.signature ? <Row k="Signature" v={short(st.signature, 8)} /> : null}
             {st?.finality ? <Row k="Finality" v={st.finality} /> : null}
           </Card>
-          <Btn kind="secondary" title="Share link" onPress={() => Share.share({ message: req.httpsLink })} />
+          <Btn kind="secondary" title="Share link" onPress={() => Share.share({ message: req.link })} />
           <Btn kind="ghost" title="New request" onPress={() => { setReq(null); setSt(null) }} />
         </>
       )}

@@ -55,7 +55,7 @@ const routes: Record<string, (body: any) => unknown> = {
   'GET /v1/pay': () => ({ publicId: 'abc', network: 'mainnet', recipient: '4Nd1mYQq3PgGk8bLwTz2VxHcRu7JsE9fAoKtDiXnB5Wc', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6, units: '5000000', reference: 'ref', purpose: 'Coffee and croissant', status: 'open', referenceAmount: { currency: 'usd', amount: '5.00' } }),
   'POST /v1/intents': () => ({ intent: { id: 'i1' }, decision: DECISION, ablation: { withoutCoinGecko: { status: 'unknown', degraded: ['PRICE_UNAVAILABLE'], materialDifference: true } }, gaps: [], attribution: 'Market data: CoinGecko' }),
   'POST /v1/intents/i1/prepare': () => ({ intent: { id: 'i1' }, decision: DECISION, ablation: { withoutCoinGecko: { status: 'unknown', degraded: ['PRICE_UNAVAILABLE'], materialDifference: true } }, gaps: [], attribution: 'Market data: CoinGecko', prepared: true, revision: 1, messageDigest: 'a41f9c0e77b2d6538e1c4f0a9b7d2e6c58f3a1b04d9e7c26', transaction: 'AAAA', expectedEffects: { minOutUnits: '148583494' } }),
-  'POST /v1/requests': () => ({ id: 'q1', publicId: 'abc', link: 'assay://pay/0123456789abcdef01234567', httpsLink: 'https://assay.app/pay/0123456789abcdef01234567' }),
+  'POST /v1/requests': () => ({ id: 'q1', publicId: 'abc', link: 'assay://pay/0123456789abcdef01234567' }),
   'GET /v1/requests': () => ({ status: 'waiting' }),
 }
 void hex

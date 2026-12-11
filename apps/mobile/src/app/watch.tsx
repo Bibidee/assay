@@ -6,7 +6,8 @@ import { space } from '@/assay/theme'
 
 import { formatScaled } from '@assay/decision'
 const fmtThreshold = (metric: string, t: string) => { try { return metric === 'price_usd' || metric === 'liquidity_usd' ? `$${formatScaled(BigInt(t), 18, 6)}` : metric === 'top10_holder_bps' ? `${Number(t) / 100}%` : `${Number(t)} bps`; } catch { return t } }
-const METRICS: [string, string][] = [['price_usd', 'Price'], ['pct_move', '% move'], ['liquidity_usd', 'Liquidity'], ['top10_holder_bps', 'Top-10']]
+// Only the price metric is evaluated by the server cron; other metrics are not offered until they can be evaluated reliably.
+const METRICS: [string, string][] = [['price_usd', 'Price']]
 
 export default function Watch() {
   const s = useSession()

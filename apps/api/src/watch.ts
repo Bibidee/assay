@@ -5,7 +5,7 @@ import type { Session } from './auth.js';
 import { clients, usageRecorder } from './services.js';
 import { HttpError, isAddress, now, reqStr, rid } from './util.js';
 
-const METRICS = ['price_usd', 'pct_move', 'liquidity_usd', 'top10_holder_bps'];
+const METRICS = ['price_usd']; // the cron evaluates price only; unsupported metrics are rejected rather than silently never firing
 const MAX_RULES_PER_USER = 25;
 
 export async function createRule(env: Env, s: Session, b: any) {

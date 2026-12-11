@@ -12,9 +12,15 @@ import { Linking, View } from 'react-native'
 import { Text } from '@/assay/text'
 
 const INFLIGHT = 'assay.inflight.v1'
-type Inflight = { intentId: string; signature?: string; network: string }
+type Inflight = { intentId: string; revision?: number; signature?: string; signed?: string; network: string }
 const saveInflight = (v: Inflight | null) => (v ? SecureStore.setItemAsync(INFLIGHT, JSON.stringify(v)) : SecureStore.deleteItemAsync(INFLIGHT)).catch(() => {})
 const loadInflight = async (): Promise<Inflight | null> => { try { const r = await SecureStore.getItemAsync(INFLIGHT); return r ? JSON.parse(r) : null } catch { return null } }
+
+import { getBase58Decoder } from '@solana/codecs-strings'
+/** First signature of a serialized v0/legacy transaction (base64): 1-byte compact length then 64-byte signature. */
+function firstSignature(b64: string): string | undefined {
+  try { const bin = atob(b64); const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0)); return getBase58Decoder().decode(bytes.slice(1, 65)) } catch { return undefined }
+}
 
 export type Phase = 'idle' | 'evaluating' | 'evaluated' | 'preparing' | 'prepared' | 'signing' | 'submitting' | 'confirming' | 'done' | 'failed' | 'changed' | 'unconfirmed'
 
@@ -67,12 +73,12 @@ export function useProtectedFlow() {
     if (oneShot.current) { await startPrepared(oneShot.current.path, oneShot.current.body, softFails.filter((c) => ack[c])); return }
     setError(null); setChanges([]); setPhase('preparing')
     try {
-      const r = await post(`/v1/intents/${ev.intent.id}/prepare`, { acknowledged: softFails.filter((c) => ack[c]), reviewedDigest: ev.envelope?.envelopeDigest ?? 'reviewed' })
+      const r = await post(`/v1/intents/${ev.intent.id}/prepare`, { acknowledged: softFails.filter((c) => ack[c]), reviewedDigest: ev.envelope?.envelopeDigest })
       // Always show what the server actually evaluated last: refreshed decision, quote, costs and ablation.
       const fresh = { ...ev, decision: r.decision ?? ev.decision, quote: r.quote ?? ev.quote, ablation: r.ablation ?? ev.ablation, envelope: r.envelope ?? ev.envelope, gaps: r.gaps ?? ev.gaps }
       if (!r.prepared) {
         setEv(fresh)
-        if (r.reason === 'REVIEW_CHANGED') { setAck({}); setChanges(r.changes ?? []); setError('Conditions changed since you reviewed. Check the refreshed details and approve again.'); setPhase('changed'); return }
+        if (r.reason === 'REVIEW_CHANGED') { fresh.envelope = { ...(fresh.envelope ?? {}), envelopeDigest: r.reviewDigest }; setEv(fresh); setAck({}); setChanges(r.changes ?? []); setError('Conditions changed since you reviewed. Check the refreshed details and approve again.'); setPhase('changed'); return }
         setError(r.reason === 'ACKNOWLEDGEMENT_REQUIRED' ? 'Acknowledge each warning first.' : `Not prepared: ${r.reason ?? 'blocked'}`)
         setPhase('evaluated'); return
       }
@@ -98,7 +104,7 @@ export function useProtectedFlow() {
     setPhase('submitting')
     try {
       const s = await post('/v1/transactions/submit', { intentId, revision, signedTransaction: signed })
-      await saveInflight({ intentId, signature: s.signature, network: IS_JUDGE ? 'devnet' : 'mainnet' })
+      await saveInflight({ intentId, revision, signature: s.signature, network: IS_JUDGE ? 'devnet' : 'mainnet' })
       setResult({ signature: s.signature, status: s.state })
       signedRef.current = null
     } catch (e: any) {
@@ -123,7 +129,8 @@ export function useProtectedFlow() {
       setPhase('prepared'); return
     }
     signedRef.current = { intentId: ev.intent.id, revision: prep.revision, signed }
-    await saveInflight({ intentId: ev.intent.id, network: IS_JUDGE ? 'devnet' : 'mainnet' })
+    // Persist the signed bytes and signature BEFORE any network call, so a crash between broadcast and response is recoverable.
+    await saveInflight({ intentId: ev.intent.id, revision: prep.revision, signed, signature: firstSignature(signed), network: IS_JUDGE ? 'devnet' : 'mainnet' })
     try { await submitSigned(ev.intent.id, prep.revision, signed) } catch (e: any) { setError(String(e?.message ?? e)); setPhase('failed'); await saveInflight(null) }
   }, [prep, ev, wallet, submitSigned])
 
@@ -136,8 +143,14 @@ export function useProtectedFlow() {
     setError(null); await poll(id, 10)
   }, [ev, poll, submitSigned])
 
-  // App restart / return from background: resume an unfinished submission.
-  useEffect(() => { (async () => { const inf = await loadInflight(); if (inf?.signature) { setResult({ signature: inf.signature, status: 'submitted' }); setEv((v: any) => v ?? { intent: { id: inf.intentId }, decision: { status: 'eligible', reasons: [] }, resumed: true }); await poll(inf.intentId, 10) } })() }, [poll])
+  // App restart / return from background: resume an unfinished submission. Same signed bytes → server is idempotent (never a second send).
+  useEffect(() => { (async () => {
+    const inf = await loadInflight(); if (!inf) return
+    setEv((v: any) => v ?? { intent: { id: inf.intentId }, decision: { status: 'eligible', reasons: [] }, resumed: true })
+    if (inf.signature) setResult({ signature: inf.signature, status: 'submitted' })
+    if (inf.signed && inf.revision !== undefined) { signedRef.current = { intentId: inf.intentId, revision: inf.revision, signed: inf.signed }; await submitSigned(inf.intentId, inf.revision, inf.signed).catch(() => setPhase('unconfirmed')); return }
+    await poll(inf.intentId, 10).catch(() => {})
+  })() }, [poll, submitSigned])
 
   const reset = useCallback(() => { setPhase('idle'); setEv(null); setPrep(null); setResult(null); setError(null); setAck({}); setChanges([]); signedRef.current = null; oneShot.current = null; void saveInflight(null) }, [])
   return { phase, error, ev, prep, result, ack, setAck, softFails, allAcked, changes, start, startPrepared, prepare, signAndSubmit, checkStatus, reset }

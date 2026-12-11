@@ -3,7 +3,7 @@ import type { Env } from './env.js';
 import { network } from './env.js';
 import type { Session } from './auth.js';
 import { clients } from './services.js';
-import { createRequest } from './requests.js';
+import { createRequest, requestStatus } from './requests.js';
 import { HttpError, isAddress, now, reqStr, reqUnits, rid } from './util.js';
 
 type Cl = ReturnType<typeof clients>;
@@ -25,36 +25,41 @@ export async function createGroup(env: Env, c: Cl, s: Session, b: any) {
     const req = await createRequest(env, c, s, { mint, units: shares[i]!.toString(), recipient: s.address, purpose: `${title} — ${members[i]!.label ?? `share ${i + 1}`}`, ttlSec: 86_400 });
     const sid = rid();
     await env.DB.prepare('INSERT INTO group_shares (id,group_id,member,units,request_id,status) VALUES (?,?,?,?,?,?)').bind(sid, gid, members[i]!.label ?? `share ${i + 1}`, shares[i]!.toString(), req.id, 'open').run();
-    out.push({ shareId: sid, label: members[i]!.label ?? `share ${i + 1}`, units: shares[i]!.toString(), requestId: req.id, link: req.link, httpsLink: req.httpsLink, expiresAt: req.expiresAt });
+    out.push({ shareId: sid, label: members[i]!.label ?? `share ${i + 1}`, units: shares[i]!.toString(), requestId: req.id, link: req.link, expiresAt: req.expiresAt });
   }
   return { id: gid, title, mint, totalUnits: total.toString(), shares: out, check: shares.reduce((a, x) => a + x, 0n) === total };
 }
 
-export async function getGroup(env: Env, s: Session, id: string) {
+export async function getGroup(env: Env, c: Cl, s: Session, id: string) {
   const g = await env.DB.prepare('SELECT * FROM groups WHERE id=? AND owner=? AND network=?').bind(id, s.address, network(env)).first<any>();
   if (!g) throw new HttpError(404, 'NOT_FOUND', 'Unknown group');
+  // Synchronise: verify every still-open share against the chain (bounded; each check uses the same exact verifier as the merchant terminal).
+  const open = (await env.DB.prepare("SELECT gs.request_id FROM group_shares gs JOIN payment_requests pr ON pr.id=gs.request_id WHERE gs.group_id=? AND pr.status='open'").bind(id).all<any>()).results;
+  for (const o of open.slice(0, 20)) await requestStatus(env, c, s, o.request_id).catch(() => {});
   const rows = (await env.DB.prepare('SELECT gs.id,gs.member,gs.units,gs.request_id,pr.status,pr.paid_signature,pr.expires_at FROM group_shares gs LEFT JOIN payment_requests pr ON pr.id=gs.request_id WHERE gs.group_id=?').bind(id).all<any>()).results;
   const paid = rows.filter((r) => r.status === 'paid').reduce((a, r) => a + BigInt(r.units), 0n);
   return { id, title: g.title, mint: g.mint, totalUnits: g.total_units, paidUnits: paid.toString(), shares: rows.map((r) => ({ shareId: r.id, label: r.member, units: r.units, requestId: r.request_id, status: r.status === 'open' && r.expires_at < now() ? 'expired' : r.status ?? 'open', signature: r.paid_signature ?? undefined })), note: 'A share shows paid only after the payment request was verified from chain data (exact amount, recipient and reference).' };
 }
 
 /**
- * Round-up suggestions are derived ONLY from a confirmed, chain-verified attempt of this wallet. They are suggestions:
- * ASSAY never moves savings by itself; the user signs an ordinary Earn deposit.
+ * Round-up suggestions are derived ONLY from a chain-verified attempt of this wallet (called by statusOf after reconciliation found
+ * no deviation, or explicitly by the client for an already-verified signature). They are suggestions: ASSAY never moves savings by itself.
  */
-export async function recordRoundup(env: Env, c: Cl, s: Session, b: any) {
-  const signature = reqStr(b.signature, 'signature', 100);
+export async function recordRoundupFor(env: Env, s: Session, signature: string, incrementUnits?: number) {
   const a = await env.DB.prepare("SELECT a.state, i.operation, i.envelope FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.signature=? AND a.network=? AND i.address=? AND a.state IN ('confirmed','finalized')").bind(signature, network(env), s.address).first<any>();
   if (!a) throw new HttpError(409, 'NOT_VERIFIED', 'Round-up needs a confirmed, verified transaction of this wallet');
-  const intent = JSON.parse(a.envelope).intent; const spendUnits = BigInt(intent.amountUnits);
-  // Round up only dollar-pegged 6-decimal settlements (USDC); other assets have no exact dollar cost without a price snapshot.
-  if (intent.input.decimals !== 6 || !['pay-direct', 'pay-any-token', 'swap'].includes(intent.operation) || (intent.operation === 'pay-any-token' ? intent.output.mint : intent.input.mint) !== 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v') return { recorded: false, reason: 'ONLY_USDC_SETTLEMENTS' };
-  const inc = BigInt(Number.isInteger(b.incrementUnits) && b.incrementUnits >= 10_000 ? b.incrementUnits : 1_000_000);
-  const r = computeRoundup({ actualCostUnits: spendUnits, incrementUnits: inc, minActionableUnits: 10_000n });
-  const key = `${network(env)}:${signature}`; void addRoundupOnce;
-  const ins = await env.DB.prepare('INSERT OR IGNORE INTO roundup_events (source_key,address,network,suggestion_units,created_at) VALUES (?,?,?,?,?)').bind(key, s.address, network(env), r.suggestionUnits.toString(), now()).run();
+  const intent = JSON.parse(a.envelope).intent;
+  // Only dollar-pegged 6-decimal settlements (USDC) have an exact dollar cost without a price snapshot.
+  const settle = intent.operation === 'pay-any-token' ? intent.output?.mint : intent.input.mint;
+  if (!['pay-direct', 'pay-any-token'].includes(intent.operation) || settle !== USDC) return { recorded: false, reason: 'ONLY_USDC_PAYMENTS' };
+  const inc = BigInt(Number.isInteger(incrementUnits) && incrementUnits! >= 10_000 ? incrementUnits! : 1_000_000);
+  const r = computeRoundup({ actualCostUnits: BigInt(intent.amountUnits), incrementUnits: inc, minActionableUnits: 10_000n });
+  if (r.suggestionUnits === 0n) return { recorded: false, reason: 'EXACT_MULTIPLE' };
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO roundup_events (source_key,address,network,suggestion_units,created_at) VALUES (?,?,?,?,?)').bind(`${network(env)}:${signature}`, s.address, network(env), r.suggestionUnits.toString(), now()).run();
   return { recorded: !!ins.meta.changes, duplicate: !ins.meta.changes, suggestionUnits: r.suggestionUnits.toString(), actionable: r.actionable };
 }
+export const recordRoundup = (env: Env, _c: Cl, s: Session, b: any) => recordRoundupFor(env, s, reqStr(b.signature, 'signature', 100), b.incrementUnits);
+const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
 export async function roundupSummary(env: Env, s: Session) {
   const rows = (await env.DB.prepare('SELECT suggestion_units FROM roundup_events WHERE address=? AND network=? AND batch_id IS NULL').bind(s.address, network(env)).all<any>()).results;
