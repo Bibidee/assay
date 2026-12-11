@@ -21,7 +21,7 @@ FLAG_RWA = "on"
 [[env.production.d1_databases]]
 binding = "DB"
 database_name = "assay-prod"
-database_id = "cc18fed8-6066-4115-9005-d2d749333d18"
+database_id = "b63ff9cc-9b61-42fc-843f-a50e97eeed0d"
 migrations_dir = "../../migrations"
 [env.production.triggers]
 crons = ["*/10 * * * *"]
@@ -40,7 +40,7 @@ FLAG_RWA = "off"
 [[env.judge.d1_databases]]
 binding = "DB"
 database_name = "assay-judge"
-database_id = "ac598a24-f6e4-459a-81db-8fe9a17bad1a"
+database_id = "e932de17-5899-4bb1-9afd-e3d81951dcf2"
 migrations_dir = "../../migrations"
 [env.judge.triggers]
 crons = ["*/15 * * * *"]
