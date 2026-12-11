@@ -14,6 +14,7 @@ Legend: impl = code exists · test = automated test evidence · live = deployed 
 | G5 Earn deposit | yes | fork e2e | no | withdraw round trip untested |
 | G5 RWA execution | no | no | no | not started |
 | G6 security/ops (adversarial tests, APK secret scan, quotas) | partial | 43 unit tests incl. adversarial decoder | no | APK scan after release build; measure CPU/D1 after deploy |
+| UI/UX (design system, brand, 13 screens, light/dark) | yes | web-preview renders (evidence/ui-preview), no device | in APKs | on-device visual QA, TalkBack, font scaling |
 | Watch rules + inbox | yes | no e2e | no | cron on deployed Worker |
 | Groups / roundups | engine + schema only | unit | no | no UI/API wiring |
 | G7 advanced (NFC, IME, credit, leverage, privacy, telecom) | no | no | no | gated; not claimed |

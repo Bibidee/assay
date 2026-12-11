@@ -10,6 +10,9 @@ Hard chain-safety rules cannot be overridden; soft market policies produce warni
 > (unit tests + private mainnet-fork end-to-end). **Not yet verified**: native MWA on a device/emulator, share target, widget, FCM push, NFC, and a deployed Worker.
 > No mainnet transaction has been executed by this project.
 
+## Look and feel
+Original visual system (ink navy, glacier, mineral blue, amber; light and dark), a hallmark brand mark, and a decision "verdict" view that shows the result, the cost, every check, and what the decision would have been without CoinGecko. See [evidence/ui-preview](evidence/ui-preview/README.md) (web-preview renders with fixture data, not device screenshots).
+
 ## Architecture
 ```
 apps/mobile     Expo/RN (Solana Mobile template) + MWA; screens: Home, Explore/Inspect, Scan, Wallet, Merchant, Earn, RWA, Policy, Watch, Diagnostics
