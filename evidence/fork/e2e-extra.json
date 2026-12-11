@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-11T09:12:36.797Z",
+  "date": "2026-12-11T10:29:35.070Z",
   "api": "local workerd + local D1 (test env)",
   "fork": "surfpool 1.10.0 mainnet fork",
   "steps": [
@@ -17,7 +17,7 @@
     {
       "s": "latest revision submitted",
       "d": {
-        "signature": "5EiYpH5oeo4m8ah7oswf9V8Q2oxuHZmc2vuNwshPURrpsp8WKSMLveK9x2SmDNubrUt8PdduNVYnvvRpE2KtDPSy",
+        "signature": "4MZF3qjdeG6DnGFpiWwNvFn3NqREZebkAxAZv6WiJUzkuVyihwupjSbAXyLXYWo1y5CxdcSPG7nFCSQY57g3CGKb",
         "state": "submitted",
         "duplicate": false
       }
@@ -43,7 +43,7 @@
     {
       "s": "direct SOL submit",
       "d": {
-        "signature": "4BTyvJMa5kLEJqcFg4y1ovHefYn5WZAFEFnDigF1xdt9AcDUVaqbM16rKSYqUV4D8ttKmmcn1tGwbSc9DtNHFY3h",
+        "signature": "6r22kAjAaHiW5B7cG7BtLYzK3eXhSsC8JBuitwf8oMEnfP8w7S3ALie5AzAXLUA5EB88FiWFrJ95ECHZjscoRj8",
         "state": "submitted",
         "duplicate": false
       }
@@ -52,7 +52,7 @@
       "s": "SOL request verified from chain",
       "d": {
         "status": "paid",
-        "signature": "4BTyvJMa5kLEJqcFg4y1ovHefYn5WZAFEFnDigF1xdt9AcDUVaqbM16rKSYqUV4D8ttKmmcn1tGwbSc9DtNHFY3h",
+        "signature": "6r22kAjAaHiW5B7cG7BtLYzK3eXhSsC8JBuitwf8oMEnfP8w7S3ALie5AzAXLUA5EB88FiWFrJ95ECHZjscoRj8",
         "finality": "finalized"
       }
     },
@@ -67,7 +67,7 @@
       "s": "direct USDC submit",
       "d": {
         "decision": "eligible",
-        "signature": "4WBZki2F4krZaY1BieBRYP5s3C1qpuZFFZtWgC1f1ArvL2ZvBkRXxiKTHKAdGWCrXPNz6qdRXB4gnsdzfHhJBKg4",
+        "signature": "3M4wt7TmGG44X5QhCZQoWpiLbcKGJ5KEZe9g8oRMfW6ZejFWBXxtUVqCnUtf2TTURyGokfGKSQQam1AZ3GZJ9zJN",
         "state": "submitted",
         "duplicate": false
       }
@@ -76,7 +76,7 @@
       "s": "USDC request verified",
       "d": {
         "status": "paid",
-        "signature": "4WBZki2F4krZaY1BieBRYP5s3C1qpuZFFZtWgC1f1ArvL2ZvBkRXxiKTHKAdGWCrXPNz6qdRXB4gnsdzfHhJBKg4",
+        "signature": "3M4wt7TmGG44X5QhCZQoWpiLbcKGJ5KEZe9g8oRMfW6ZejFWBXxtUVqCnUtf2TTURyGokfGKSQQam1AZ3GZJ9zJN",
         "finality": "finalized"
       }
     },
@@ -101,7 +101,7 @@
     {
       "s": "earn deposit submit",
       "d": {
-        "signature": "4WNaRFyT47TP8PJQmcQgm4SkJu4ywofd1krxqXRWgFNPrwg9mknTfMnjNFMZb4L5yusVVxnNhedsPHA4fV76bBdN",
+        "signature": "3eAVaDMoSt9dHXzLa6LqBN8SUqMnTqjUZMQkKsyMG7sK6m1c4BP88hwxumjH7zDCatCZWDbFqP6Su7Jaf3iABYGB",
         "state": "submitted",
         "duplicate": false
       }
@@ -122,7 +122,7 @@
     {
       "s": "earn withdraw submit",
       "d": {
-        "signature": "2NjJTUN5ooEwr3iJ3G4gY2gNmktJk2brV94LCMchfmNxmEj6LKpRJt9B6PBUTKk5TJSQUpRFvVzLuBKqSZ8SPBfk",
+        "signature": "5YNvBNQjF5PEZbbQNYZNgBAtXBjcpFQT3piSouMtRGTejJa6NaEGmkXKUVzVsp2aLnehKhiE33uogMrDtXK6wzqi",
         "state": "submitted",
         "duplicate": false
       }
@@ -131,21 +131,56 @@
       "s": "earn withdraw reconciled",
       "d": {
         "status": "finalized",
-        "deltas": [
-          {
-            "owner": "6V62M9EPpkJCHq3dz3gQi1pLuHZcL3AGj4qB11EpgLv4",
-            "mint": "9BEcn9aPEmhSPbPQeFGjidRiEKki46fVQDyPpSQXPA2D",
-            "delta": "-3728641",
-            "decimals": 6
-          },
-          {
-            "owner": "6V62M9EPpkJCHq3dz3gQi1pLuHZcL3AGj4qB11EpgLv4",
-            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-            "delta": "4000000",
-            "decimals": 6
-          }
+        "verified": true
+      }
+    },
+    {
+      "s": "USDC payment verified by chain data",
+      "d": {
+        "verified": true
+      }
+    },
+    {
+      "s": "round-up suggestions from verified payments",
+      "d": {
+        "pendingCount": 1,
+        "pendingUnits": "500000",
+        "decimals": 6,
+        "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "note": "Suggestions only. Saving requires you to review and sign an Earn deposit."
+      }
+    },
+    {
+      "s": "share payment submit",
+      "d": {
+        "signature": "E6U4T5FuRgxLVgenzk2tHLhEvyTjevFUYgMrPdk4wMC7vS2rRjwcCDFHzoCC2kJjAHaUU7e2REnRSMvPQPGJEr7",
+        "state": "submitted",
+        "duplicate": false
+      }
+    },
+    {
+      "s": "group synced from chain",
+      "d": {
+        "paidUnits": "30000000",
+        "shares": [
+          "Ann:paid",
+          "Bo:open"
         ]
       }
+    },
+    {
+      "s": "second intent against an already-paid request is refused",
+      "d": "REQUEST_NOT_OPEN"
+    },
+    {
+      "s": "unrelated signature reported",
+      "d": {
+        "duplicate": true
+      }
+    },
+    {
+      "s": "confirmed-but-not-verified",
+      "d": {}
     }
   ]
 }

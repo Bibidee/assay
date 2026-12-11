@@ -38,6 +38,18 @@ function signTx(kp: Keypair, b64: string): string {
 }
 
 
+
+/** Prepare with the persisted review digest; a REVIEW_CHANGED answer is re-approved (up to 3 times) exactly as the app does. */
+async function prep(token: string, resp: any, ack: string[]) {
+  let digest = resp.body.envelope.envelopeDigest;
+  for (let i = 0; i < 3; i++) {
+    const p = await http('POST', `/v1/intents/${resp.body.intent.id}/prepare`, token, { acknowledged: ack, reviewedDigest: digest });
+    if (p.body.reason === 'REVIEW_CHANGED') { log('REVIEW_CHANGED: refreshed terms re-approved', p.body.changes); digest = p.body.reviewDigest; continue; }
+    return p;
+  }
+  throw new Error('review kept changing');
+}
+
 async function main() {
   const w = Keypair.generate(); const merchant = Keypair.generate(); const rpc = forkRpc(); void rpc;
   await fundSol(w.publicKey, 10_000_000_000n); await fundSol(merchant.publicKey, 100_000_000n);
@@ -48,14 +60,14 @@ async function main() {
 
   // 1. Duplicate-execution guard: two prepares make two revisions; only the latest is signable; after submit, re-prepare is refused.
   const si = await http('POST', '/v1/intents', A.token, { operation: 'swap', inputMint: 'SOL', outputMint: JUP, amountUnits: '200000000', slippageBps: 50 });
-  const p1 = await http('POST', `/v1/intents/${si.body.intent.id}/prepare`, A.token, { acknowledged: ackOf(si.body.decision) });
-  const p2 = await http('POST', `/v1/intents/${si.body.intent.id}/prepare`, A.token, { acknowledged: ackOf(si.body.decision) });
+  const p1 = await prep(A.token, si, ackOf(si.body.decision));
+  const p2 = await prep(A.token, { body: { intent: si.body.intent, envelope: p1.body.envelope } }, ackOf(si.body.decision)); // the user reviews the latest persisted revision
   log('two prepares', { r1: p1.body.revision, r2: p2.body.revision });
   const old = await http('POST', '/v1/transactions/submit', A.token, { intentId: si.body.intent.id, revision: p1.body.revision, signedTransaction: signTx(w, p1.body.transaction) });
   log('older revision is no longer signable', old.body.error?.code); if (old.body.error?.code !== 'NOT_PREPARED') throw new Error('superseded revision accepted');
   const s2 = await http('POST', '/v1/transactions/submit', A.token, { intentId: si.body.intent.id, revision: p2.body.revision, signedTransaction: signTx(w, p2.body.transaction) });
   log('latest revision submitted', s2.body);
-  const again = await http('POST', `/v1/intents/${si.body.intent.id}/prepare`, A.token, { acknowledged: [] });
+  const again = await prep(A.token, { body: { intent: si.body.intent, envelope: p2.body.envelope } }, []);
   log('re-prepare after submit is refused', again.body.error?.code); if (again.body.error?.code !== 'ATTEMPT_IN_FLIGHT') throw new Error('re-prepare allowed after a live attempt');
   await new Promise((r) => setTimeout(r, 1500));
   const st1 = await http('GET', `/v1/transactions/${si.body.intent.id}`, A.token); log('swap reconciled', { status: st1.body.status, verified: st1.body.verified, deviation: st1.body.deviation });
@@ -64,7 +76,7 @@ async function main() {
   const rq = await http('POST', '/v1/requests', M.token, { mint: 'SOL', units: '50000000', purpose: 'SOL tip', ttlSec: 600 });
   const pub = await http('GET', `/v1/pay/${rq.body.publicId}`);
   const pi = await http('POST', '/v1/intents', A.token, { operation: 'pay-direct', inputMint: 'SOL', amountUnits: '50000000', recipient: pub.body.recipient, reference: pub.body.reference });
-  const pp = await http('POST', `/v1/intents/${pi.body.intent.id}/prepare`, A.token, { acknowledged: ackOf(pi.body.decision) });
+  const pp = await prep(A.token, pi, ackOf(pi.body.decision));
   log('direct SOL pay prepare', { decision: pi.body.decision.status, prepared: pp.body.prepared, reason: pp.body.reason ?? pp.body.error });
   const sub = await http('POST', '/v1/transactions/submit', A.token, { intentId: pi.body.intent.id, revision: pp.body.revision, signedTransaction: signTx(w, pp.body.transaction) }); log('direct SOL submit', sub.body);
   await new Promise((r) => setTimeout(r, 1500));
@@ -76,7 +88,7 @@ async function main() {
   const rq2 = await http('POST', '/v1/requests', M.token, { mint: USDC, units: '2500000', ttlSec: 600 });
   const pub2 = await http('GET', `/v1/pay/${rq2.body.publicId}`);
   const di = await http('POST', '/v1/intents', A.token, { operation: 'pay-direct', inputMint: USDC, amountUnits: '2500000', recipient: pub2.body.recipient, reference: pub2.body.reference });
-  const dp = await http('POST', `/v1/intents/${di.body.intent.id}/prepare`, A.token, { acknowledged: ackOf(di.body.decision) });
+  const dp = await prep(A.token, di, ackOf(di.body.decision));
   const ds = await http('POST', '/v1/transactions/submit', A.token, { intentId: di.body.intent.id, revision: dp.body.revision, signedTransaction: signTx(w, dp.body.transaction) }); log('direct USDC submit', { decision: di.body.decision.status, ...ds.body });
   await new Promise((r) => setTimeout(r, 1500));
   const a2 = await http('GET', `/v1/requests/${rq2.body.id}/status`, M.token); log('USDC request verified', a2.body); if (a2.body.status !== 'paid') throw new Error('USDC request not paid');
@@ -97,8 +109,33 @@ async function main() {
     if (ew.body.prepared) {
       const ws = await http('POST', '/v1/transactions/submit', A.token, { intentId: ew.body.intentId, revision: 1, signedTransaction: signTx(w, ew.body.transaction) }); log('earn withdraw submit', ws.body);
       await new Promise((r) => setTimeout(r, 2000));
-      const wst = await http('GET', `/v1/transactions/${ew.body.intentId}`, A.token); log('earn withdraw reconciled', { status: wst.body.status, deltas: wst.body.tokenDeltas });
+      const wst = await http('GET', `/v1/transactions/${ew.body.intentId}`, A.token); log('earn withdraw reconciled', { status: wst.body.status, verified: wst.body.verified, deviation: wst.body.deviation });
     }
   }
+  // 6. Round-up from a genuinely verified USDC payment (statusOf verifies the on-chain message + movements first)
+  const pst = await http('GET', `/v1/transactions/${di.body.intent.id}`, A.token); log('USDC payment verified by chain data', { verified: pst.body.verified, deviation: pst.body.deviation });
+  const ru = await http('GET', '/v1/roundups', A.token); log('round-up suggestions from verified payments', ru.body);
+  if (!pst.body.verified || ru.body.pendingUnits !== '500000') throw new Error('round-up not derived from the verified payment: ' + JSON.stringify(ru.body));
+
+  // 7. Bill split settled on chain: one share paid with a real SOL transfer, group view syncs from chain
+  const g2 = await http('POST', '/v1/groups', M.token, { title: 'Taxi', mint: 'SOL', totalUnits: '60000000', members: [{ label: 'Ann' }, { label: 'Bo' }] });
+  const share = g2.body.shares[0]; const pubS = await http('GET', `/v1/pay/${(await http('GET', `/v1/requests/${share.requestId}/status`, M.token), share.link.split('/').pop())}`);
+  const si2 = await http('POST', '/v1/intents', A.token, { operation: 'pay-direct', inputMint: 'SOL', amountUnits: share.units, recipient: pubS.body.recipient, reference: pubS.body.reference });
+  const sp2 = await prep(A.token, si2, ackOf(si2.body.decision));
+  const ss2 = await http('POST', '/v1/transactions/submit', A.token, { intentId: si2.body.intent.id, revision: sp2.body.revision, signedTransaction: signTx(w, sp2.body.transaction) }); log('share payment submit', ss2.body);
+  await new Promise((r) => setTimeout(r, 1500));
+  const gv = await http('GET', `/v1/groups/${g2.body.id}`, M.token); log('group synced from chain', { paidUnits: gv.body.paidUnits, shares: gv.body.shares?.map((x: any) => `${x.label}:${x.status}`) });
+  if (gv.body.paidUnits !== share.units) throw new Error('group not synchronised');
+  // 8. Duplicate payment of the SAME request from a second intent is refused
+  const dup = await http('POST', '/v1/intents', A.token, { operation: 'pay-direct', inputMint: 'SOL', amountUnits: share.units, recipient: pubS.body.recipient, reference: pubS.body.reference });
+  log('second intent against an already-paid request is refused', dup.body.error?.code); if (dup.body.error?.code !== 'REQUEST_NOT_OPEN') throw new Error('duplicate request payment not refused');
+
+  // 9. Confirmed but NOT verified: a reported signature of an unrelated on-chain transaction
+  const ci = await http('POST', '/v1/intents', A.token, { operation: 'pay-direct', inputMint: 'SOL', amountUnits: '1000000', recipient: merchant.publicKey.toBase58() });
+  const cp = await prep(A.token, ci, ackOf(ci.body.decision));
+  const rep = await http('POST', '/v1/transactions/report', A.token, { intentId: ci.body.intent.id, revision: cp.body.revision, signature: s2.body.signature }); log('unrelated signature reported', rep.body);
+  const cst = await http('GET', `/v1/transactions/${ci.body.intent.id}`, A.token); log('confirmed-but-not-verified', { chainStatus: cst.body.status, verified: cst.body.verified, deviation: cst.body.deviation });
+  if (cst.body.verified === true) throw new Error('unrelated signature was verified');
+
 }
 main().then(() => { writeFileSync('evidence/fork/e2e-extra.json', JSON.stringify(out, null, 2)); console.log('E2E EXTRA DONE'); }).catch((e) => { writeFileSync('evidence/fork/e2e-extra.json', JSON.stringify({ ...out, failure: String(e) }, null, 2)); console.error('E2E EXTRA FAILED', e); process.exit(1); });

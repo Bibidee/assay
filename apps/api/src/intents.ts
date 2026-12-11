@@ -10,6 +10,9 @@ import { recordRoundupFor } from './groups.js';
 import { HttpError, isAddress, now, reqStr, reqUnits, rid } from './util.js';
 
 type Cl = ReturnType<typeof clients>;
+/** Atomic pay adds a settlement transfer, ATA creation and a reference to the swap: cap the route's accounts so the message stays within the 1232-byte limit. */
+const ATOMIC_PAY_MAX_ACCOUNTS = 40;
+const MAX_TX_BYTES = 1232;
 const SOL_RESERVE = 5_000_000n; // lamports kept for fees/rent (disclosed)
 
 export async function loadPolicy(env: Env, s: Session): Promise<SoftPolicy> {
@@ -59,7 +62,7 @@ export async function evaluateIntent(env: Env, c: Cl, s: Session, intent: Intent
     if (!pin || !pout) gaps.push('coingecko:price-required-for-input-estimate');
     else {
       const bal = intent.input.mint === 'SOL' ? (await c.rpc.solBalance(s.address)) - SOL_RESERVE : BigInt((await c.rpc.tokenBalances(s.address)).find((x) => x.mint === intent.input.mint)?.amount ?? '0');
-      search = await planAnyTokenPay({ settlementUnits: BigInt(intent.amountUnits), settlementDecimals: out.decimals, settlementPriceE18: BigInt(pout.priceE18), inDecimals: intent.input.decimals, inPriceE18: BigInt(pin.priceE18), spendableInUnits: bal < 0n ? 0n : bal, fetchBuild: (n) => c.jup.build({ inputMint: m(intent.input.mint), outputMint: out.mint, amount: n.toString(), taker: s.address, slippageBps: policy.slippageBps }) });
+      search = await planAnyTokenPay({ settlementUnits: BigInt(intent.amountUnits), settlementDecimals: out.decimals, settlementPriceE18: BigInt(pout.priceE18), inDecimals: intent.input.decimals, inPriceE18: BigInt(pin.priceE18), spendableInUnits: bal < 0n ? 0n : bal, fetchBuild: (n) => c.jup.build({ inputMint: m(intent.input.mint), outputMint: out.mint, amount: n.toString(), taker: s.address, slippageBps: policy.slippageBps, maxAccounts: ATOMIC_PAY_MAX_ACCOUNTS }) });
       if (search.ok) { quote = search.chosen.quote; build = search.chosen.build; } else gaps.push(`plan:${search.reason}`);
     }
   }
@@ -130,6 +133,7 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
       watch.push({ label: 'userOut', address: cc.userSettlementAta.toBase58() }, { label: 'recipientToken', address: cc.recipientAta.toBase58() });
     }
   } else throw new HttpError(501, 'NOT_IMPLEMENTED', 'This operation is prepared through /v1/earn/intents');
+  if (Math.ceil(compiled.wireBase64.length * 3 / 4) > MAX_TX_BYTES) throw new HttpError(422, 'TX_TOO_LARGE', 'This route does not fit in one transaction. Try a smaller amount or a different token; nothing was sent.', 'retry-smaller');
   const decoded = decodeMessage(compiled.messageBytes, tables);
   const violations = validateMessage(decoded, exp);
   if (violations.length) { await audit(env, 'prepare.rejected', { id, violations }); throw new HttpError(422, 'MESSAGE_REJECTED', `Prepared message failed safety validation: ${violations.map((v) => v.code).join(', ')}`); }
@@ -208,7 +212,7 @@ async function evaluateIntentWithBuild(env: Env, c: Cl, s: Session, intent: Inte
     const out = intent.output!; const pin = evidence.prices.find((p) => p.mint === m(intent.input.mint)); const pout = evidence.prices.find((p) => p.mint === out.mint);
     if (pin && pout) {
       const bal = intent.input.mint === 'SOL' ? (await c.rpc.solBalance(s.address)) - SOL_RESERVE : BigInt((await c.rpc.tokenBalances(s.address)).find((x) => x.mint === intent.input.mint)?.amount ?? '0');
-      const search = await planAnyTokenPay({ settlementUnits: BigInt(intent.amountUnits), settlementDecimals: out.decimals, settlementPriceE18: BigInt(pout.priceE18), inDecimals: intent.input.decimals, inPriceE18: BigInt(pin.priceE18), spendableInUnits: bal < 0n ? 0n : bal, fetchBuild: (n) => c.jup.build({ inputMint: m(intent.input.mint), outputMint: out.mint, amount: n.toString(), taker: s.address, slippageBps: policy.slippageBps }) });
+      const search = await planAnyTokenPay({ settlementUnits: BigInt(intent.amountUnits), settlementDecimals: out.decimals, settlementPriceE18: BigInt(pout.priceE18), inDecimals: intent.input.decimals, inPriceE18: BigInt(pin.priceE18), spendableInUnits: bal < 0n ? 0n : bal, fetchBuild: (n) => c.jup.build({ inputMint: m(intent.input.mint), outputMint: out.mint, amount: n.toString(), taker: s.address, slippageBps: policy.slippageBps, maxAccounts: ATOMIC_PAY_MAX_ACCOUNTS }) });
       if (search.ok) { quote = search.chosen!.quote; build = search.chosen!.build; } else gaps.push(`plan:${search.reason}`);
     } else gaps.push('coingecko:price-required');
   }

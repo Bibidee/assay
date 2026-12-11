@@ -59,7 +59,7 @@ export async function runCron(env: Env, ctx: { waitUntil(p: Promise<unknown>): v
   }
   await env.DB.batch(stmts);
   // retention
-  await env.DB.batch([env.DB.prepare('DELETE FROM auth_nonces WHERE expires_at<?').bind(t - 3600_000), env.DB.prepare('DELETE FROM market_observations WHERE expires_at<?').bind(t - 86_400_000), env.DB.prepare('DELETE FROM rate_limits WHERE window_start<?').bind(t - 3600_000)]);
+  await env.DB.batch([env.DB.prepare('DELETE FROM auth_nonces WHERE expires_at<?').bind(t - 3600_000), env.DB.prepare('DELETE FROM market_observations WHERE expires_at<?').bind(t - 86_400_000), env.DB.prepare('DELETE FROM rate_limits WHERE window_start<?').bind(t - 3600_000), env.DB.prepare('DELETE FROM kv_cache WHERE expires_at<?').bind(t)]);
   u.flush();
   return { evaluated: due.length, fired, e18: E18.toString() };
 }

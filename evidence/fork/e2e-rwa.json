@@ -1,0 +1,350 @@
+{
+  "date": "2026-12-11T10:29:53.578Z",
+  "api": "local workerd + local D1 (test env)",
+  "fork": "surfpool 1.10.0 mainnet fork",
+  "steps": [
+    {
+      "s": "rwa discovery",
+      "d": {
+        "enabled": true,
+        "assets": 100,
+        "issuers": 34
+      }
+    },
+    {
+      "s": "rwa solana mint candidates (issuer endpoint mapping)",
+      "d": [
+        {
+          "issuer": "backpack-securities-ecosystem",
+          "mint": "FLWSojG1gB5VStYR3Sb4nQFRt43UBYkqih1j2CpVLqgd",
+          "symbol": "flws"
+        },
+        {
+          "issuer": "backpack-securities-ecosystem",
+          "mint": "AMD8XwJXgQ9WV45Wyj9yFLejxzf2J6VM1PJY8bJEjeES",
+          "symbol": "amd"
+        },
+        {
+          "issuer": "backpack-securities-ecosystem",
+          "mint": "BABANGA4JE7Kkam4nTrALAwAVgsNJUuFJnnkF7S16BZp",
+          "symbol": "baba"
+        },
+        {
+          "issuer": "japaul-ltd-ecosystem",
+          "mint": "JPGCPKWfGCEMRraSKhsCcn1qvs7qVaLjmq6ihveXn62",
+          "symbol": "jpgc"
+        },
+        {
+          "issuer": "matrixdock-ecosystem",
+          "mint": "5aLhp9VnUEKcsdtkfsf2DUgpJfomx7GmYVny24dHUZoB",
+          "symbol": "xaum"
+        },
+        {
+          "issuer": "mks-pamp-ecosystem",
+          "mint": "dg1dmo6NZNagkwB6EAfUeaco6CFXFLRhb1KCrsqXTVz",
+          "symbol": "dgld"
+        },
+        {
+          "issuer": "ondo-tokenized-assets",
+          "mint": "nwPWRVFCbU3cdXWdJsuwomC5u459xPFdP2vYsmVondo",
+          "symbol": "aaonon"
+        },
+        {
+          "issuer": "ondo-tokenized-assets",
+          "mint": "129gRoHKhVg7CvPMrqVsEB4uYZo6zV4yDZX6NBg9ondo",
+          "symbol": "abton"
+        },
+        {
+          "issuer": "ondo-tokenized-assets",
+          "mint": "MFerpBVGKZh2jXN7cbJdXRXQTp6j6pbSnSZrfWrondo",
+          "symbol": "abbvon"
+        },
+        {
+          "issuer": "openstock-ecosystem",
+          "mint": "8nW4rB2fjoeTTWestau8ZrqpbFCwK9q2BzjrF1P34WZM",
+          "symbol": "osdmc-pre"
+        },
+        {
+          "issuer": "paxos-ecosystem",
+          "mint": "5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW",
+          "symbol": "paxg"
+        }
+      ]
+    },
+    {
+      "s": "inspect flws",
+      "d": {
+        "code": "RATE_LIMITED",
+        "message": "Too many requests; retry shortly",
+        "requestId": "9d0a178e-2910-41ff-850f-5c8ffc8509de",
+        "safeNextAction": "wait"
+      }
+    },
+    {
+      "s": "swap decision flws",
+      "d": {
+        "err": "RATE_LIMITED"
+      }
+    },
+    {
+      "s": "inspect amd",
+      "d": {
+        "code": "RATE_LIMITED",
+        "message": "Too many requests; retry shortly",
+        "requestId": "40e425f9-94c6-4e1a-8e76-4e13e634d94b",
+        "safeNextAction": "wait"
+      }
+    },
+    {
+      "s": "swap decision amd",
+      "d": {
+        "err": "RATE_LIMITED"
+      }
+    },
+    {
+      "s": "inspect baba",
+      "d": {
+        "code": "RATE_LIMITED",
+        "message": "Too many requests; retry shortly",
+        "requestId": "82b9a4e4-fa0b-41b6-b8ce-a1dcb068a054",
+        "safeNextAction": "wait"
+      }
+    },
+    {
+      "s": "swap decision baba",
+      "d": {
+        "err": "RATE_LIMITED"
+      }
+    },
+    {
+      "s": "inspect jpgc",
+      "d": [
+        "identity:pass",
+        "liquidity:unknown",
+        "activity:unknown",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision jpgc",
+      "d": {
+        "status": "unknown",
+        "reasons": [
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "QUOTE_MISSING",
+          "PRICE_UNAVAILABLE",
+          "LIQUIDITY_UNAVAILABLE",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": [
+          "coingecko:no-price:JPGCPKWfGCEMRraSKhsCcn1qvs7qVaLjmq6ihveXn62",
+          "jupiter:no-route"
+        ]
+      }
+    },
+    {
+      "s": "inspect xaum",
+      "d": [
+        "identity:fail",
+        "liquidity:pass",
+        "activity:pass",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision xaum",
+      "d": {
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": []
+      }
+    },
+    {
+      "s": "inspect dgld",
+      "d": [
+        "identity:fail",
+        "liquidity:pass",
+        "activity:pass",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision dgld",
+      "d": {
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": []
+      }
+    },
+    {
+      "s": "inspect aaonon",
+      "d": [
+        "identity:fail",
+        "liquidity:unknown",
+        "activity:unknown",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision aaonon",
+      "d": {
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "QUOTE_MISSING",
+          "PRICE_UNAVAILABLE",
+          "LIQUIDITY_UNAVAILABLE",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": [
+          "coingecko:no-price:nwPWRVFCbU3cdXWdJsuwomC5u459xPFdP2vYsmVondo",
+          "jupiter:no-route"
+        ]
+      }
+    },
+    {
+      "s": "inspect abton",
+      "d": [
+        "identity:fail",
+        "liquidity:unknown",
+        "activity:unknown",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision abton",
+      "d": {
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "QUOTE_MISSING",
+          "PRICE_UNAVAILABLE",
+          "LIQUIDITY_UNAVAILABLE",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": [
+          "coingecko:no-price:129gRoHKhVg7CvPMrqVsEB4uYZo6zV4yDZX6NBg9ondo",
+          "jupiter:no-route"
+        ]
+      }
+    },
+    {
+      "s": "inspect abbvon",
+      "d": [
+        "identity:fail",
+        "liquidity:unknown",
+        "activity:fail",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision abbvon",
+      "d": {
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "PRICE_UNAVAILABLE",
+          "LIQUIDITY_UNAVAILABLE",
+          "ACTIVITY_LOW",
+          "CONCENTRATION_HIGH",
+          "MARKET_EVIDENCE_REQUIRED"
+        ],
+        "gaps": [
+          "coingecko:no-price:MFerpBVGKZh2jXN7cbJdXRXQTp6j6pbSnSZrfWrondo"
+        ]
+      }
+    },
+    {
+      "s": "inspect osdmc-pre",
+      "d": [
+        "identity:pass",
+        "liquidity:unknown",
+        "activity:unknown",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision osdmc-pre",
+      "d": {
+        "status": "unknown",
+        "reasons": [
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "QUOTE_MISSING",
+          "PRICE_UNAVAILABLE",
+          "LIQUIDITY_UNAVAILABLE",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": [
+          "coingecko:no-price:8nW4rB2fjoeTTWestau8ZrqpbFCwK9q2BzjrF1P34WZM",
+          "jupiter:no-route"
+        ]
+      }
+    },
+    {
+      "s": "inspect paxg",
+      "d": [
+        "identity:fail",
+        "liquidity:pass",
+        "activity:pass",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision paxg",
+      "d": {
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": []
+      }
+    },
+    {
+      "s": "RWA decision tally by issuer",
+      "d": {
+        "backpack-securities-ecosystem:RATE_LIMITED": 3,
+        "japaul-ltd-ecosystem:unknown": 1,
+        "matrixdock-ecosystem:blocked": 1,
+        "mks-pamp-ecosystem:blocked": 1,
+        "ondo-tokenized-assets:blocked": 3,
+        "openstock-ecosystem:unknown": 1,
+        "paxos-ecosystem:blocked": 1
+      }
+    },
+    {
+      "s": "RWA execution on fork",
+      "d": {
+        "executed": false
+      }
+    }
+  ]
+}

@@ -26,8 +26,9 @@ export class Jupiter {
   }
 
   /** Swap V2 router `/build`: returns raw instructions, ALTs and blockhash. Never mixed with `/execute`. ExactIn only. */
-  async build(p: { inputMint: string; outputMint: string; amount: string; taker: string; slippageBps: number }): Promise<{ build: BuildResponse; quote: Quote; meta: CallMeta }> {
+  async build(p: { inputMint: string; outputMint: string; amount: string; taker: string; slippageBps: number; maxAccounts?: number }): Promise<{ build: BuildResponse; quote: Quote; meta: CallMeta }> {
     const qs = new URLSearchParams({ inputMint: p.inputMint, outputMint: p.outputMint, amount: p.amount, taker: p.taker, slippageBps: String(p.slippageBps) });
+    if (p.maxAccounts) qs.set('maxAccounts', String(p.maxAccounts));
     const { data, meta } = await this.req<BuildResponse>(`/swap/v2/build?${qs}`);
     if (!data?.swapInstruction) throw new Error('Jupiter /build returned no swap instruction');
     return { build: data, meta, quote: this.toQuote(data, meta.fetchedAtMs) };

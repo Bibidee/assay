@@ -37,6 +37,18 @@ function signTx(kp: Keypair, b64: string): string {
   return Buffer.from(tx.serialize()).toString('base64');
 }
 
+
+/** Prepare with the persisted review digest; a REVIEW_CHANGED answer is re-approved (up to 3 times) exactly as the app does. */
+async function prep(token: string, resp: any, ack: string[]) {
+  let digest = resp.body.envelope.envelopeDigest;
+  for (let i = 0; i < 3; i++) {
+    const p = await http('POST', `/v1/intents/${resp.body.intent.id}/prepare`, token, { acknowledged: ack, reviewedDigest: digest });
+    if (p.body.reason === 'REVIEW_CHANGED') { log('REVIEW_CHANGED: refreshed terms re-approved', p.body.changes); digest = p.body.reviewDigest; continue; }
+    return p;
+  }
+  throw new Error('review kept changing');
+}
+
 async function main() {
   const payer = Keypair.generate(); const merchant = Keypair.generate(); const rpc = forkRpc();
   await fundSol(payer.publicKey, 10_000_000_000n); await fundSol(merchant.publicKey, 100_000_000n);
@@ -62,14 +74,14 @@ async function main() {
   log('idempotency conflict', idem.body.error?.code);
   if (idem.body.error?.code !== 'IDEMPOTENCY_CONFLICT') throw new Error('idempotency conflict not detected');
   const ack = si.body.decision.status === 'review' ? si.body.decision.reasons.filter((r: any) => r.kind === 'soft' && r.outcome === 'fail').map((r: any) => r.code) : [];
-  let prep = await http('POST', `/v1/intents/${si.body.intent.id}/prepare`, A.token, { acknowledged: ack });
-  log('swap prepare', { status: prep.status, prepared: prep.body.prepared, reason: prep.body.reason ?? prep.body.error, digest: prep.body.messageDigest, effects: prep.body.expectedEffects });
-  if (prep.body.prepared) {
-    const signed = signTx(payer, prep.body.transaction);
+  let prp = await prep(A.token, si, ack);
+  log('swap prepare', { status: prp.status, prepared: prp.body.prepared, reason: prp.body.reason ?? prp.body.error, digest: prp.body.messageDigest, effects: prp.body.expectedEffects });
+  if (prp.body.prepared) {
+    const signed = signTx(payer, prp.body.transaction);
     // tamper: sign a DIFFERENT message (re-prepare yields new blockhash) and submit against old revision
-    const submit = await http('POST', '/v1/transactions/submit', A.token, { intentId: si.body.intent.id, revision: prep.body.revision, signedTransaction: signed });
+    const submit = await http('POST', '/v1/transactions/submit', A.token, { intentId: si.body.intent.id, revision: prp.body.revision, signedTransaction: signed });
     log('swap submit', submit.body);
-    const dup = await http('POST', '/v1/transactions/submit', A.token, { intentId: si.body.intent.id, revision: prep.body.revision, signedTransaction: signed });
+    const dup = await http('POST', '/v1/transactions/submit', A.token, { intentId: si.body.intent.id, revision: prp.body.revision, signedTransaction: signed });
     log('swap duplicate submit is idempotent', dup.body);
     if (!dup.body.duplicate) throw new Error('duplicate submit created a second attempt');
     await new Promise((r) => setTimeout(r, 1500));
@@ -84,7 +96,7 @@ async function main() {
   const pi = await http('POST', '/v1/intents', A.token, { operation: 'pay-any-token', inputMint: 'SOL', outputMint: USDC, amountUnits: '5000000', recipient: pub.body.recipient, reference: pub.body.reference });
   log('pay intent decision', { status: pi.body.decision?.status, premium: pi.body.decision?.premium, reasons: pi.body.decision?.reasons?.map((r: any) => r.code), search: pi.body.search });
   const ack2 = pi.body.decision.status === 'review' ? pi.body.decision.reasons.filter((r: any) => r.kind === 'soft' && r.outcome === 'fail').map((r: any) => r.code) : [];
-  const pp = await http('POST', `/v1/intents/${pi.body.intent.id}/prepare`, A.token, { acknowledged: ack2 });
+  const pp = await prep(A.token, pi, ack2);
   log('pay prepare', { prepared: pp.body.prepared, reason: pp.body.reason ?? pp.body.error, effects: pp.body.expectedEffects });
   if (pp.body.prepared) {
     const before = await http('GET', `/v1/requests/${rq.body.id}/status`, M.token); log('merchant status before payment', before.body);
