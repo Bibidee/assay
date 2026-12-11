@@ -1,17 +1,20 @@
 # Evidence index
 
-All results are reproducible from this repo; every item is labelled with its network. Nothing here is a mainnet confirmation.
+Every item is labelled with its network. Nothing here is a mainnet confirmation; no mainnet transaction has been executed by this project.
 
 | What | How to reproduce | Network | Result |
 |---|---|---|---|
-| Decision engine (30 tests) and transaction safety (13 tests) | `npx vitest run` | none (fixtures) | 43/43 pass |
-| Spike C: swap + atomic exact USDC settlement | `tests/fork/spike-swap-pay.ts` against Surfpool | **private mainnet fork** | evidence/fork/spike-swap-pay.json |
-| Worker end-to-end (auth, inspect, swap, any-token pay, merchant verification, tamper/replay/idempotency, Earn deposit) | start Surfpool, `wrangler dev --env test`, `node tests/fork/upstream-forwarder.mjs`, `tsx tests/fork/e2e-api.ts` | **private mainnet fork** | evidence/fork/e2e-api.json |
-| Secret scan | `node scripts/secret-scan.mjs` | — | clean on tracked files |
-| App bundle | `cd apps/mobile && npx expo export --platform android` | — | Hermes bundle builds; `tsc --noEmit` clean |
+| Unit, contract, adversarial and SQL-guard tests | `npx vitest run` | none | 55 pass (decision 32, transactions 15, API guard 4, contracts 4) |
+| Surfpool swap + atomic exact settlement spike | `tests/fork/spike-swap-pay.ts` | private mainnet fork | `evidence/fork/spike-swap-pay.json` |
+| Worker e2e: auth, inspect, swap, atomic pay, merchant verification, tamper/replay/idempotency, Earn deposit | `tests/fork/e2e-api.ts` | private mainnet fork | `evidence/fork/e2e-api.json` |
+| Worker e2e: revision guard, SOL and USDC direct pay, fork receipts, bill split, Earn deposit + withdraw | `tests/fork/e2e-extra.ts` | private mainnet fork | `evidence/fork/e2e-extra.json` |
+| CoinGecko ablation, 30 live mints | `tests/eval/coingecko-ablation.mts` | mainnet reads only | `evidence/coingecko/` |
+| Worker CPU / D1 / latency | Cloudflare GraphQL analytics + client probe | production | `evidence/deployed/performance-2026-12-11.md` |
+| Deployed smoke tests | `tests/fork/smoke-deployed.ts` | production / devnet | `evidence/deployed/` |
+| APK verification (certs, permissions, secret scan) | see `docs/RELEASE.md` | n/a | `evidence/release/` |
+| UI previews | `tests/ui/*` | **fixtures, browser only** | `evidence/ui-preview/` (not device evidence) |
 
 ## Limitations
-- Fork execution is not proof of real network landing or future liquidity. Earn positions API reads live mainnet, so fork positions are verified by token deltas only.
-- Wallet signing in e2e is a headless local keypair: it proves API semantics, **not** native MWA.
-- No installed-APK screenshots/video exist yet (no emulator or device available in this environment).
-- No mainnet transaction has been executed by this project.
+- Fork execution is not proof of landing on mainnet or future liquidity. Fork signing uses a headless local keypair: it proves protocol/API semantics, **not** native MWA.
+- No installed-device screenshots or video exist (no emulator/device available).
+- CoinGecko sample is a point in time; CoinGecko Analyst access is promotional and ends 31 Dec.
