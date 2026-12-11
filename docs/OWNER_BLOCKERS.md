@@ -11,10 +11,11 @@ Everything below needs your identity, hardware, money or decision.
 | 6 | **CoinGecko** | Your account and the organizers' ruling | Claim Analyst access by 12 Dec 23:59 UTC. Ask the organizers whether the shared Pro key may be used by judges' builds (`docs/ELIGIBILITY.md`); if not, judges supply their own key. |
 | 7 | **Solana dApp Store** | Publisher wallet, SOL for fees, verification | Follow `docs/DAPP_STORE.md`: create publisher, take 4+ real device screenshots (needs item 4), host privacy/terms (GitHub pages are acceptable), write `config.yaml`, `dapp-store validate`, then create release and submit. |
 | 8 | **Worker CPU limit decision** | Money or scope trade-off | `intent_swap_evaluate` measures p50 about 18 ms CPU, above the free plan's 10 ms (`evidence/deployed/performance-2026-12-11-after.md`). Options: accept that heavy evaluations may fail with Cloudflare error 1102 under load; reduce provider fan-out further (engineering, gains uncertain); or move to Workers Paid (costs money; not done). |
+| 10 | **Mainnet acceptance transactions** | A mainnet transaction needs your wallet signature and funds | After device testing on the judge build, run section 0 of `docs/DEVICE_TESTING.md` on the production APK with minimal amounts (direct USDC/SOL, atomic payment, swap, Earn deposit / partial / full redemption). ASSAY has executed **no** mainnet transaction; none of TALLY's counts as ASSAY evidence. Report any `MESSAGE_CHANGED`/`MESSAGE_REJECTED`. |
 | 9 | **Obsolete Cloudflare resources** | Different account with no token available here | In the old account list Workers/D1 named `assay-*`; confirm none is bound to anything you use, then delete them yourself. TALLY resources must not be touched. |
 
 ## Known defects (not owner-controlled)
 - Swap evaluation CPU above the free-plan limit (see 8).
 - RWA execution was not demonstrated: every candidate token was blocked by hard rules (Token-2022 extensions, freeze/mint authority) or had no price/route.
-- Watch rules evaluate the price metric only; other metrics are rejected.
+- Watch rules evaluate price, pool liquidity reserve and 24h move; holder-concentration and premium alerts are not offered.
 - GitHub shows the commits as "Unverified" (no signing key; Bibidee-only attribution is intentional).
