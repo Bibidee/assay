@@ -3,8 +3,8 @@
 ## Environments
 | Env | Worker | D1 | Network | Flags |
 |---|---|---|---|---|
-| production | `assay-api` | `assay-prod` b63ff9cc-9b61-42fc-843f-a50e97eeed0d | mainnet | swap/pay/earn/rwa on |
-| judge | `assay-api-judge` | `assay-judge` e932de17-5899-4bb1-9afd-e3d81951dcf2 | devnet | swap/earn/rwa off |
+| production | `assay-api` | `assay-prod` 08d19ae5-6469-4e0f-bdef-5932ec35a693 | mainnet | swap/pay/earn/rwa on |
+| judge | `assay-api-judge` | `assay-judge` 219bec20-d1a1-4ece-b0a2-4369781c85e9 | devnet | swap/earn/rwa off |
 | test | local only | local | private Surfpool fork | test hooks (never deployed) |
 
 ## Secrets (Worker secrets, never in Git)
