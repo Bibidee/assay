@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fmtUnits } from '../../assay/amount'
 import { View } from 'react-native'
 import { Text } from '@/assay/text'
 import { router } from 'expo-router'
@@ -29,10 +30,10 @@ export default function WalletTab() {
           </Hero>
           <SectionTitle>Balances</SectionTitle>
           <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-            <ListRow left={<Avatar label="SOL" />} title="Solana" subtitle="SOL" right={<T bold>{(Number(w.solLamports) / 1e9).toFixed(4)}</T>} />
+            <ListRow left={<Avatar label="SOL" />} title="Solana" subtitle="SOL" right={<T bold>{fmtUnits(w.solLamports, 9, 4)}</T>} />
             {w.holdings.map((h: any, i: number) => (
               <ListRow key={h.mint} left={<Avatar label={h.symbol ?? '?'} />} title={h.symbol ?? short(h.mint, 5)} subtitle={h.valueUsd != null ? fmtUsd(Number(h.valueUsd)) : undefined}
-                right={h.valueUsd == null ? <Pill label="Unquoted" tone="warn" /> : <T bold>{(Number(h.units) / 10 ** h.decimals).toLocaleString(undefined, { maximumFractionDigits: 4 })}</T>} onPress={() => router.push(`/token/${h.mint}`)} last={i === w.holdings.length - 1} />
+                right={h.valueUsd == null ? <Pill label="Unquoted" tone="warn" /> : <T bold>{fmtUnits(h.units, h.decimals, 4)}</T>} onPress={() => router.push(`/token/${h.mint}`)} last={i === w.holdings.length - 1} />
             ))}
           </Card>
         </>

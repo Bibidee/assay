@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { parseAmount, fmtUnits } from '../assay/amount'
 import { Pressable, Share, View } from 'react-native'
 import { Text } from '@/assay/text'
 import { get, post } from '@/assay/api'
@@ -23,7 +24,7 @@ export default function Merchant() {
   const create = async () => {
     setErr(null); setSt(null)
     try {
-      const units = BigInt(Math.round(Number(amt) * 10 ** decimals)).toString()
+      const units = parseAmount(amt, decimals)
       setReq(await post('/v1/requests', { mint, units, purpose: purpose.trim() || undefined, ttlSec: 900 }))
     } catch (e: any) { setErr(e.message) }
   }

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
+import { fmtUnits } from '../../assay/amount'
 import { useCallback, useEffect, useState } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { Text } from '@/assay/text'
@@ -112,7 +113,7 @@ export default function Home() {
             <Text style={{ color: '#FFFFFF', fontSize: 56, fontWeight: '700', letterSpacing: -2.2, marginTop: 2 }}>{hide ? '••••••' : value != null ? fmtUsd(value) : 'Unavailable'}</Text>
             <Text style={{ color: '#D6CEFF', fontSize: 12, lineHeight: 17, maxWidth: '80%' }}>{data.valueNote}</Text>
             <View style={{ flexDirection: 'row', marginTop: space.lg, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: space.md }}>
-              <HeroStat label="SOL" value={hide ? '••' : (Number(data.solLamports) / 1e9).toFixed(3)} />
+              <HeroStat label="SOL" value={hide ? '••' : fmtUnits(data.solLamports, 9, 3)} />
               <HeroStat label="Tokens" value={String(data.holdings?.length ?? 0)} divider />
               <HeroStat label="Alerts" value={String(inbox.length)} divider />
             </View>

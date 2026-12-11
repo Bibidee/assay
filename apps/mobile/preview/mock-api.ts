@@ -21,7 +21,7 @@ const DIMS = [
 ]
 const DECISION = {
   status: 'review', needsAcknowledgement: true, quoteGapBps: 132, evaluatedAtMs: Date.now(),
-  premium: { grossBps: 246, expectedNetBps: 165, worstCaseNetBps: 216 },
+  premium: { grossPremiumBps: 246, expectedPremiumBps: 165, worstCasePremiumBps: 216, grossCommittedV18: '0', settlementV18: '0', expectedNetCostV18: '0', worstCaseNetCostV18: '0', expectedSurplusUnits: '0', minSurplusUnits: '0' },
   reasons: [
     R('TOP10_CONCENTRATION', 'soft', 'fail', 'Top-10 holders own 83.2%, above your 80% limit.'),
     R('QUOTE_GAP', 'soft', 'pass', 'CoinGecko price and the executable quote differ by 1.32% (limit 3%).'),
@@ -53,14 +53,15 @@ const routes: Record<string, (body: any) => unknown> = {
   'GET /v1/earn/positions': () => ({ positions: [{ shareToken: 'jlUSDC', symbol: 'jlUSDC', underlyingAssets: '25000000' }] }),
   'GET /v1/market/rwa': () => ({ enabled: true, note: 'A token is not direct ownership of the underlying instrument.', issuers: [{ id: 'ondo-finance', name: 'Ondo Finance' }, { id: 'backed', name: 'Backed' }] }),
   'GET /v1/pay': () => ({ publicId: 'abc', network: 'mainnet', recipient: '4Nd1mYQq3PgGk8bLwTz2VxHcRu7JsE9fAoKtDiXnB5Wc', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', decimals: 6, units: '5000000', reference: 'ref', purpose: 'Coffee and croissant', status: 'open', referenceAmount: { currency: 'usd', amount: '5.00' } }),
-  'POST /v1/intents': () => ({ intent: { id: 'i1' }, decision: DECISION, ablation: { status: 'unknown' } }),
-  'POST /v1/intents/i1/prepare': () => ({ prepared: true, revision: 1, messageDigest: 'a41f9c0e77b2d6538e1c4f0a9b7d2e6c58f3a1b04d9e7c26', transaction: 'AAAA', expectedEffects: { minOutUnits: '148583494' } }),
+  'POST /v1/intents': () => ({ intent: { id: 'i1' }, decision: DECISION, ablation: { withoutCoinGecko: { status: 'unknown', degraded: ['PRICE_UNAVAILABLE'], materialDifference: true } }, gaps: [], attribution: 'Market data: CoinGecko' }),
+  'POST /v1/intents/i1/prepare': () => ({ intent: { id: 'i1' }, decision: DECISION, ablation: { withoutCoinGecko: { status: 'unknown', degraded: ['PRICE_UNAVAILABLE'], materialDifference: true } }, gaps: [], attribution: 'Market data: CoinGecko', prepared: true, revision: 1, messageDigest: 'a41f9c0e77b2d6538e1c4f0a9b7d2e6c58f3a1b04d9e7c26', transaction: 'AAAA', expectedEffects: { minOutUnits: '148583494' } }),
   'POST /v1/requests': () => ({ id: 'q1', publicId: 'abc', link: 'assay://pay/0123456789abcdef01234567', httpsLink: 'https://assay.app/pay/0123456789abcdef01234567' }),
   'GET /v1/requests': () => ({ status: 'waiting' }),
 }
 void hex
+export { DECISION, routes }
 const real = globalThis.fetch
-globalThis.fetch = (async (input: any, init?: any) => {
+if (!(globalThis as any).__ASSAY_TEST__) globalThis.fetch = (async (input: any, init?: any) => {
   const url = String(typeof input === 'string' ? input : input.url)
   if (!url.includes('mock.assay.invalid')) return real(input, init)
   const u = new URL(url)

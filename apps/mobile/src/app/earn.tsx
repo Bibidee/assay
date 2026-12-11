@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { parseAmount, fmtUnits } from '../assay/amount'
 import { View } from 'react-native'
 import { Text } from '@/assay/text'
 import { get } from '@/assay/api'
@@ -25,7 +26,8 @@ export default function Earn() {
   const run = (operation: 'deposit' | 'withdraw') => {
     if (!sel) return
     // optional chaining keeps React Compiler from reading sel.* before sel exists
-    const units = String(Math.round(Number(amt) * 10 ** (sel?.decimals ?? 6)))
+    let units: string
+    try { units = parseAmount(amt, sel?.decimals ?? 6) } catch (e: any) { setErr(e.message); return }
     void flow.startPrepared('/v1/earn/intents', { operation, asset: sel?.asset, amountUnits: units })
   }
   return (
@@ -36,7 +38,7 @@ export default function Earn() {
         <>
           <SectionTitle>Your positions</SectionTitle>
           <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-            {pos.map((p, i) => <ListRow key={p.shareToken} left={<Avatar label={p.symbol} />} title={p.symbol ?? short(p.shareToken)} subtitle="Underlying" right={<T bold>{(Number(p.underlyingAssets) / 1e6).toLocaleString()}</T>} last={i === pos.length - 1} />)}
+            {pos.map((p, i) => <ListRow key={p.shareToken} left={<Avatar label={p.symbol} />} title={p.symbol ?? short(p.shareToken)} subtitle="Underlying" right={<T bold>{fmtUnits(p.underlyingAssets, m?.markets?.find((x: any) => x.assetAddress === p.asset)?.decimals ?? 6, 4)}</T>} last={i === pos.length - 1} />)}
           </Card>
         </>
       ) : null}

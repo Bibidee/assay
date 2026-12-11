@@ -67,7 +67,7 @@ export async function evaluateIntent(env: Env, c: Cl, s: Session, intent: Intent
   const decision = evaluate(ev);
   const ab = ablate(ev);
   const env0 = evaluated(propose(intent, policy), evidence, quote, decision, acknowledged);
-  const out = { intent, envelope: env0, decision, ablation: { withoutCoinGecko: { status: ab.withoutProvider.status, degraded: ab.degraded } }, quote, gaps, search: search?.attempts, attribution: 'Market data: CoinGecko' };
+  const out = { intent, envelope: env0, decision, ablation: { withoutCoinGecko: { status: ab.withoutProvider.status, degraded: ab.degraded, materialDifference: ab.materialDifference } }, quote, gaps, search: search?.attempts, attribution: 'Market data: CoinGecko' };
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,expires_at,phase,idempotency_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, intent.revision, intent.network, s.address, intent.operation, JSON.stringify(canon(raw)), JSON.stringify({ ...out, build: undefined }), env0.envelopeDigest, quote?.expiresAtMs ?? null, 'evaluated', idem, t).run();
   // The Jupiter build (instructions) is kept server-side only inside this isolate's prepare step re-fetch; prepare refetches for freshness.
   void build;
@@ -188,7 +188,7 @@ async function evaluateIntentWithBuild(env: Env, c: Cl, s: Session, intent: Inte
   const decision = evaluate({ intent, quote, evidence, policy, hard, nowMs: t, acknowledged });
   const envelopeObj = evaluated(propose(intent, policy), evidence, quote, decision, acknowledged);
   const ab = ablate({ intent, quote, evidence, policy, hard, nowMs: t, acknowledged });
-  const ablation = { withoutCoinGecko: { status: ab.withoutProvider.status, degraded: ab.degraded } };
+  const ablation = { withoutCoinGecko: { status: ab.withoutProvider.status, degraded: ab.degraded, materialDifference: ab.materialDifference } };
   return { decision, quote, build, envelopeObj, ablation, out: { intent, envelope: envelopeObj, decision, quote, gaps, attribution: 'Market data: CoinGecko' } };
 }
 

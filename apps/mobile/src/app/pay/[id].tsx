@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fmtUnits } from '../../assay/amount'
 import { View } from 'react-native'
 import { Text } from '@/assay/text'
 import { useLocalSearchParams } from 'expo-router'
@@ -18,7 +19,7 @@ export default function Pay() {
   const flow = useProtectedFlow()
   useEffect(() => { get(`/v1/pay/${id}`).then(setReq).catch((e) => setErr(e.message)) }, [id])
   if (!req && !err) return <Screen><Loading /></Screen>
-  const human = req ? (Number(req.units) / 10 ** req.decimals).toString() : ''
+  const human = req ? fmtUnits(req.units, req.decimals, req.decimals) : ''
   const symbol = req?.mint === USDC_MAINNET ? 'USDC' : req?.mint === 'SOL' ? 'SOL' : short(req?.mint ?? '', 4)
   const base = (op: string, input: string) => ({ operation: op, inputMint: input, outputMint: req?.mint, amountUnits: req?.units, recipient: req?.recipient, reference: req?.reference })
   return (

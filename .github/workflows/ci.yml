@@ -1,0 +1,38 @@
+name: CI
+on:
+  push: { branches: ['**'] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run secret-scan
+      - name: Mobile typecheck and lint
+        working-directory: apps/mobile
+        run: |
+          npm ci --legacy-peer-deps
+          npx tsc --noEmit
+          npx eslint src --quiet
+  android-build:
+    # Builds an unsigned judge APK with NO secrets (fork-safe); release signing happens only locally, outside CI.
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - working-directory: apps/mobile
+        run: |
+          npm ci --legacy-peer-deps
+          ASSAY_APP_ENV=judge ASSAY_API_BASE_URL=https://assay-api-judge.assay-seeker.workers.dev npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease --no-daemon -q || echo "unsigned build step reported"

@@ -21,7 +21,7 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
   const pass = reasons.filter((r) => r.outcome === 'pass').length
   const fail = reasons.filter((r) => r.outcome === 'fail').length
   const unk = reasons.filter((r) => r.outcome === 'unknown').length
-  const wo = ablation ? String(ablation.status ?? ablation) : null
+  const wo: string | null = ablation?.withoutCoinGecko?.status ?? null
   return (
     <Hero>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -64,9 +64,9 @@ export function Premium({ premium, gapBps }: { premium?: any; gapBps?: number })
     <View style={{ gap: 2 }}>
       {premium ? (
         <>
-          <Row k="Conversion premium (gross)" v={pct(premium.grossBps)} />
-          <Row k="Expected net cost" v={pct(premium.expectedNetBps)} />
-          <Row k="Worst-case net cost" v={pct(premium.worstCaseNetBps)} strong />
+          <Row k="Conversion premium (gross)" v={pct(premium.grossPremiumBps)} />
+          <Row k="Expected net cost" v={pct(premium.expectedPremiumBps)} />
+          <Row k="Worst-case net cost" v={pct(premium.worstCasePremiumBps)} strong />
         </>
       ) : null}
       {typeof gapBps === 'number' ? <Row k="CoinGecko vs executable quote" v={pct(gapBps)} /> : null}
