@@ -162,3 +162,49 @@ export function ScanArt({ size = 120 }: { size?: number }) {
     </Svg>
   )
 }
+
+
+/** Flat poster geometry (no gradients, no glow). Four compositions that read as print, not "app template". */
+export function Geo({ variant = 0, a = '#5B3DF5', b = '#F2B63C', c = '#14102B', size = 160 }: { variant?: number; a?: string; b?: string; c?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 160 160">
+      {variant === 0 ? (
+        <G>
+          <Circle cx="104" cy="58" r="56" fill={a} />
+          <Path d="M158 150 A30 30 0 0 0 98 150 Z" fill={b} />
+          <Circle cx="48" cy="34" r="12" fill={c} />
+        </G>
+      ) : variant === 1 ? (
+        <G>
+          <Rect x="70" y="20" width="26" height="140" fill={a} />
+          <Rect x="102" y="52" width="26" height="108" fill={b} />
+          <Rect x="134" y="84" width="26" height="76" fill={c} />
+          <Circle cx="60" cy="130" r="26" fill={b} />
+        </G>
+      ) : variant === 2 ? (
+        <G>
+          {Array.from({ length: 5 }, (_, r) => Array.from({ length: 5 }, (_, q) => <Circle key={`${r}${q}`} cx={22 + q * 28} cy={22 + r * 28} r={(r + q) % 3 === 0 ? 8 : 4} fill={(r + q) % 3 === 0 ? b : a} />))}
+        </G>
+      ) : (
+        <G>
+          <Circle cx="110" cy="80" r="70" stroke={a} strokeWidth="3" fill="none" />
+          <Circle cx="110" cy="80" r="48" stroke={a} strokeWidth="3" fill="none" />
+          <Circle cx="110" cy="80" r="26" fill={b} />
+          <Path d="M110 54 L136 80 L110 106 L84 80 Z" fill={c} />
+        </G>
+      )}
+    </Svg>
+  )
+}
+
+/** Hero-block ornament: large flat circle, ring, gold dot. Sits clipped in a corner. */
+export function HeroGeo({ size = 300, tint = '#5B3DF5' }: { size?: number; tint?: string }) {
+  return (
+    <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 300 300">
+      <Circle cx="200" cy="100" r="150" fill={tint} />
+      <Circle cx="200" cy="100" r="104" stroke="#FFFFFF" strokeOpacity={0.22} strokeWidth="1.5" fill="none" />
+      <Circle cx="200" cy="100" r="64" stroke="#FFFFFF" strokeOpacity={0.22} strokeWidth="1.5" fill="none" />
+      <Circle cx="200" cy="100" r="16" fill="#F2B63C" />
+    </Svg>
+  )
+}

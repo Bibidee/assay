@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { LinearGradient } from 'expo-linear-gradient'
 import { Tabs } from 'expo-router/js-tabs'
 import { Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -14,38 +13,37 @@ const ICONS: Record<string, [any, any]> = {
   more: ['grid', 'grid-outline'],
 }
 
-/** Floating pill tab bar: active tab gets a soft pill, Scan is the raised centre action. */
+/** Docked tab bar: hairline top rule, gold marker over the active tab, Scan as a raised violet block. */
 function PillBar({ state, descriptors, navigation }: any) {
   const c = useColors()
   const insets = useSafeAreaInsets()
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 10) + 6, paddingHorizontal: 16 }}>
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.tabBar, borderRadius: 34, padding: 6, borderWidth: c.dark ? 1 : 0, borderColor: 'rgba(240,199,102,0.3)', shadowColor: '#2A1A80', shadowOpacity: c.dark ? 0.6 : 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 12 }}>
-        {state.routes.map((route: any, i: number) => {
-          const focused = state.index === i
-          const title = descriptors[route.key].options.title ?? route.name
-          const [on, off] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline']
-          const press = () => {
-            const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-            if (!focused && !e.defaultPrevented) navigation.navigate(route.name)
-          }
-          if (route.name === 'scan')
-            return (
-              <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel="Scan to pay" accessibilityState={{ selected: focused }} onPress={press} style={({ pressed }) => ({ flex: 1, alignItems: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-                <LinearGradient colors={['#FFDF92', '#C8962E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#E8B84A', shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
-                  <Ionicons name="scan" size={26} color="#1A1203" />
-                </LinearGradient>
-              </Pressable>
-            )
-          const color = focused ? c.accent : c.faint
+    <View accessibilityRole="tablist" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: c.tabBar, borderTopWidth: 1, borderTopColor: c.border, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6 }}>
+      {state.routes.map((route: any, i: number) => {
+        const focused = state.index === i
+        const title = descriptors[route.key].options.title ?? route.name
+        const [on, off] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline']
+        const press = () => {
+          const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
+          if (!focused && !e.defaultPrevented) navigation.navigate(route.name)
+        }
+        if (route.name === 'scan')
           return (
-            <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={title} accessibilityState={{ selected: focused }} onPress={press} style={{ flex: 1.15, alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: 26, backgroundColor: focused ? c.accentSoft : 'transparent', gap: 2 }}>
-              <Ionicons name={focused ? on : off} size={22} color={color} />
-              <Text style={{ color, fontSize: 11, fontWeight: focused ? '800' : '600' }}>{title}</Text>
+            <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel="Scan to pay" accessibilityState={{ selected: focused }} onPress={press} style={({ pressed }) => ({ flex: 1, alignItems: 'center', marginBottom: 4, transform: [{ translateY: pressed ? 1 : 0 }] })}>
+              <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: '#5B3DF5', alignItems: 'center', justifyContent: 'center', marginTop: -26, borderWidth: 4, borderColor: c.bg }}>
+                <Ionicons name="scan" size={26} color="#FFFFFF" />
+              </View>
             </Pressable>
           )
-        })}
-      </View>
+        const color = focused ? c.text : c.faint
+        return (
+          <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={title} accessibilityState={{ selected: focused }} onPress={press} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, gap: 3 }}>
+            <View style={{ position: 'absolute', top: -7, width: 26, height: 3, backgroundColor: focused ? c.gold : 'transparent' }} />
+            <Ionicons name={focused ? on : off} size={22} color={color} />
+            <Text style={{ color, fontSize: 11, fontWeight: focused ? '800' : '600' }}>{title}</Text>
+          </Pressable>
+        )
+      })}
     </View>
   )
 }
