@@ -1,39 +1,46 @@
 import { useEffect, useState } from 'react'
+import { Text, View } from 'react-native'
 import { router } from 'expo-router'
-import { Pressable } from 'react-native'
 import { get } from '@/assay/api'
 import { useSession } from '@/assay/session'
-import { Attribution, Btn, Card, ErrorNote, H, Loading, Row, Screen, T, short } from '@/assay/ui'
+import { Attribution, Avatar, Btn, Card, Chevron, Empty, ErrorNote, Hero, Icon, ListRow, Loading, Pill, Screen, SectionTitle, T, fmtUsd, short } from '@/assay/ui'
+import { space, type, useColors } from '@/assay/theme'
 import { formatScaled } from '@assay/decision'
 
 export default function WalletTab() {
   const s = useSession()
+  const c = useColors()
   const [w, setW] = useState<any>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => { if (s.address) get(`/v1/wallet/${s.address}`).then(setW).catch((e) => setErr(e.message)) }, [s.address])
-  if (s.status !== 'signed-in') return <Screen><H>Wallet</H><T muted>Sign in on the Home tab.</T></Screen>
+  if (s.status !== 'signed-in') return <Screen large title="Wallet"><Empty title="Not connected" body="Connect your wallet on the Home tab to see your balances." /></Screen>
+  const value = w?.referenceValueUsd ? Number(formatScaled(BigInt(w.referenceValueUsd), 18, 2).replace(/,/g, '')) : null
   return (
-    <Screen>
-      <H>Wallet</H>
+    <Screen large title="Wallet" subtitle={short(s.address!, 6)}>
       <ErrorNote message={err} />
       {!w && !err ? <Loading /> : null}
       {w ? (
         <>
-          <Card>
-            <Row k="SOL" v={(Number(w.solLamports) / 1e9).toFixed(5)} />
-            {w.holdings.length === 0 ? <T muted>No token balances.</T> : null}
-            {w.holdings.map((h: any) => (
-              <Pressable key={h.mint} accessibilityRole="button" onPress={() => router.push(`/token/${h.mint}`)}>
-                <Row k={h.symbol ?? short(h.mint, 5)} v={`${(Number(h.units) / 10 ** h.decimals).toLocaleString(undefined, { maximumFractionDigits: 6 })}${h.valueUsd != null ? ` · $${Number(h.valueUsd).toFixed(2)}` : ' · unquoted'}`} />
-              </Pressable>
+          <Hero>
+            <Text style={[type.caption, { color: c.onHeroMuted, textTransform: 'uppercase', letterSpacing: 1.2 }]}>Reference value</Text>
+            <Text style={{ color: '#F4F7FA', fontSize: 40, fontWeight: '800', letterSpacing: -1 }}>{value != null ? fmtUsd(value) : 'Unavailable'}</Text>
+            <Text style={[type.caption, { color: c.onHeroMuted }]}>Unquoted tokens are not counted and are never shown as zero.</Text>
+          </Hero>
+          <SectionTitle>Balances</SectionTitle>
+          <Card padded={false} style={{ paddingHorizontal: space.lg }}>
+            <ListRow left={<Avatar label="SOL" />} title="Solana" subtitle="SOL" right={<T bold>{(Number(w.solLamports) / 1e9).toFixed(4)}</T>} />
+            {w.holdings.map((h: any, i: number) => (
+              <ListRow key={h.mint} left={<Avatar label={h.symbol ?? '?'} />} title={h.symbol ?? short(h.mint, 5)} subtitle={h.valueUsd != null ? fmtUsd(Number(h.valueUsd)) : undefined}
+                right={h.valueUsd == null ? <Pill label="Unquoted" tone="warn" /> : <T bold>{(Number(h.units) / 10 ** h.decimals).toLocaleString(undefined, { maximumFractionDigits: 4 })}</T>} onPress={() => router.push(`/token/${h.mint}`)} last={i === w.holdings.length - 1} />
             ))}
-            <T small muted>Tokens without a CoinGecko price are shown as unquoted, not as zero.</T>
           </Card>
-          {w.pnl ? <Card><T bold>PnL (CoinGecko)</T><T small muted>{w.pnl.covered ? `Realized $${w.pnl.realizedUsd} · Unrealized $${w.pnl.unrealizedUsd}` : 'Not covered by the provider for this wallet; shown as unavailable rather than zero.'}</T></Card> : null}
         </>
       ) : null}
-      <Btn kind="ghost" title="Earn" onPress={() => router.push('/earn')} />
-      <Btn kind="ghost" title="Real-world assets" onPress={() => router.push('/rwa')} />
+      <SectionTitle>Put it to work</SectionTitle>
+      <Card padded={false} style={{ paddingHorizontal: space.lg }}>
+        <ListRow left={<Icon name="trending-up" />} title="Earn" subtitle="Lend stablecoins and SOL via Jupiter Lend" right={<Chevron />} onPress={() => router.push('/earn')} />
+        <ListRow left={<Icon name="business" tone="warn" />} title="Real-world assets" subtitle="Issuer-verified tokenized assets" right={<Chevron />} onPress={() => router.push('/rwa')} last />
+      </Card>
       <Attribution />
     </Screen>
   )

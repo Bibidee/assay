@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Share, TextInput } from 'react-native'
+import { Pressable, Share, Text, View } from 'react-native'
 import { get, post } from '@/assay/api'
 import { useSession } from '@/assay/session'
-import { useColors } from '@/assay/theme'
-import { Btn, Card, ErrorNote, H, Pill, Row, Screen, T } from '@/assay/ui'
+import { Btn, Card, ErrorNote, Input, Notice, Pill, Row, Screen, T, short } from '@/assay/ui'
+import { radius, space, type, useColors } from '@/assay/theme'
 import { IS_JUDGE, USDC_MAINNET } from '@/assay/config'
 import { QrCode } from '@/assay/qr'
 
@@ -18,6 +18,7 @@ export default function Merchant() {
   const timer = useRef<any>(null)
   const mint = IS_JUDGE ? 'SOL' : USDC_MAINNET
   const decimals = IS_JUDGE ? 9 : 6
+  const unit = IS_JUDGE ? 'SOL' : 'USDC'
   const create = async () => {
     setErr(null); setSt(null)
     try {
@@ -31,28 +32,44 @@ export default function Merchant() {
     timer.current = setInterval(tick, 3000); void tick()
     return () => clearInterval(timer.current)
   }, [req])
-  if (s.status !== 'signed-in') return <Screen><H>Merchant terminal</H><T muted>Sign in on the Home tab.</T></Screen>
+  if (s.status !== 'signed-in') return <Screen><Notice>Connect your wallet on the Home tab first.</Notice></Screen>
+  const paid = st?.status === 'paid'
   return (
     <Screen>
-      <H>Merchant terminal</H>
-      <T muted>Request {IS_JUDGE ? 'SOL (devnet)' : 'USDC'}. A payment counts only when ASSAY verifies the exact amount, recipient and reference on chain.</T>
-      <Card>
-        <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" accessibilityLabel="Amount" placeholderTextColor={c.muted}
-          style={{ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, color: c.text, paddingHorizontal: 12, backgroundColor: c.bg }} />
-        <TextInput value={purpose} onChangeText={setPurpose} placeholder="What for (optional)" accessibilityLabel="Purpose" placeholderTextColor={c.muted}
-          style={{ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, color: c.text, paddingHorizontal: 12, backgroundColor: c.bg }} />
-        <Btn title="Create request" onPress={create} />
-        <ErrorNote message={err} />
-      </Card>
-      {req ? (
-        <Card style={{ alignItems: 'center' }}>
-          <QrCode value={req.link} size={220} />
-          <Pill label={String(st?.status ?? 'open').toUpperCase()} tone={st?.status === 'paid' ? 'ok' : st?.status === 'expired' ? 'bad' : 'warn'} />
-          {st?.signature ? <Row k="Signature" v={st.signature} /> : null}
-          {st?.finality ? <Row k="Finality" v={st.finality} /> : null}
-          <Btn kind="ghost" title="Share link" onPress={() => Share.share({ message: req.httpsLink })} />
-        </Card>
-      ) : null}
+      {!req ? (
+        <>
+          <Card>
+            <T bold>New payment request</T>
+            <Input label="Amount" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" suffix={unit} />
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              {['1', '5', '10', '20'].map((p) => (
+                <Pressable key={p} accessibilityRole="button" onPress={() => setAmt(p)} style={{ flex: 1, minHeight: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: amt === p ? c.accent : c.accentSoft }}>
+                  <Text style={{ color: amt === p ? c.onAccent : c.accent, fontWeight: '800' }}>{p}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Input label="What for (optional)" value={purpose} onChangeText={setPurpose} placeholder="Coffee" autoCapitalize="sentences" />
+            <Btn title="Create QR" onPress={create} />
+            <ErrorNote message={err} />
+          </Card>
+          <Notice>{IS_JUDGE ? 'Devnet judge build: requests are in SOL on devnet.' : 'Requests are in USDC.'} A payment counts only after ASSAY verifies the exact amount, recipient and reference on chain.</Notice>
+        </>
+      ) : (
+        <>
+          <Card tone={paid ? 'ok' : undefined} style={{ alignItems: 'center', gap: space.md }}>
+            <Pill label={paid ? 'Paid · verified on chain' : st?.status === 'expired' ? 'Expired' : 'Waiting for payment'} tone={paid ? 'ok' : st?.status === 'expired' ? 'bad' : 'warn'} dot />
+            <Text style={[type.display, { color: c.text }]}>{amt} {unit}</Text>
+            {purpose ? <T muted>{purpose}</T> : null}
+            <View style={{ backgroundColor: '#FFFFFF', padding: space.md, borderRadius: radius.lg }}>
+              <QrCode value={req.link} size={230} />
+            </View>
+            {st?.signature ? <Row k="Signature" v={short(st.signature, 8)} /> : null}
+            {st?.finality ? <Row k="Finality" v={st.finality} /> : null}
+          </Card>
+          <Btn kind="secondary" title="Share link" onPress={() => Share.share({ message: req.httpsLink })} />
+          <Btn kind="ghost" title="New request" onPress={() => { setReq(null); setSt(null) }} />
+        </>
+      )}
     </Screen>
   )
 }

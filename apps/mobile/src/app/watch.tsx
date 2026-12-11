@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { TextInput, View } from 'react-native'
 import { get, post } from '@/assay/api'
 import { useSession } from '@/assay/session'
-import { useColors } from '@/assay/theme'
-import { Btn, Card, ErrorNote, H, Row, Screen, T, short } from '@/assay/ui'
+import { Btn, Card, Empty, ErrorNote, Icon, Input, ListRow, Notice, Screen, Segmented, SectionTitle, short } from '@/assay/ui'
+import { space } from '@/assay/theme'
+
+import { formatScaled } from '@assay/decision'
+const fmtThreshold = (metric: string, t: string) => { try { return metric === 'price_usd' || metric === 'liquidity_usd' ? `$${formatScaled(BigInt(t), 18, 6)}` : metric === 'top10_holder_bps' ? `${Number(t) / 100}%` : `${Number(t)} bps`; } catch { return t } }
+const METRICS: [string, string][] = [['price_usd', 'Price'], ['pct_move', '% move'], ['liquidity_usd', 'Liquidity'], ['top10_holder_bps', 'Top-10']]
 
 export default function Watch() {
-  const c = useColors()
   const s = useSession()
   const [rules, setRules] = useState<any[]>([])
   const [inbox, setInbox] = useState<any[]>([])
@@ -23,30 +25,27 @@ export default function Watch() {
     setErr(null)
     try { await post('/v1/watch/rules', { mint: mint.trim(), metric, direction: dir, threshold: thr }); setMint(''); setThr(''); await load() } catch (e: any) { setErr(e.message) }
   }
-  if (s.status !== 'signed-in') return <Screen><T muted>Sign in on the Home tab.</T></Screen>
-  const input = (v: string, set: (x: string) => void, label: string) => (
-    <TextInput value={v} onChangeText={set} placeholder={label} accessibilityLabel={label} autoCapitalize="none" autoCorrect={false} placeholderTextColor={c.muted}
-      style={{ minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: c.border, color: c.text, paddingHorizontal: 12, backgroundColor: c.bg }} />
-  )
+  if (s.status !== 'signed-in') return <Screen><Empty title="Not connected" body="Connect your wallet on the Home tab." /></Screen>
   return (
     <Screen>
-      <H>Watch & alerts</H>
-      <T muted>Rules are checked on the server on a schedule using CoinGecko data. Alerts appear here; push delivery needs a Firebase-enabled build and is reported in Diagnostics.</T>
+      <Notice>Rules are checked on the server on a schedule using CoinGecko data. Alerts land in this inbox. Push notifications need a Firebase-enabled build and are reported in Diagnostics.</Notice>
+      <SectionTitle>New rule</SectionTitle>
       <Card>
-        {input(mint, setMint, 'Token mint')}
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {['price_usd', 'pct_move', 'liquidity_usd', 'top10_holder_bps'].map((m) => <Btn key={m} kind={metric === m ? 'primary' : 'ghost'} title={m} onPress={() => setMetric(m)} />)}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Btn kind={dir === 'above' ? 'primary' : 'ghost'} title="Above" onPress={() => setDir('above')} />
-          <Btn kind={dir === 'below' ? 'primary' : 'ghost'} title="Below" onPress={() => setDir('below')} />
-        </View>
-        {input(thr, setThr, 'Threshold')}
+        <Input label="Token mint" value={mint} onChangeText={setMint} placeholder="Mint address" />
+        <Segmented value={metric} onChange={setMetric} options={METRICS} />
+        <Segmented value={dir} onChange={setDir} options={[['above', 'Goes above'], ['below', 'Drops below']]} />
+        <Input label="Threshold" value={thr} onChangeText={setThr} keyboardType="decimal-pad" placeholder={metric === 'price_usd' ? 'USD, e.g. 0.80' : 'Number'} />
         <Btn title="Add rule" onPress={add} disabled={!mint.trim() || !thr} />
         <ErrorNote message={err} />
       </Card>
-      <Card><T bold>Rules</T>{rules.length === 0 ? <T muted>None yet.</T> : rules.map((r) => <Row key={r.id} k={`${short(r.mint)} ${r.metric}`} v={`${r.direction} ${r.threshold}`} />)}</Card>
-      <Card><T bold>Alert inbox</T>{inbox.length === 0 ? <T muted>No alerts.</T> : inbox.map((a) => <Row key={a.id} k={short(a.mint)} v={`${a.value} (was ${a.prev_value ?? '—'})`} />)}</Card>
+      <SectionTitle>Rules</SectionTitle>
+      <Card padded={false} style={{ paddingHorizontal: space.lg }}>
+        {rules.length === 0 ? <Empty title="No rules" body="Add one above." /> : rules.map((r, i) => <ListRow key={r.id} left={<Icon name="eye" />} title={`${short(r.mint, 5)} · ${METRICS.find(([k]) => k === r.metric)?.[1] ?? r.metric}`} subtitle={`${r.direction === 'above' ? 'Goes above' : 'Drops below'} ${fmtThreshold(r.metric, r.threshold)}`} last={i === rules.length - 1} />)}
+      </Card>
+      <SectionTitle>Inbox</SectionTitle>
+      <Card padded={false} style={{ paddingHorizontal: space.lg }}>
+        {inbox.length === 0 ? <Empty title="No alerts" body="Crossings show up here." /> : inbox.map((a, i) => <ListRow key={a.id} left={<Icon name="notifications" tone="warn" />} title={short(a.mint, 5)} subtitle={`${a.value} · was ${a.prev_value ?? '—'}`} last={i === inbox.length - 1} />)}
+      </Card>
     </Screen>
   )
 }

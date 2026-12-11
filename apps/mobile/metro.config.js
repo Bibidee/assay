@@ -12,12 +12,21 @@ config.watchFolders = [...(config.watchFolders ?? []), decisionSrc]
 config.resolver.extraNodeModules = { ...(config.resolver.extraNodeModules ?? {}), '@assay/decision': decisionSrc }
 
 // The shared sources use NodeNext-style "./x.js" specifiers that point at "./x.ts".
+// ASSAY_PREVIEW=1 renders the screens in a browser with stubbed wallet/camera/storage. Never used for APK builds.
+const preview = process.env.ASSAY_PREVIEW === '1'
+const previewAlias = preview ? {
+  '@wallet-ui/react-native-kit': path.resolve(__dirname, 'preview/wallet-stub.tsx'),
+  'expo-secure-store': path.resolve(__dirname, 'preview/secure-store-stub.ts'),
+  'expo-camera': path.resolve(__dirname, 'preview/camera-stub.tsx'),
+  'react-native-quick-crypto': path.resolve(__dirname, 'preview/noop.ts'),
+} : {}
 const upstream = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName.startsWith('.') && moduleName.endsWith('.js') && context.originModulePath.startsWith(decisionSrc)) {
     const ts = path.resolve(path.dirname(context.originModulePath), moduleName.replace(/\.js$/, '.ts'))
     if (fs.existsSync(ts)) return { type: 'sourceFile', filePath: ts }
   }
+  if (previewAlias[moduleName]) return { type: 'sourceFile', filePath: previewAlias[moduleName] }
   if (moduleName === '@assay/decision') return { type: 'sourceFile', filePath: path.join(decisionSrc, 'index.ts') }
   return (upstream ?? context.resolveRequest)(context, moduleName, platform)
 }

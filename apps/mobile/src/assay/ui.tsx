@@ -1,68 +1,156 @@
-import { type ReactNode } from 'react'
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native'
-import { useColors, type Colors } from './theme'
+import { useState, type ReactNode } from 'react'
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { radius, space, type, useColors, type Colors } from './theme'
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+type Tone = 'ok' | 'warn' | 'bad' | 'muted' | 'accent'
+const toneOf = (c: Colors, t: Tone) =>
+  t === 'ok' ? { fg: c.ok, bg: c.okSoft } : t === 'warn' ? { fg: c.warn, bg: c.warnSoft } : t === 'bad' ? { fg: c.bad, bg: c.badSoft } : t === 'accent' ? { fg: c.accent, bg: c.accentSoft } : { fg: c.muted, bg: c.bgAlt }
+
+export const short = (s: string, n = 4) => (s.length > n * 2 + 1 ? `${s.slice(0, n)}…${s.slice(-n)}` : s)
+export const statusTone = (s?: string): Tone => (s === 'eligible' ? 'ok' : s === 'review' ? 'warn' : s === 'blocked' ? 'bad' : 'muted')
+
+/** Page shell. `title` renders a large header under the status bar (tab screens); stack screens use the native header. */
+export function Screen({ children, title, subtitle, right, scroll = true, large = false }: { children: ReactNode; title?: string; subtitle?: string; right?: ReactNode; scroll?: boolean; large?: boolean }) {
   const c = useColors()
-  const inner = <View style={{ padding: 16, gap: 14 }}>{children}</View>
+  const insets = useSafeAreaInsets()
+  const body = (
+    <View style={{ paddingHorizontal: space.lg, paddingTop: large ? insets.top + space.md : space.md, paddingBottom: space.xxl, gap: space.lg }}>
+      {title ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text accessibilityRole="header" style={[type.display, { color: c.text }]}>{title}</Text>
+            {subtitle ? <Text style={[type.body, { color: c.muted }]}>{subtitle}</Text> : null}
+          </View>
+          {right}
+        </View>
+      ) : null}
+      {children}
+    </View>
+  )
   return scroll ? (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentInsetAdjustmentBehavior="automatic">{inner}</ScrollView>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">{body}</ScrollView>
   ) : (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>{inner}</View>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>{body}</View>
   )
 }
 
 export function H({ children }: { children: ReactNode }) {
   const c = useColors()
-  return <Text accessibilityRole="header" style={{ color: c.text, fontSize: 22, fontWeight: '700' }}>{children}</Text>
+  return <Text accessibilityRole="header" style={[type.title, { color: c.text }]}>{children}</Text>
 }
-export function T({ children, muted, small, bold, color, style }: { children: ReactNode; muted?: boolean; small?: boolean; bold?: boolean; color?: string; style?: object }) {
+export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   const c = useColors()
-  return <Text style={[{ color: color ?? (muted ? c.muted : c.text), fontSize: small ? 12 : 15, fontWeight: bold ? '600' : '400' }, style]}>{children}</Text>
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm }}>
+      <Text accessibilityRole="header" style={[type.label, { color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }]}>{children}</Text>
+      {action}
+    </View>
+  )
+}
+export function T({ children, muted, small, bold, color, style, mono, numberOfLines }: { children: ReactNode; muted?: boolean; small?: boolean; bold?: boolean; color?: string; style?: object; mono?: boolean; numberOfLines?: number }) {
+  const c = useColors()
+  return <Text numberOfLines={numberOfLines} style={[small ? type.caption : type.body, mono ? type.mono : null, { color: color ?? (muted ? c.muted : c.text), fontWeight: bold ? '700' : undefined }, style]}>{children}</Text>
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+export function Card({ children, style, tone, onPress, padded = true }: { children: ReactNode; style?: ViewStyle; tone?: Tone; onPress?: () => void; padded?: boolean }) {
   const c = useColors()
-  return <View style={[{ backgroundColor: c.card, borderColor: c.border, borderWidth: StyleSheet.hairlineWidth * 2, borderRadius: 14, padding: 14, gap: 8 }, style]}>{children}</View>
+  const t = tone ? toneOf(c, tone) : null
+  const base: ViewStyle = { backgroundColor: t ? t.bg : c.card, borderColor: t ? 'transparent' : c.border, borderWidth: StyleSheet.hairlineWidth * 2, borderRadius: radius.lg, padding: padded ? space.lg : 0, gap: space.sm, shadowColor: c.shadow, shadowOpacity: 1, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 }
+  return onPress ? (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1 }, style]}>{children}</Pressable>
+  ) : (
+    <View style={[base, style]}>{children}</View>
+  )
 }
 
-export function Btn({ title, onPress, kind = 'primary', busy, disabled }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean }) {
+/** Dark navy hero card used for the portfolio and the decision verdict. */
+export function Hero({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const c = useColors()
-  const bg = kind === 'primary' ? c.accent : kind === 'danger' ? c.bad : 'transparent'
-  const fg = kind === 'ghost' ? c.accent : '#FFFFFF'
+  return <View style={[{ backgroundColor: c.hero, borderRadius: radius.lg + 4, padding: space.xl, gap: space.sm, overflow: 'hidden', borderWidth: c.dark ? StyleSheet.hairlineWidth * 2 : 0, borderColor: c.border }, style]}>{children}</View>
+}
+
+export function Btn({ title, onPress, kind = 'primary', busy, disabled, icon, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean; icon?: ReactNode; small?: boolean }) {
+  const c = useColors()
   const off = disabled || busy
+  const bg = kind === 'primary' ? c.accent : kind === 'danger' ? c.bad : kind === 'secondary' ? c.accentSoft : 'transparent'
+  const fg = kind === 'primary' ? c.onAccent : kind === 'danger' ? '#FFFFFF' : c.accent
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       accessibilityState={{ disabled: !!off, busy: !!busy }}
       disabled={off}
       onPress={onPress}
-      style={{ minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: c.accent, opacity: off ? 0.55 : 1, paddingHorizontal: 16 }}
+      style={({ pressed }) => ({ minHeight: small ? 44 : 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1.5 : 0, borderColor: c.border, opacity: off ? 0.5 : pressed ? 0.85 : 1, paddingHorizontal: small ? space.md : space.xl, transform: [{ scale: pressed ? 0.99 : 1 }] })}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontWeight: '600', fontSize: 16 }}>{title}</Text>}
+      {icon}
+      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16 }}>{busy ? 'Working…' : title}</Text>
     </Pressable>
   )
 }
 
-export function Pill({ label, tone }: { label: string; tone: 'ok' | 'warn' | 'bad' | 'muted' }) {
+export function Pill({ label, tone, dot }: { label: string; tone: Tone; dot?: boolean }) {
   const c = useColors()
-  const col = tone === 'ok' ? c.ok : tone === 'warn' ? c.warn : tone === 'bad' ? c.bad : c.muted
+  const t = toneOf(c, tone)
   return (
-    <View style={{ alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1, borderColor: col, paddingHorizontal: 10, paddingVertical: 3 }}>
-      <Text style={{ color: col, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+    <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, backgroundColor: t.bg, paddingHorizontal: 10, paddingVertical: 4 }}>
+      {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.fg }} /> : null}
+      <Text style={{ color: t.fg, fontSize: 12, fontWeight: '700' }}>{label}</Text>
     </View>
   )
 }
 
-export const statusTone = (s?: string): 'ok' | 'warn' | 'bad' | 'muted' =>
-  s === 'eligible' ? 'ok' : s === 'review' ? 'warn' : s === 'blocked' ? 'bad' : 'muted'
-
-export function Row({ k, v, c: colors }: { k: string; v: string; c?: Colors }) {
+export function Segmented<K extends string>({ value, options, onChange }: { value: K; options: [K, string][]; onChange: (k: K) => void }) {
   const c = useColors()
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-      <Text style={{ color: (colors ?? c).muted, fontSize: 13, flexShrink: 0 }}>{k}</Text>
-      <Text style={{ color: (colors ?? c).text, fontSize: 13, flex: 1, textAlign: 'right' }} selectable>{v}</Text>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: c.bgAlt, borderRadius: radius.md, padding: 4 }}>
+      {options.map(([k, label]) => {
+        const on = k === value
+        return (
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(k)} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: on ? c.card : 'transparent' }}>
+            <Text style={{ color: on ? c.text : c.muted, fontWeight: '700', fontSize: 14 }}>{label}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
+/** Token image from CoinGecko with an initials fallback (never a blank gap). */
+export function Avatar({ uri, label, size = 40 }: { uri?: string | null; label?: string; size?: number }) {
+  const c = useColors()
+  const [bad, setBad] = useState(false)
+  const initials = (label ?? '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'
+  if (uri && !bad) return <Image accessibilityIgnoresInvertColors source={{ uri }} onError={() => setBad(true)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bgAlt }} />
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: c.accent, fontWeight: '800', fontSize: size * 0.38 }}>{initials}</Text>
+    </View>
+  )
+}
+
+export function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
+  const c = useColors()
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: 2 }}>
+      <Text style={[type.label, { color: c.muted, fontWeight: '500' }]}>{k}</Text>
+      <Text selectable style={[type.label, { color: c.text, flex: 1, textAlign: 'right', fontWeight: strong ? '800' : '600' }]}>{v}</Text>
+    </View>
+  )
+}
+
+export function Divider() {
+  const c = useColors()
+  return <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: c.border, marginVertical: space.xs }} />
+}
+
+export function Stat({ label, value, tone }: { label: string; value: string; tone?: Tone }) {
+  const c = useColors()
+  return (
+    <View style={{ flex: 1, gap: 2 }}>
+      <Text style={[type.caption, { color: c.muted }]}>{label}</Text>
+      <Text style={{ color: tone ? toneOf(c, tone).fg : c.text, fontSize: 18, fontWeight: '800' }}>{value}</Text>
     </View>
   )
 }
@@ -70,20 +158,103 @@ export function Row({ k, v, c: colors }: { k: string; v: string; c?: Colors }) {
 export function ErrorNote({ message }: { message: string | null }) {
   const c = useColors()
   if (!message) return null
-  return <Text accessibilityLiveRegion="polite" style={{ color: c.bad, fontSize: 14 }}>{message}</Text>
+  return (
+    <View accessibilityLiveRegion="polite" style={{ backgroundColor: c.badSoft, borderRadius: radius.md, padding: space.md }}>
+      <Text style={[type.body, { color: c.bad }]}>{message}</Text>
+    </View>
+  )
+}
+
+export function Notice({ children, tone = 'accent' }: { children: ReactNode; tone?: Tone }) {
+  const c = useColors()
+  const t = toneOf(c, tone)
+  return (
+    <View style={{ backgroundColor: t.bg, borderRadius: radius.md, padding: space.md }}>
+      <Text style={[type.caption, { color: c.text }]}>{children}</Text>
+    </View>
+  )
+}
+
+export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+  const c = useColors()
+  return (
+    <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xl }}>
+      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 20, height: 20, borderWidth: 3, borderColor: c.accent, borderRadius: 4, transform: [{ rotate: '45deg' }] }} />
+      </View>
+      <Text style={[type.heading, { color: c.text }]}>{title}</Text>
+      <Text style={[type.body, { color: c.muted, textAlign: 'center' }]}>{body}</Text>
+      {action}
+    </View>
+  )
+}
+
+/** Shimmer-free skeleton block (respects reduced motion by not animating). */
+export function Skeleton({ h = 16, w = '100%' }: { h?: number; w?: number | `${number}%` }) {
+  const c = useColors()
+  return <View style={{ height: h, width: w, borderRadius: 8, backgroundColor: c.bgAlt }} />
+}
+export function Loading() {
+  return (
+    <View accessibilityLabel="Loading" style={{ gap: space.md }}>
+      <Skeleton h={120} /><Skeleton h={64} /><Skeleton h={64} />
+    </View>
+  )
 }
 
 export function Attribution() {
   const c = useColors()
   return (
-    <Pressable accessibilityRole="link" onPress={() => Linking.openURL('https://www.coingecko.com/')}>
-      <Text style={{ color: c.muted, fontSize: 11, textAlign: 'center' }}>Market data: CoinGecko · execution: Jupiter · chain: Solana</Text>
+    <Pressable accessibilityRole="link" accessibilityLabel="Market data by CoinGecko" onPress={() => Linking.openURL('https://www.coingecko.com/')} style={{ alignItems: 'center', paddingVertical: space.md }}>
+      <Text style={[type.caption, { color: c.faint }]}>Market data by <Text style={{ fontWeight: '800', color: c.muted }}>CoinGecko</Text> · routes by Jupiter · settled on Solana</Text>
     </Pressable>
   )
 }
 
-export function Loading() {
-  return <ActivityIndicator style={{ marginTop: 40 }} />
+import { TextInput, type KeyboardTypeOptions } from 'react-native'
+export function Input({ label, value, onChangeText, placeholder, keyboardType, suffix, autoCapitalize = 'none', icon, onSubmit, hideLabel }: { label: string; value: string; onChangeText: (v: string) => void; placeholder?: string; keyboardType?: KeyboardTypeOptions; suffix?: string; autoCapitalize?: 'none' | 'sentences'; icon?: React.ComponentProps<typeof Ionicons>['name']; onSubmit?: () => void; hideLabel?: boolean }) {
+  const c = useColors()
+  return (
+    <View style={{ gap: 6 }}>
+      {hideLabel ? null : <Text style={[type.label, { color: c.muted }]}>{label}</Text>}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.cardAlt, borderWidth: 1.5, borderColor: c.border, borderRadius: radius.md, paddingHorizontal: space.md, minHeight: 52 }}>
+        {icon ? <Ionicons name={icon} size={20} color={c.faint} /> : null}
+        <TextInput accessibilityLabel={label} onSubmitEditing={onSubmit} returnKeyType={onSubmit ? 'search' : undefined} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={c.faint} keyboardType={keyboardType} autoCapitalize={autoCapitalize} autoCorrect={false} style={{ flex: 1, color: c.text, fontSize: 16, paddingVertical: 12 }} />
+        {suffix ? <Text style={[type.label, { color: c.muted }]}>{suffix}</Text> : null}
+      </View>
+    </View>
+  )
 }
 
-export const short = (s: string, n = 4) => (s.length > n * 2 + 1 ? `${s.slice(0, n)}…${s.slice(-n)}` : s)
+/** Tappable list row: left slot, title/subtitle, right slot. */
+export function ListRow({ left, title, subtitle, right, onPress, last }: { left?: ReactNode; title: string; subtitle?: string; right?: ReactNode; onPress?: () => void; last?: boolean }) {
+  const c = useColors()
+  const inner = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth * 2, borderBottomColor: c.border, minHeight: 56 }}>
+      {left}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text numberOfLines={2} style={[type.heading, { color: c.text, fontSize: 16 }]}>{title}</Text>
+        {subtitle ? <Text numberOfLines={2} style={[type.caption, { color: c.muted }]}>{subtitle}</Text> : null}
+      </View>
+      {right}
+    </View>
+  )
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>{inner}</Pressable> : inner
+}
+
+import Ionicons from '@expo/vector-icons/Ionicons'
+export function Icon({ name, size = 22, tone = 'accent' }: { name: React.ComponentProps<typeof Ionicons>['name']; size?: number; tone?: Tone }) {
+  const c = useColors()
+  const t = toneOf(c, tone)
+  return (
+    <View style={{ width: size + 18, height: size + 18, borderRadius: (size + 18) / 2.6, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={name} size={size} color={t.fg} />
+    </View>
+  )
+}
+export const Chevron = () => {
+  const c = useColors()
+  return <Ionicons name="chevron-forward" size={18} color={c.faint} />
+}
+
+export const fmtUsd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

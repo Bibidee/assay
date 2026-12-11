@@ -8,7 +8,7 @@ function Inner() {
   return (
     <>
       <StatusBar style={c.dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, contentStyle: { backgroundColor: c.bg } }}>
+      <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerTitleStyle: { fontWeight: '800', fontSize: 17 }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="token/[mint]" options={{ title: 'Inspect' }} />
         <Stack.Screen name="pay/[id]" options={{ title: 'Pay' }} />

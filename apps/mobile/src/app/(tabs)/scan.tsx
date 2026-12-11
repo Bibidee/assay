@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { TextInput, View } from 'react-native'
+import { View } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
-import { Btn, Card, ErrorNote, H, Screen, T } from '@/assay/ui'
-import { useColors } from '@/assay/theme'
+import { Btn, Card, ErrorNote, Icon, Input, Notice, Screen, T } from '@/assay/ui'
+import { radius, space, useColors } from '@/assay/theme'
 
 /** Accepts assay://pay/<id>, assay-judge://pay/<id>, https://…/pay/<id>, or a bare request id. */
 export function parsePayTarget(raw: string): string | null {
@@ -25,29 +25,37 @@ export default function Scan() {
     setErr(null); setDone(true); router.push(`/pay/${id}`)
     setTimeout(() => setDone(false), 1500)
   }
+  const corner = (pos: object) => <View style={[{ position: 'absolute', width: 34, height: 34, borderColor: '#FFFFFF', borderWidth: 0 }, pos]} />
   return (
-    <Screen>
-      <H>Scan</H>
+    <Screen large title="Scan" subtitle="Point at an ASSAY payment QR.">
       {perm?.granted ? (
-        <View style={{ height: 300, borderRadius: 14, overflow: 'hidden' }}>
-          <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={done ? undefined : (e) => go(e.data)} accessibilityLabel="QR scanner" />
+        <View style={{ height: 340, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000' }}>
+          <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={done ? undefined : (e: { data: string }) => go(e.data)} />
+          <View pointerEvents="none" style={{ position: 'absolute', inset: 48 } as any}>
+            {corner({ top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 14 })}
+            {corner({ top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 14 })}
+            {corner({ bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 14 })}
+            {corner({ bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 14 })}
+          </View>
         </View>
       ) : (
-        <Card>
-          <T>Camera access is only used to read payment QR codes on this screen. Nothing is recorded or uploaded.</T>
+        <Card style={{ alignItems: 'center', gap: space.md, paddingVertical: space.xxl }}>
+          <Icon name="camera" size={30} />
+          <T bold>Camera access</T>
+          <T small muted style={{ textAlign: 'center' }}>Used only to read payment QR codes on this screen. Nothing is recorded or uploaded.</T>
           <Btn title="Allow camera" onPress={ask} />
         </Card>
       )}
       <Card>
-        <T bold>Paste a payment link</T>
-        <TextInput value={text} onChangeText={setText} placeholder="assay://pay/…" placeholderTextColor={c.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Payment link"
-          style={{ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, color: c.text, paddingHorizontal: 12, backgroundColor: c.bg }} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Btn kind="ghost" title="Paste" onPress={async () => setText(await Clipboard.getStringAsync())} />
-          <Btn title="Open" onPress={() => go(text)} disabled={!text.trim()} />
+        <T bold>Or paste a link</T>
+        <Input label="Payment link" value={text} onChangeText={setText} placeholder="assay://pay/…" />
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <View style={{ flex: 1 }}><Btn small kind="secondary" title="Paste" onPress={async () => setText(await Clipboard.getStringAsync())} /></View>
+          <View style={{ flex: 1 }}><Btn small title="Open" onPress={() => go(text)} disabled={!text.trim()} /></View>
         </View>
         <ErrorNote message={err} />
       </Card>
+      <Notice>ASSAY opens only its own payment links. Anything else is ignored.</Notice>
     </Screen>
   )
 }

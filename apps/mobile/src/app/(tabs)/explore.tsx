@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Pressable, TextInput, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { get } from '@/assay/api'
-import { Attribution, Btn, Card, ErrorNote, H, Loading, Pill, Screen, T, short } from '@/assay/ui'
-import { useColors } from '@/assay/theme'
+import { Attribution, Avatar, Card, Chevron, Empty, ErrorNote, Input, ListRow, Loading, Notice, Pill, Screen, Segmented, T, short } from '@/assay/ui'
+import { space, type, useColors } from '@/assay/theme'
 import { formatScaled } from '@assay/decision'
 
-const KINDS = [['trending', 'Trending'], ['new', 'New'], ['established', 'Established']] as const
-const usd = (v?: string | null) => (v ? `$${formatScaled(BigInt(v), 18, 0)}` : '—')
+const usd = (v?: string | null) => {
+  if (!v) return '—'
+  const n = Number(formatScaled(BigInt(v), 18, 0).replace(/,/g, ''))
+  return n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}K` : `$${n}`
+}
 
 export default function Explore() {
   const c = useColors()
-  const [kind, setKind] = useState<string>('trending')
+  const [kind, setKind] = useState<'trending' | 'new' | 'established'>('trending')
   const [pools, setPools] = useState<any[] | null>(null)
   const [q, setQ] = useState('')
   const [cands, setCands] = useState<any[] | null>(null)
@@ -22,48 +25,38 @@ export default function Explore() {
     try { const r = await get(`/v1/market/discover?kind=${kind}`); setPools(r.pools); setMeta(r) } catch (e: any) { setErr(e.message) }
   }, [kind])
   useEffect(() => { void load() }, [load])
-  const search = async () => {
+  const search = async (text = q) => {
     setErr(null); setCands(null)
-    try { setCands((await get(`/v1/market/search?q=${encodeURIComponent(q.trim())}`)).candidates) } catch (e: any) { setErr(e.message) }
+    if (text.trim().length < 2) return
+    try { setCands((await get(`/v1/market/search?q=${encodeURIComponent(text.trim())}`)).candidates) } catch (e: any) { setErr(e.message) }
   }
   return (
-    <Screen>
-      <H>Explore</H>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <TextInput value={q} onChangeText={setQ} placeholder="Symbol, name or mint" placeholderTextColor={c.muted} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Search tokens"
-          style={{ flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, color: c.text, paddingHorizontal: 12, backgroundColor: c.card }} onSubmitEditing={search} />
-        <Btn title="Search" onPress={search} disabled={q.trim().length < 2} />
-      </View>
+    <Screen large title="Explore" subtitle="Find it. Then test it.">
+      <Input label="Search tokens" hideLabel icon="search" value={q} onChangeText={(v) => { setQ(v); if (v.length < 2) setCands(null) }} onSubmit={() => search()} placeholder="Symbol, name or mint address" />
       {cands ? (
-        <Card>
-          <T bold>{cands.length > 1 ? 'Several tokens share this name. Verify the mint.' : 'Result'}</T>
-          {cands.length === 0 ? <T muted>No match.</T> : cands.map((x) => (
-            <Pressable key={x.mint ?? x.address} accessibilityRole="button" onPress={() => router.push(`/token/${x.mint ?? x.address}`)} style={{ paddingVertical: 8 }}>
-              <T bold>{x.symbol ?? '?'} · {x.name ?? ''}</T>
-              <T small muted>{x.mint ?? x.address}</T>
-            </Pressable>
+        <Card padded={false} style={{ paddingHorizontal: space.lg }}>
+          {cands.length > 1 ? <View style={{ paddingTop: space.md }}><Notice tone="warn">Several tokens share this name. Check the mint address before you continue.</Notice></View> : null}
+          {cands.length === 0 ? <Empty title="No match" body="Try the full mint address." /> : cands.map((x, i) => (
+            <ListRow key={x.mint ?? x.address} left={<Avatar uri={x.imageUrl} label={x.symbol} />} title={`${x.symbol ?? '?'} · ${x.name ?? ''}`} subtitle={short(x.mint ?? x.address, 8)} right={<Chevron />} onPress={() => router.push(`/token/${x.mint ?? x.address}`)} last={i === cands.length - 1} />
           ))}
         </Card>
       ) : null}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {KINDS.map(([k, label]) => <Btn key={k} kind={kind === k ? 'primary' : 'ghost'} title={label} onPress={() => setKind(k)} />)}
-      </View>
-      {meta ? <T small muted>{meta.rankingBasis}. {meta.scope}.</T> : null}
+      <Segmented value={kind} onChange={setKind} options={[['trending', 'Trending'], ['new', 'New'], ['established', 'Established']]} />
+      {meta ? <Text style={[type.caption, { color: c.faint }]}>Ranked by: {meta.rankingBasis}</Text> : null}
       <ErrorNote message={err} />
       {!pools && !err ? <Loading /> : null}
-      {pools?.map((p) => (
-        <Pressable key={p.address} accessibilityRole="button" onPress={() => p.baseMint && router.push(`/token/${p.baseMint}`)}>
-          <Card>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <T bold>{p.name}</T>
-              {p.change24hBps != null ? <Pill label={`${(p.change24hBps / 100).toFixed(1)}% 24h`} tone={p.change24hBps >= 0 ? 'ok' : 'bad'} /> : null}
-            </View>
-            <T small muted>{p.dex ?? ''} · Reserve {usd(p.reserveUsdE18)} · 24h vol {usd(p.volume24hUsdE18)}</T>
-            <T small muted>{p.baseMint ? short(p.baseMint, 6) : ''}</T>
-          </Card>
-        </Pressable>
-      ))}
-      <T small muted>Discovery is a starting point for due diligence, not advice. Provider rankings can be gamed; ASSAY shows evidence, not endorsements.</T>
+      {pools ? (
+        <Card padded={false} style={{ paddingHorizontal: space.lg }}>
+          {pools.map((p, i) => {
+            const up = (p.change24hBps ?? 0) >= 0
+            return (
+              <ListRow key={p.address} left={<Avatar uri={p.imageUrl} label={String(p.name).split(' / ')[0]} />} title={p.name} subtitle={`${p.dex ?? 'DEX'} · Reserve ${usd(p.reserveUsdE18)}\n24h volume ${usd(p.volume24hUsdE18)}`}
+                right={p.change24hBps != null ? <Pill label={`${up ? '+' : ''}${(p.change24hBps / 100).toFixed(1)}%`} tone={up ? 'ok' : 'bad'} /> : <Chevron />} onPress={() => p.baseMint && router.push(`/token/${p.baseMint}`)} last={i === pools.length - 1} />
+            )
+          })}
+        </Card>
+      ) : null}
+      <T small muted>Rankings are a starting point, not advice, and can be gamed. Tap a token to see the evidence.</T>
       <Attribution />
     </Screen>
   )

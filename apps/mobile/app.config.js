@@ -25,6 +25,7 @@ module.exports = {
       predictiveBackGestureEnabled: false,
       allowBackup: false,
     },
+    web: { bundler: 'metro', output: 'single', favicon: './assets/images/favicon.png' },
     experiments: { reactCompiler: true, typedRoutes: true },
     plugins: [
       ['expo-dev-client', { showMenuAtLaunch: false, skipOnboarding: true }],

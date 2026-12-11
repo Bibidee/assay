@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { TextInput, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { Pressable, Text, View } from 'react-native'
+import { Stack, useLocalSearchParams } from 'expo-router'
 import { get } from '@/assay/api'
 import { FlowPanel, useProtectedFlow } from '@/assay/flow'
 import { useSession } from '@/assay/session'
-import { Attribution, Btn, Card, ErrorNote, H, Loading, Pill, Row, Screen, T } from '@/assay/ui'
-import { useColors } from '@/assay/theme'
+import { Attribution, Avatar, Card, Hero, Input, ListRow, Loading, Notice, Pill, Row, Screen, SectionTitle, T, ErrorNote, Btn, short } from '@/assay/ui'
+import { radius, space, type, useColors } from '@/assay/theme'
 import { IS_JUDGE } from '@/assay/config'
 import { formatScaled, parseScaled } from '@assay/decision'
 
@@ -21,53 +21,80 @@ export default function Inspect() {
 
   const swap = () => {
     let units: string
-    try { units = (parseScaled(amt, 9) ).toString() } catch { setErr('Enter a valid SOL amount'); return }
+    try { units = parseScaled(amt, 9).toString() } catch { setErr('Enter a valid SOL amount'); return }
     setErr(null)
     void flow.start('/v1/intents', { operation: 'swap', inputMint: 'SOL', outputMint: mint, amountUnits: units })
   }
+  const price = d?.priceUsdE18 ? Number(formatScaled(BigInt(d.priceUsdE18), 18, 6)) : null
+  const fails = d?.dimensions?.filter((x: any) => x.outcome === 'fail').length ?? 0
 
-  if (!d && !err) return <Screen><Loading /></Screen>
   return (
     <Screen>
-      <H>{d?.symbol ?? 'Token'} {d?.name ? `· ${d.name}` : ''}</H>
-      <T small muted>{mint}</T>
+      <Stack.Screen options={{ title: d?.symbol ?? 'Inspect' }} />
+      {!d && !err ? <Loading /> : null}
       <ErrorNote message={err} />
       {d ? (
         <>
-          <Card>
-            <T bold>Reference price (CoinGecko)</T>
-            <T style={{ fontSize: 24, fontWeight: '700' }}>{d.priceUsdE18 ? `$${formatScaled(BigInt(d.priceUsdE18), 18, 6)}` : 'Unavailable'}</T>
-            <T small muted>A reference observation, not an executable price. {d.priceFetchedAtMs ? `Fetched ${new Date(d.priceFetchedAtMs).toLocaleTimeString()}` : ''}</T>
-          </Card>
-          <Card>
-            <T bold>Evidence</T>
-            {d.dimensions.map((x: any) => (
-              <View key={x.name} style={{ gap: 2 }}>
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <Pill label={x.outcome} tone={x.outcome === 'pass' ? 'ok' : x.outcome === 'fail' ? 'warn' : 'muted'} />
-                  <T bold>{x.name}</T>
-                </View>
-                <T small muted>{x.detail}</T>
+          <Hero>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+              <Avatar uri={d.imageUrl} label={d.symbol} size={52} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#F4F7FA', fontSize: 22, fontWeight: '800' }}>{d.symbol}</Text>
+                <Text style={[type.caption, { color: c.onHeroMuted }]}>{d.name} · {short(String(mint), 6)}</Text>
               </View>
-            ))}
-            {d.gaps?.length ? <T small color={c.warn}>Missing evidence is shown as unknown, never as safe: {d.gaps.join(', ')}</T> : null}
+            </View>
+            <Text style={{ color: '#F4F7FA', fontSize: 38, fontWeight: '800', letterSpacing: -1, marginTop: space.sm }}>{price != null ? `$${price}` : 'No price'}</Text>
+            <Text style={[type.caption, { color: c.onHeroMuted }]}>CoinGecko reference price{d.priceFetchedAtMs ? ` · ${new Date(d.priceFetchedAtMs).toLocaleTimeString()}` : ''}. Not an executable price.</Text>
+          </Hero>
+
+          <SectionTitle action={<Pill label={fails ? `${fails} to look at` : 'All clear'} tone={fails ? 'warn' : 'ok'} dot />}>Evidence</SectionTitle>
+          <Card>
+            {d.dimensions.map((x: any) => {
+              const col = x.outcome === 'pass' ? c.ok : x.outcome === 'fail' ? c.warn : c.faint
+              return (
+                <View key={x.name} style={{ flexDirection: 'row', gap: space.md, paddingVertical: space.xs }}>
+                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: col, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 14 }}>{x.outcome === 'pass' ? '✓' : x.outcome === 'fail' ? '!' : '?'}</Text>
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[type.heading, { color: c.text, fontSize: 16, textTransform: 'capitalize' }]}>{x.name}</Text>
+                    <T small muted>{x.detail}</T>
+                  </View>
+                </View>
+              )
+            })}
+            {d.gaps?.length ? <Notice tone="warn">Missing evidence is shown as unknown, never as safe: {d.gaps.join(', ')}</Notice> : null}
           </Card>
+
           {d.pools?.length ? (
-            <Card>
-              <T bold>Top pools</T>
-              {d.pools.map((p: any) => <Row key={p.address} k={p.name} v={p.reserveUsdE18 ? `$${formatScaled(BigInt(p.reserveUsdE18), 18, 0)} reserve` : '—'} />)}
-            </Card>
+            <>
+              <SectionTitle>Top pools</SectionTitle>
+              <Card padded={false} style={{ paddingHorizontal: space.lg }}>
+                {d.pools.map((p: any, i: number) => <ListRow key={p.address} title={p.name} subtitle="Provider-reported reserve" right={<T bold>{p.reserveUsdE18 ? `$${Number(formatScaled(BigInt(p.reserveUsdE18), 18, 0).replace(/,/g, '')).toLocaleString()}` : '—'}</T>} last={i === d.pools.length - 1} />)}
+              </Card>
+            </>
           ) : null}
-          {s.status !== 'signed-in' ? <T muted>Sign in on the Home tab to trade.</T> : IS_JUDGE ? (
-            <Card><T bold>Swaps</T><T muted>Protected swaps run on the mainnet build. This devnet judge build verifies sign-in, evidence and direct transfers without real funds.</T></Card>
+
+          <SectionTitle>Trade</SectionTitle>
+          {s.status !== 'signed-in' ? <Notice>Connect your wallet on the Home tab to trade.</Notice> : IS_JUDGE ? (
+            <Notice tone="warn">Protected swaps run on the mainnet build. This devnet judge build covers sign-in, evidence, direct payments and the merchant terminal, using test assets.</Notice>
           ) : (
-            <Card>
-              <T bold>Protected swap from SOL</T>
-              <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" accessibilityLabel="SOL amount" placeholderTextColor={c.muted}
-                style={{ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, color: c.text, paddingHorizontal: 12, backgroundColor: c.bg }} />
-              <Btn title="Get decision" onPress={swap} busy={flow.phase === 'evaluating'} disabled={flow.phase !== 'idle' && flow.phase !== 'failed'} />
-              <FlowPanel flow={flow} />
-            </Card>
+            flow.ev ? <FlowPanel flow={flow} /> : (
+              <Card>
+                <T bold>Swap from SOL</T>
+                <View style={{ flexDirection: 'row', gap: space.sm }}>
+                  {['0.1', '0.5', '1'].map((p) => (
+                    <Pressable key={p} accessibilityRole="button" onPress={() => setAmt(p)} style={{ flex: 1, minHeight: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: amt === p ? c.accent : c.accentSoft }}>
+                      <Text style={{ color: amt === p ? c.onAccent : c.accent, fontWeight: '800' }}>{p} SOL</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Input label="Amount" value={amt} onChangeText={setAmt} keyboardType="decimal-pad" suffix="SOL" />
+                <ErrorNote message={flow.error} />
+                <Btn title="Test this swap" onPress={swap} busy={flow.phase === 'evaluating'} />
+                <T small muted>ASSAY checks the token, the live quote and your policy before anything is built.</T>
+              </Card>
+            )
           )}
         </>
       ) : null}
