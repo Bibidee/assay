@@ -1,7 +1,7 @@
 # UI preview renders
 
 **These are NOT screenshots of the installed Android app.** They are renders of the same React Native screens through
-react-native-web in headless Chromium (390×844 @2x, light and dark), using **fixture data** from `apps/mobile/preview/mock-api.ts`
+react-native-web in headless Chromium (390×844 @2x, dark (the app is dark by design)), using **fixture data** from `apps/mobile/preview/mock-api.ts`
 (clearly illustrative: not market data, not real balances). The wallet, camera and secure storage are replaced by stubs
 that exist only when `ASSAY_PREVIEW=1`; release APK builds unset that flag and are checked for preview strings.
 

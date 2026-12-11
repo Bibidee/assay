@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useCallback, useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
+import { Guilloche, IngotStack } from '@/assay/art'
 import { Text } from '@/assay/text'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -46,14 +47,20 @@ export default function Home() {
   if (s.status !== 'signed-in')
     return (
       <Screen large scroll>
-        <LinearGradient colors={c.heroGrad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginHorizontal: -space.lg, marginTop: -(insets.top + space.md), paddingTop: insets.top + space.xxl, paddingHorizontal: space.xl, paddingBottom: space.xxl + space.lg, borderBottomLeftRadius: 44, borderBottomRightRadius: 44, gap: space.lg, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', right: -60, top: 30, opacity: 0.5 }}><BigMark size={260} /></View>
-          <Mark size={60} />
-          <Text style={{ color: '#FFFFFF', fontSize: 42, fontWeight: '800', letterSpacing: -1.4, lineHeight: 48 }}>Know before{'\n'}you sign.</Text>
-          <Text style={{ color: c.onHeroMuted, fontSize: 16, lineHeight: 24, maxWidth: '88%' }}>ASSAY tests every swap, payment and deposit against independent market evidence, then lets your wallet decide.</Text>
-          {IS_JUDGE ? <Pill label="Judge build · Solana devnet · test assets only" tone="warn" dot /> : null}
-        </LinearGradient>
-        <View style={{ gap: space.md, marginTop: -space.xl }}>
+        <View style={{ marginHorizontal: -space.lg, marginTop: -(insets.top + space.md), paddingTop: insets.top + space.xl, paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.lg, overflow: 'hidden' }}>
+          <LinearGradient pointerEvents="none" colors={['#2B2210', '#09090B']} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+          <View pointerEvents="none" style={{ position: 'absolute', alignSelf: 'center', top: 40 }}><Guilloche size={460} opacity={0.28} n={26} /></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Mark size={34} />
+            <Text style={{ color: c.gold, fontSize: 15, fontWeight: '800', letterSpacing: 5 }}>ASSAY</Text>
+            <View style={{ flex: 1 }} />
+            {IS_JUDGE ? <Pill label="Devnet · judge build" tone="warn" dot /> : null}
+          </View>
+          <View style={{ alignItems: 'center', marginTop: space.md }}><IngotStack width={270} /></View>
+          <Text style={{ color: c.text, fontSize: 44, fontWeight: '700', letterSpacing: -1.5, lineHeight: 50, textAlign: 'center' }}>Know before{'\n'}you <Text style={{ color: c.gold, fontStyle: 'italic' }}>sign.</Text></Text>
+          <Text style={{ color: c.muted, fontSize: 15, lineHeight: 23, textAlign: 'center', paddingHorizontal: space.md }}>Every swap, payment and deposit is tested against independent market evidence. Then your wallet decides.</Text>
+        </View>
+        <View style={{ gap: space.md }}>
           <Card>
             {PROPS.map(([icon, title, body, tone], i) => (
               <ListRow key={title} left={<Icon name={icon} tone={tone} />} title={title} subtitle={body} last={i === PROPS.length - 1} />
@@ -74,10 +81,10 @@ export default function Home() {
         <Mark size={46} />
         <View style={{ flex: 1 }}>
           <T small muted>{greeting()}</T>
-          <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>{short(s.address!, 4)}</Text>
+          <Text style={{ color: c.text, fontSize: 19, fontWeight: '700' }}>{short(s.address!, 4)}</Text>
         </View>
         <Pill label={IS_JUDGE ? 'Devnet' : 'Mainnet'} tone={IS_JUDGE ? 'warn' : 'accent'} dot />
-        <Pressable accessibilityRole="button" accessibilityLabel={`Alerts, ${inbox.length} new`} onPress={() => router.push('/watch')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', borderWidth: c.dark ? 1 : 0, borderColor: c.border }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Alerts, ${inbox.length} new`} onPress={() => router.push('/watch')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border }}>
           <Ionicons name="notifications-outline" size={22} color={c.text} />
           {inbox.length ? <View style={{ position: 'absolute', top: 4, right: 2, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: c.bad, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{inbox.length}</Text></View> : null}
         </Pressable>
@@ -88,12 +95,12 @@ export default function Home() {
       {data ? (
         <Hero>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ color: c.onHeroMuted, fontSize: 14, fontWeight: '600' }}>Reference value</Text>
+            <Text style={{ color: c.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2.5 }}>REFERENCE VALUE</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={hide ? 'Show balance' : 'Hide balance'} onPress={() => setHide(!hide)} hitSlop={12}>
               <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={18} color={c.onHeroMuted} />
             </Pressable>
           </View>
-          <Text style={{ color: '#FFFFFF', fontSize: 46, fontWeight: '800', letterSpacing: -1.5 }}>{hide ? '••••••' : value != null ? fmtUsd(value) : 'Unavailable'}</Text>
+          <Text style={{ color: c.onHero, fontSize: 52, fontWeight: '700', letterSpacing: -2 }}>{hide ? '••••••' : value != null ? fmtUsd(value) : 'Unavailable'}</Text>
           <Text style={{ color: c.onHeroMuted, fontSize: 12, lineHeight: 17, maxWidth: '85%' }}>{data.valueNote}</Text>
           <View style={{ flexDirection: 'row', marginTop: space.md, gap: space.sm }}>
             <HeroStat label="SOL" value={hide ? '••' : (Number(data.solLamports) / 1e9).toFixed(3)} />
@@ -121,7 +128,7 @@ export default function Home() {
         </View>
       </Card>
 
-      <Banner title="Is this swap actually safe?" body="See how ASSAY checks CoinGecko evidence against the live quote before anything is signed." cta="Explore tokens" onPress={() => router.push('/explore')} />
+      <Banner title="Is this swap actually safe?" body="See how ASSAY checks CoinGecko evidence against the live quote before you sign." cta="Explore tokens" onPress={() => router.push('/explore')} />
 
       <SectionTitle action={inbox.length ? <Text onPress={() => router.push('/watch')} style={{ color: c.accent, fontWeight: '700', fontSize: 13 }}>See all</Text> : undefined}>Alerts</SectionTitle>
       <Card padded={false} style={{ paddingHorizontal: space.lg }}>
@@ -136,30 +143,19 @@ export default function Home() {
 
 function HeroStat({ label, value }: { label: string; value: string }) {
   return (
-    <View style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.md }}>
-      <Text style={{ color: '#D8D0FF', fontSize: 11, fontWeight: '600' }}>{label}</Text>
-      <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>{value}</Text>
+    <View style={{ flex: 1, backgroundColor: 'rgba(245,240,230,0.06)', borderWidth: 1, borderColor: 'rgba(232,184,74,0.22)', borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.md }}>
+      <Text style={{ color: '#B9AF98', fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>{label.toUpperCase()}</Text>
+      <Text style={{ color: '#F5F0E6', fontSize: 20, fontWeight: '700' }}>{value}</Text>
     </View>
   )
 }
 
-/** The ASSAY hallmark: a gold diamond stamped in a ring. */
+/** The ASSAY hallmark: a gold diamond stamped in a dark roundel. */
 export function Mark({ size = 56 }: { size?: number }) {
   return (
-    <LinearGradient colors={['#2B1A8F', '#6B4EFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size * 0.36, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ width: size * 0.46, height: size * 0.46, borderWidth: size * 0.075, borderColor: '#F5B73B', borderRadius: size * 0.09, transform: [{ rotate: '45deg' }], alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: size * 0.13, height: size * 0.13, backgroundColor: '#FFFFFF', borderRadius: size * 0.03 }} />
-      </View>
-    </LinearGradient>
-  )
-}
-function BigMark({ size }: { size: number }) {
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.18)' }} />
-      <View style={{ position: 'absolute', width: size * 0.72, height: size * 0.72, borderRadius: size * 0.36, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)' }} />
-      <View style={{ width: size * 0.4, height: size * 0.4, borderWidth: 4, borderColor: '#F5B73B', borderRadius: 14, transform: [{ rotate: '45deg' }], alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: 18, height: 18, backgroundColor: '#F5B73B', borderRadius: 5 }} />
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#17130A', borderWidth: 1.2, borderColor: '#E8B84A', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.42, height: size * 0.42, borderWidth: size * 0.06, borderColor: '#E8B84A', borderRadius: size * 0.07, transform: [{ rotate: '45deg' }], alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: size * 0.12, height: size * 0.12, backgroundColor: '#FFD98A', borderRadius: size * 0.03 }} />
       </View>
     </View>
   )

@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 import { Text } from '@/assay/text'
+import { Seal } from './art'
 import { Hero, Pill, Row, T } from './ui'
 import { radius, space, type, useColors } from './theme'
 
@@ -24,11 +25,9 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
   return (
     <Hero>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 3, borderColor: col, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 20, height: 20, borderWidth: 3, borderColor: col, borderRadius: s === 'blocked' ? 10 : 4, transform: [{ rotate: s === 'blocked' ? '0deg' : '45deg' }] }} />
-        </View>
+        <Seal size={64} color={col} glyph={s === 'eligible' ? 'check' : s === 'review' ? 'warn' : s === 'blocked' ? 'x' : 'q'} />
         <View style={{ flex: 1 }}>
-          <Text style={[type.caption, { color: c.onHeroMuted, textTransform: 'uppercase', letterSpacing: 1.2 }]}>ASSAY verdict</Text>
+          <Text style={[type.caption, { color: c.gold, textTransform: 'uppercase', letterSpacing: 2.5, fontWeight: '800' }]}>ASSAY verdict</Text>
           <Text accessibilityRole="header" style={{ color: c.onHero, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{WORD[s] ?? s}</Text>
         </View>
       </View>
@@ -39,7 +38,7 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
         <Tally n={unk} label="unknown" color={c.onHeroMuted} />
       </View>
       {wo ? (
-        <View style={{ marginTop: space.sm, backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: radius.md, padding: space.md, gap: 4 }}>
+        <View style={{ marginTop: space.sm, backgroundColor: 'rgba(245,240,230,0.06)', borderRadius: radius.md, padding: space.md, gap: 4 }}>
           <Text style={[type.caption, { color: c.onHeroMuted }]}>Without CoinGecko's independent data</Text>
           <Text style={{ color: c.onHero, fontSize: 15, fontWeight: '700' }}>{s === wo ? `Same result: ${WORD[wo] ?? wo}` : `This would be: ${WORD[wo] ?? wo}`}</Text>
           {s !== wo ? <Text style={[type.caption, { color: c.onHeroMuted }]}>The market evidence changed this decision.</Text> : null}
@@ -51,9 +50,9 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
 
 function Tally({ n, label, color }: { n: number; label: string; color: string }) {
   return (
-    <View style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: radius.md, paddingVertical: space.sm, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: 'rgba(245,240,230,0.06)', borderRadius: radius.md, paddingVertical: space.sm, alignItems: 'center' }}>
       <Text style={{ color, fontSize: 22, fontWeight: '800' }}>{n}</Text>
-      <Text style={{ color: '#9FB6CC', fontSize: 11, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: '#B9AF98', fontSize: 11, fontWeight: '600' }}>{label}</Text>
     </View>
   )
 }

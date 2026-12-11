@@ -1,7 +1,7 @@
 import { Text as RNText, StyleSheet, type TextProps } from 'react-native'
 
 /** Maps fontWeight onto the bundled font families (RN can't pick a weight of a custom family itself).
- *  Large text (>= 24) uses the display face (Sora); everything else uses Plus Jakarta Sans. */
+ *  Large text (>= 24) uses the display face (Fraunces serif); everything else uses Manrope. */
 const BODY: Record<string, string> = { '400': 'PJS_400', '500': 'PJS_500', '600': 'PJS_600', '700': 'PJS_700', '800': 'PJS_800' }
 const DISPLAY: Record<string, string> = { '400': 'Sora_600', '500': 'Sora_600', '600': 'Sora_600', '700': 'Sora_700', '800': 'Sora_800' }
 
