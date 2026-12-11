@@ -89,6 +89,19 @@ describe('payment verification from chain data', () => {
     expect(verifyPayment(rec({ status: 'not_found' }), e).exception).toBe('NOT_FOUND');
     expect(verifyPayment(rec(), e, 'finalized').exception).toBe('AWAITING_FINALITY');
   });
+  it('regression: settlement after request expiry is never paid; unknown block time is not paid', () => {
+    expect(verifyPayment(rec({ blockTime: 2000 }), { ...e, expiresAtMs: 1_999_000 }).exception).toBe('PAID_AFTER_EXPIRY');
+    expect(verifyPayment(rec({ blockTime: 1999 }), { ...e, expiresAtMs: 1_999_000 }).paid).toBe(true);
+    expect(verifyPayment(rec({ blockTime: null }), { ...e, expiresAtMs: 1_999_000 }).exception).toBe('BLOCK_TIME_UNKNOWN');
+  });
+  it('regression: native SOL goes through the same exact-amount/reference/finality verifier', () => {
+    const sol = { ...e, mint: 'SOL', units: 1_000_000n };
+    const r = (over: Partial<Reconciliation> = {}) => rec({ tokenDeltas: [], lamportDeltas: { [merchant.toBase58()]: 1_000_000n }, ...over });
+    expect(verifyPayment(r(), sol).paid).toBe(true);
+    expect(verifyPayment(r({ accountKeys: [] }), sol).exception).toBe('REFERENCE_MISSING');
+    expect(verifyPayment(r(), sol, 'finalized').exception).toBe('AWAITING_FINALITY');
+    expect(verifyPayment(r({ lamportDeltas: { [merchant.toBase58()]: 999_999n } }), sol).exception).toBe('UNDERPAYMENT');
+  });
 });
 
 describe('any-token input search (bounded, exact-in only)', () => {

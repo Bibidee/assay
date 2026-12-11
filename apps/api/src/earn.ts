@@ -5,6 +5,7 @@ import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import type { Session } from './auth.js';
 import { clients, gatherEvidence, memo } from './services.js';
+import { loadPolicy } from './intents.js';
 import { HttpError, isAddress, now, reqStr, reqUnits, rid } from './util.js';
 import { AddressLookupTableAccount } from '@solana/web3.js';
 
@@ -33,10 +34,17 @@ export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
   if (!mk) throw new HttpError(422, 'UNSUPPORTED_ASSET', 'No Jupiter Lend Earn market for this asset');
   const { evidence } = await gatherEvidence(env, c, [asset]);
   const intent: Intent = { id: rid(), revision: 1, operation: op, network: network(env), signer: s.address, input: { network: network(env), mint: asset, tokenProgram: facts.tokenProgram, decimals: facts.decimals }, amountUnits: amount, policyVersion: DEFAULT_SOFT.version, createdAtMs: now() };
-  const decision = evaluate({ intent, evidence, policy: DEFAULT_SOFT, hard: { ...DEFAULT_HARD, allowedNetworks: [network(env)] }, nowMs: now() });
+  const policy = await loadPolicy(env, s);
+  const acknowledged: string[] = Array.isArray(b.acknowledged) ? b.acknowledged.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [];
+  const decision = evaluate({ intent, evidence, policy, hard: { ...DEFAULT_HARD, allowedNetworks: [network(env)] }, nowMs: now(), acknowledged });
+  // No concurrent Earn executions for one wallet: a live earn attempt in the last 2 minutes blocks a new prepare.
+  const busy = await env.DB.prepare("SELECT a.signature, a.state FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE i.address=? AND i.network=? AND i.operation LIKE 'earn-%' AND a.state IN ('submitting','submitted','reported','unknown') AND a.updated_at>? LIMIT 1").bind(s.address, network(env), now() - 120_000).first<any>();
+  if (busy) throw new HttpError(409, 'ATTEMPT_IN_FLIGHT', 'An Earn transaction from this wallet is still being confirmed. Check its status before starting another.', 'check-status');
   const spendable = op === 'earn-deposit' ? BigInt((await c.rpc.tokenBalances(s.address)).find((x) => x.mint === asset)?.amount ?? '0') : undefined;
   if (spendable !== undefined && spendable < BigInt(amount)) throw new HttpError(422, 'INSUFFICIENT_BALANCE', `Wallet holds ${spendable} units; deposit needs ${amount}. No auto-funding.`);
+  // Deposits need independent evidence: unknown/insufficient evidence and unacknowledged review never prepare. Withdrawals (exits) are refused only on hard failures.
   if (decision.status === 'blocked') return { prepared: false, decision, reason: 'blocked' };
+  if (op === 'earn-deposit' && decision.status !== 'eligible') return { prepared: false, decision, reason: decision.status === 'unknown' ? 'unknown' : 'ACKNOWLEDGEMENT_REQUIRED' };
   const ixs = op === 'earn-deposit' ? await c.jup.earnDepositInstructions({ asset, signer: s.address, amount }) : await c.jup.earnWithdrawInstructions({ asset, signer: s.address, amount });
   const bh = await c.rpc.call<any>('getLatestBlockhash', [{ commitment: 'confirmed' }]);
   const userPk = new PublicKey(s.address);
@@ -51,7 +59,7 @@ export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
   const watch = [{ label: 'userAsset', address: (await import('@assay/transactions')).ata(new PublicKey(s.address), new PublicKey(asset)).toBase58() }];
   const sim = await simulate(c.rpc, compiled.wireBase64, watch);
   if (!sim.ok) throw new HttpError(422, 'SIMULATION_FAILED', `Simulation failed: ${JSON.stringify(sim.err)}`);
-  const envl = prepared(evaluated(propose(intent, DEFAULT_SOFT), evidence, undefined, decision), compiled.messageDigest, { op, asset, amount });
+  const envl = prepared(evaluated(propose(intent, policy), evidence, undefined, decision, acknowledged), compiled.messageDigest, { op, asset, amount });
   const expiresAt = now() + 55_000;
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, 1, network(env), s.address, op, JSON.stringify(b), JSON.stringify({ intent, envelope: envl, decision }), envl.envelopeDigest, compiled.messageDigest, expiresAt, 'prepared', now()).run();
   return { prepared: true, intentId: intent.id, revision: 1, decision, transaction: compiled.wireBase64, messageDigest: compiled.messageDigest, expiresAt, program: PROGRAMS.jupiterLend, rateBps: Number(mk.totalRate), exit: op === 'earn-deposit' ? 'Withdraw anytime up to the market\'s currently available liquidity; availability is set by the protocol and can be limited.' : undefined, risks: ['Variable rate; may fall to zero', 'Smart-contract and protocol risk; not insured', 'Withdrawals depend on protocol liquidity at the time'] };

@@ -201,3 +201,17 @@ describe('misc', () => {
   it('minOut rounds down conservatively', () => { expect(minOutFor(1_000_001n, 50)).toBe(995_000n); });
   it('valueOf', () => { expect(valueOf(1_500_000n, 6, parseScaled('2'))).toBe(3n * E18); });
 });
+
+describe('regression: acknowledgements cannot override safety rules', () => {
+  it('missing independent evidence stays unknown even if every reason code is acknowledged', () => {
+    const e = baseEvidence(); e.prices = [px(USDC_MAINNET, '1')]; e.liquidity = []; e.holders = [];
+    const d = evaluate({ intent: payIntent, quote: exampleQuote(), evidence: e, policy: DEFAULT_SOFT, nowMs: NOW, acknowledged: ['PRICE_UNAVAILABLE', 'LIQUIDITY_UNAVAILABLE', 'CONCENTRATION_UNAVAILABLE', 'MARKET_EVIDENCE_REQUIRED', 'PREMIUM_UNKNOWN'] });
+    expect(d.status).toBe('unknown');
+  });
+  it('block-mode premium cannot be acknowledged away', () => {
+    const policy = { ...DEFAULT_SOFT, premiumMode: 'block' as const, maxConversionPremiumBps: 1 };
+    const e = baseEvidence(); e.prices = [px(USDC_MAINNET, '1'), px(TOKEN_X, '2')];
+    const d = evaluate({ intent: payIntent, quote: exampleQuote(), evidence: e, policy, nowMs: NOW, acknowledged: ['PREMIUM_EXCEEDS_POLICY'] });
+    expect(['blocked', 'unknown']).toContain(d.status); expect(d.status).not.toBe('eligible');
+  });
+});

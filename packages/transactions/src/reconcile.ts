@@ -37,7 +37,7 @@ export async function reconcile(rpc: Rpc, signature: string): Promise<Reconcilia
   return { status, signature, slot: tx.slot, blockTime: tx.blockTime, feeLamports: BigInt(meta.fee ?? 0), err: meta.err ?? undefined, tokenDeltas: [...agg.values()].filter((d) => d.delta !== 0n), lamportDeltas, accountKeys: keys, referencesPresent: keys, messageDigestSource: 'rpc' };
 }
 
-export interface PaymentExpectation { network: string; recipient: string; mint: string; units: bigint; reference?: string; payer: string }
+export interface PaymentExpectation { network: string; recipient: string; mint: string; units: bigint; reference?: string; payer: string; /** request expiry (epoch ms); a settlement whose block time is later is never "paid" */ expiresAtMs?: number }
 
 /**
  * A payment is PAID only if: chain status ok (confirmed/finalized per merchant threshold), the recipient's net delta in the settlement mint
@@ -47,7 +47,12 @@ export function verifyPayment(r: Reconciliation, exp: PaymentExpectation, thresh
   if (r.status === 'not_found') return { paid: false, exception: 'NOT_FOUND' };
   if (r.status === 'failed') return { paid: false, exception: 'TX_FAILED' };
   if (threshold === 'finalized' && r.status !== 'finalized') return { paid: false, exception: 'AWAITING_FINALITY' };
-  const d = r.tokenDeltas.find((x) => x.owner === exp.recipient && x.mint === exp.mint);
+  if (exp.expiresAtMs !== undefined) {
+    if (r.blockTime == null) return { paid: false, exception: 'BLOCK_TIME_UNKNOWN' };
+    if (r.blockTime * 1000 > exp.expiresAtMs) return { paid: false, exception: 'PAID_AFTER_EXPIRY' };
+  }
+  // Native SOL settles through the same verifier: exact recipient lamport delta, reference present, finality honoured.
+  const d = exp.mint === 'SOL' ? (r.lamportDeltas[exp.recipient] !== undefined ? { delta: r.lamportDeltas[exp.recipient]! } : undefined) : r.tokenDeltas.find((x) => x.owner === exp.recipient && x.mint === exp.mint);
   if (!d) return { paid: false, exception: 'NO_RECIPIENT_DELTA' };
   if (d.delta < exp.units) return { paid: false, exception: 'UNDERPAYMENT', actualUnits: d.delta };
   if (d.delta > exp.units) return { paid: false, exception: 'OVERPAYMENT_OR_EXTRA_TRANSFER', actualUnits: d.delta };

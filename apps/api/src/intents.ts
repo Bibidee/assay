@@ -76,9 +76,10 @@ export async function evaluateIntent(env: Env, c: Cl, s: Session, intent: Intent
 const m = (x: string) => (x === 'SOL' ? WSOL_MINT : x);
 
 /** Prepare: rebuild with a FRESH quote + blockhash, compose message, validate every instruction, simulate the exact bytes, bind digest. */
-export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, acknowledged: string[]) {
+export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, acknowledged: string[], reviewedDigest?: string) {
   const row = await env.DB.prepare('SELECT * FROM intents WHERE id=? AND address=? AND network=? ORDER BY revision DESC LIMIT 1').bind(id, s.address, network(env)).first<any>();
   if (!row) throw new HttpError(404, 'NOT_FOUND', 'Unknown intent');
+  await assertNoLiveAttempt(env, c, id);
   const prev = JSON.parse(row.envelope);
   const intent: Intent = prev.intent; const policy: SoftPolicy = { ...DEFAULT_SOFT, ...(await loadPolicy(env, s)), ...(prev.envelope?.policySnapshot ?? {}) };
   const t = now();
@@ -86,8 +87,13 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   const rev = { ...intent, revision: row.revision + 1, createdAtMs: t };
   const rePolicy = policyFromEnvelope(prev, policy);
   const ev = await evaluateIntentWithBuild(env, c, s, rev, rePolicy, acknowledged);
-  if (ev.decision.status === 'blocked' || ev.decision.status === 'unknown') return { ...ev.out, prepared: false, reason: ev.decision.status };
-  if (ev.decision.status === 'review' && acknowledged.length === 0) return { ...ev.out, prepared: false, reason: 'ACKNOWLEDGEMENT_REQUIRED' };
+  const view = { ...ev.out, ablation: ev.ablation };
+  if (ev.decision.status === 'blocked' || ev.decision.status === 'unknown') return { ...view, prepared: false, reason: ev.decision.status };
+  // Only 'eligible' may be prepared. A 'review' that still stands after the supplied acknowledgements needs (more) user approval.
+  if (ev.decision.status !== 'eligible') return { ...view, prepared: false, reason: 'ACKNOWLEDGEMENT_REQUIRED' };
+  // Renewed approval: if the refreshed evaluation differs materially from what the user reviewed, return it for re-approval instead of preparing.
+  const change = materialChange(prev, ev, reviewedDigest);
+  if (change.length) return { ...view, prepared: false, reason: 'REVIEW_CHANGED', changes: change };
   const rpc = c.rpc; await rpc.assertChain();
   const bh = await rpc.call<any>('getLatestBlockhash', [{ commitment: 'confirmed' }]);
   const user = new PublicKey(s.address);
@@ -122,7 +128,44 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   const envl = prepared(ev.envelopeObj, compiled.messageDigest, effects);
   const expiresAt = Math.min(ev.quote?.expiresAtMs ?? Infinity, t + 55_000);
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, rev.revision, rev.network, s.address, intent.operation, row.body, JSON.stringify({ ...ev.out, envelope: envl, expectedEffects: effects, policySnapshot: rePolicy, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight }), envl.envelopeDigest, compiled.messageDigest, expiresAt === Infinity ? null : expiresAt, 'prepared', t).run();
-  return { ...ev.out, prepared: true, revision: rev.revision, envelope: envl, expectedEffects: effects, transaction: compiled.wireBase64, messageDigest: compiled.messageDigest, expiresAt, lastValidBlockHeight: bh.value.lastValidBlockHeight };
+  await env.DB.prepare("UPDATE intents SET phase='superseded' WHERE id=? AND revision<? AND phase IN ('prepared','evaluated')").bind(intent.id, rev.revision).run();
+  return { ...view, prepared: true, revision: rev.revision, envelope: envl, expectedEffects: effects, transaction: compiled.wireBase64, messageDigest: compiled.messageDigest, expiresAt, lastValidBlockHeight: bh.value.lastValidBlockHeight };
+}
+
+const LIVE = ['submitting', 'submitted', 'reported', 'unknown', 'processed', 'confirmed', 'finalized'];
+/** Duplicate-execution guard across revisions: an intent with a live attempt cannot be prepared again until that attempt is provably dead. */
+async function assertNoLiveAttempt(env: Env, c: Cl, id: string) {
+  const a = await env.DB.prepare(`SELECT a.id, a.signature, a.state, i.envelope FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.intent_id=? AND a.state IN (${LIVE.map(() => '?').join(',')}) LIMIT 1`).bind(id, ...LIVE).first<any>();
+  if (!a) return;
+  if (a.state === 'unknown' || a.state === 'submitting' || a.state === 'reported' || a.state === 'submitted') {
+    // Release only when the signature is absent from chain AND its blockhash can no longer land.
+    const last = JSON.parse(a.envelope).lastValidBlockHeight as number | undefined;
+    if (a.signature && last) {
+      const [st, h] = await Promise.all([c.rpc.call<any>('getSignatureStatuses', [[a.signature], { searchTransactionHistory: true }]).catch(() => null), c.rpc.call<number>('getBlockHeight', [{ commitment: 'confirmed' }]).catch(() => null)]);
+      if (st && st.value?.[0] == null && h != null && h > last) { await env.DB.prepare("UPDATE attempts SET state='expired', updated_at=? WHERE id=?").bind(now(), a.id).run(); return; }
+    }
+  }
+  throw new HttpError(409, 'ATTEMPT_IN_FLIGHT', `This intent already has a ${a.state} submission${a.signature ? ` (${a.signature.slice(0, 8)}…)` : ''}. Check its status instead of preparing again.`, 'check-status');
+}
+
+/** Differences the user must re-approve: status, quote bounds, premium, reason set. */
+function materialChange(prev: any, ev: any, reviewedDigest?: string): string[] {
+  const out: string[] = [];
+  if (!reviewedDigest) return out; // first-time prepare of a reviewed envelope is compared on digest only when supplied
+  const before = prev.decision; const after = ev.decision;
+  if (before.status !== after.status) out.push(`status ${before.status} → ${after.status}`);
+  const codes = (d: any) => d.reasons.filter((r: any) => r.kind !== 'info').map((r: any) => r.code).sort().join(',');
+  if (codes(before) !== codes(after)) out.push('risk reasons changed');
+  const pq = prev.quote; const nq = ev.quote;
+  if (!!pq !== !!nq) out.push('quote availability changed');
+  else if (pq && nq) {
+    const worse = (a: string, b: string, bps: bigint) => { const x = BigInt(a), y = BigInt(b); return x > 0n && (x - y) * 10_000n / x > bps; };
+    if (worse(pq.minOutAmount, nq.minOutAmount, 50n)) out.push('minimum received dropped by more than 0.5%');
+    if (BigInt(nq.inAmount) > BigInt(pq.inAmount) + BigInt(pq.inAmount) / 200n) out.push('input required rose by more than 0.5%');
+  }
+  const pb = before.premium?.expectedPremiumBps, nb = after.premium?.expectedPremiumBps;
+  if (typeof pb === 'number' && typeof nb === 'number' && nb - pb > 25) out.push(`premium rose ${pb} → ${nb} bps`);
+  return out;
 }
 
 function policyFromEnvelope(prev: any, fallback: SoftPolicy): SoftPolicy { return prev.policySnapshot ?? fallback; }
@@ -144,7 +187,9 @@ async function evaluateIntentWithBuild(env: Env, c: Cl, s: Session, intent: Inte
   const hard = { ...DEFAULT_HARD, allowedNetworks: [network(env)] as any, allowedRoutePrograms: DEFAULT_ALLOWED_PROGRAMS };
   const decision = evaluate({ intent, quote, evidence, policy, hard, nowMs: t, acknowledged });
   const envelopeObj = evaluated(propose(intent, policy), evidence, quote, decision, acknowledged);
-  return { decision, quote, build, envelopeObj, out: { intent, envelope: envelopeObj, decision, quote, gaps, attribution: 'Market data: CoinGecko' } };
+  const ab = ablate({ intent, quote, evidence, policy, hard, nowMs: t, acknowledged });
+  const ablation = { withoutCoinGecko: { status: ab.withoutProvider.status, degraded: ab.degraded } };
+  return { decision, quote, build, envelopeObj, ablation, out: { intent, envelope: envelopeObj, decision, quote, gaps, attribution: 'Market data: CoinGecko' } };
 }
 
 async function audit(env: Env, kind: string, detail: unknown) { await env.DB.prepare('INSERT INTO audit_events (kind,detail,created_at) VALUES (?,?,?)').bind(kind, JSON.stringify(detail).slice(0, 2000), now()).run(); }
@@ -166,7 +211,7 @@ export async function submitSigned(env: Env, c: Cl, s: Session, b: any) {
   if (!(await crypto.subtle.verify('Ed25519', key, payerSig as unknown as BufferSource, tx.message.serialize() as unknown as BufferSource))) throw new HttpError(422, 'BAD_SIGNATURE', 'Signature invalid for the authorizing wallet');
   const aid = rid(); const t = now();
   const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(aid, id, revision, network(env), sig, 'submitting', t, t).run();
-  if (!ins.meta.changes) { const ex = await env.DB.prepare('SELECT signature,state FROM attempts WHERE intent_id=? AND revision=?').bind(id, revision).first<any>(); return { signature: ex?.signature ?? sig, state: ex?.state ?? 'submitting', duplicate: true }; }
+  if (!ins.meta.changes) { const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature ?? sig, state: ex?.state ?? 'submitting', duplicate: true }; }
   try {
     await c.rpc.call('sendTransaction', [signed, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 0 }], false);
     await env.DB.prepare("UPDATE attempts SET state='submitted', updated_at=? WHERE id=?").bind(now(), aid).run();
@@ -188,7 +233,7 @@ export async function reportSignature(env: Env, c: Cl, s: Session, b: any) {
   if (!row || row.phase !== 'prepared') throw new HttpError(409, 'NOT_PREPARED', 'Intent revision is not prepared');
   const t = now();
   const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid(), id, revision, network(env), sig, 'reported', t, t).run();
-  if (!ins.meta.changes) { const ex = await env.DB.prepare('SELECT signature,state FROM attempts WHERE intent_id=? AND revision=?').bind(id, revision).first<any>(); return { signature: ex?.signature, state: ex?.state, duplicate: true }; }
+  if (!ins.meta.changes) { const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature, state: ex?.state, duplicate: true }; }
   return { signature: sig, state: 'reported', duplicate: false };
 }
 
@@ -204,11 +249,18 @@ export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
     if (intent.operation === 'pay-direct' || intent.operation === 'pay-any-token') verdict = verifyPayment(r, { network: network(env), recipient: intent.recipient!, mint: intent.operation === 'pay-direct' ? intent.input.mint : intent.output!.mint, units: BigInt(intent.amountUnits), reference: intent.reference, payer: s.address });
     // Deviation vs reviewed bounds
     const eff = env0.expectedEffects;
-    if (intent.operation === 'swap' && eff?.minOutUnits) { const got = ids.find((d) => d.mint === m(intent.output!.mint))?.delta ?? 0n; if (got < BigInt(eff.minOutUnits) && intent.output!.mint !== 'SOL') deviation = `output ${got} below reviewed minimum ${eff.minOutUnits}`; }
+    if (verdict && !verdict.paid) deviation = `payment not verified: ${verdict.exception}`;
+    if (intent.operation === 'swap' && eff?.minOutUnits) {
+      const outMint = m(intent.output!.mint);
+      // Native SOL output is read from the user's lamport delta plus the fee; SPL output from token deltas. Missing data is a deviation, never a pass.
+      const got = intent.output!.mint === 'SOL' ? (r.lamportDeltas[s.address] !== undefined ? r.lamportDeltas[s.address]! + (r.feeLamports ?? 0n) : undefined) : (ids.find((d) => d.mint === outMint)?.delta ?? 0n);
+      if (got === undefined) deviation = 'output could not be determined from chain data';
+      else if (got < BigInt(eff.minOutUnits)) deviation = `output ${got} below reviewed minimum ${eff.minOutUnits}`;
+    }
     await env.DB.prepare('INSERT OR IGNORE INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,intent_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(rid(), network(env), a.signature, r.slot ?? null, r.status, r.feeLamports?.toString() ?? null, JSON.stringify(r.tokenDeltas, (_, v) => (typeof v === 'bigint' ? v.toString() : v)), id, now()).run();
     await env.DB.prepare("UPDATE attempts SET state=?, updated_at=? WHERE intent_id=? AND revision=?").bind(r.status, now(), id, a.revision).run();
     if (deviation) await audit(env, 'invariant.deviation', { id, deviation });
   } else if (r.status === 'failed') await env.DB.prepare("UPDATE attempts SET state='failed', updated_at=? WHERE intent_id=? AND revision=?").bind(now(), id, a.revision).run();
-  return { signature: a.signature, network: network(env), status: r.status, slot: r.slot, feeLamports: r.feeLamports?.toString(), tokenDeltas: r.tokenDeltas.filter((d) => d.owner === s.address || d.owner === intent.recipient).map((d) => ({ ...d, delta: d.delta.toString() })), verdict: verdict ? { ...verdict, actualUnits: verdict.actualUnits?.toString() } : undefined, deviation, source: 'rpc-chain-data' };
+  return { signature: a.signature, network: network(env), status: r.status, slot: r.slot, feeLamports: r.feeLamports?.toString(), tokenDeltas: r.tokenDeltas.filter((d) => d.owner === s.address || d.owner === intent.recipient).map((d) => ({ ...d, delta: d.delta.toString() })), verdict: verdict ? { ...verdict, actualUnits: verdict.actualUnits?.toString() } : undefined, deviation, verified: (r.status === 'confirmed' || r.status === 'finalized') && !deviation, source: 'rpc-chain-data' };
 }
 void parseScaled; void digestOf; void TOKEN_PROGRAM; void USDC_MAINNET; void lookupTablesFrom; void authorized; void readState; void composeEarn; void EARN_ALLOWED_PROGRAMS;

@@ -83,7 +83,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
 
   // ---- intents / transactions ----
   if (m === 'POST' && p === '/v1/intents') return done(json(await intents.createIntent(env, c, s, { ...(await body(req)), idempotencyKey: req.headers.get('idempotency-key') ?? undefined })));
-  if (m === 'POST' && /^\/v1\/intents\/[^/]+\/prepare$/.test(p)) { const b = await body(req); return done(json(await intents.prepareIntent(env, c, s, p.split('/')[3]!, Array.isArray(b.acknowledged) ? b.acknowledged.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [])));
+  if (m === 'POST' && /^\/v1\/intents\/[^/]+\/prepare$/.test(p)) { const b = await body(req); return done(json(await intents.prepareIntent(env, c, s, p.split('/')[3]!, Array.isArray(b.acknowledged) ? b.acknowledged.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [], typeof b.reviewedDigest === 'string' ? b.reviewedDigest : undefined)));
   }
   if (m === 'POST' && p === '/v1/transactions/submit') return done(json(await intents.submitSigned(env, c, s, await body(req, 24_000))));
   if (m === 'POST' && p === '/v1/transactions/report') return done(json(await intents.reportSignature(env, c, s, await body(req))));

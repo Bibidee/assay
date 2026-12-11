@@ -155,8 +155,9 @@ function finalize(reasons: Reason[], premium: Decision['premium'], gap: number |
     const premiumFail = softFails.find((r) => r.code === 'PREMIUM_EXCEEDS_POLICY');
     const blockingSoft = premiumFail && policy.premiumMode === 'block';
     const unackedFails = softFails.filter((r) => !acked.includes(r.code));
-    if (blockingSoft && !acked.includes('PREMIUM_EXCEEDS_POLICY')) status = 'blocked';
-    else if (softUnknowns.length && !softUnknowns.every((r) => acked.includes(r.code))) status = 'unknown';
+    // Safety rules are not overridable by acknowledgement: block-mode premium stays blocked and missing evidence stays unknown.
+    if (blockingSoft) status = 'blocked';
+    else if (softUnknowns.length) status = 'unknown';
     else if (unackedFails.length) { status = 'review'; needsAck = true; }
     else status = 'eligible';
   }

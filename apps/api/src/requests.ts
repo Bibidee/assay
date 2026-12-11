@@ -40,9 +40,9 @@ export async function requestStatus(env: Env, c: Cl, s: Session, id: string) {
   for (const si of sigs) {
     if (si.err) { exception = 'TX_FAILED'; continue; }
     const rec = await reconcile(c.rpc, si.signature);
-    const v = verifyPayment(rec, { network: network(env), recipient: r.recipient, mint: r.mint === 'SOL' ? 'SOL' : r.mint, units: BigInt(r.units), reference: r.reference, payer: '' }, r.finality);
-    if (v.paid || (r.mint === 'SOL' && rec.status !== 'failed' && rec.lamportDeltas[r.recipient] === BigInt(r.units))) {
-      const upd = await env.DB.prepare("UPDATE payment_requests SET status='paid', paid_signature=? WHERE id=? AND status='open'").bind(si.signature, id).run();
+    const v = verifyPayment(rec, { network: network(env), recipient: r.recipient, mint: r.mint === 'SOL' ? 'SOL' : r.mint, units: BigInt(r.units), reference: r.reference, payer: '', expiresAtMs: r.expires_at }, r.finality);
+    if (v.paid) {
+      const upd = await env.DB.prepare("UPDATE payment_requests SET status='paid', paid_signature=? WHERE id=? AND status IN ('open','expired')").bind(si.signature, id).run();
       if (upd.meta.changes) await env.DB.prepare('INSERT OR IGNORE INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,request_id,public,created_at) VALUES (?,?,?,?,?,?,?,?,1,?)').bind(rid(), network(env), si.signature, rec.slot ?? null, rec.status, rec.feeLamports?.toString() ?? null, JSON.stringify(rec.tokenDeltas.filter((d) => d.owner === r.recipient), (_, x) => (typeof x === 'bigint' ? x.toString() : x)), id, now()).run();
       return { status: 'paid', signature: si.signature, finality: rec.status };
     }
@@ -56,6 +56,12 @@ export async function requestStatus(env: Env, c: Cl, s: Session, id: string) {
 export async function publicReceipt(env: Env, signature: string) {
   const r = await env.DB.prepare('SELECT network,signature,slot,finality,fee_lamports,deltas,created_at FROM tx_receipts WHERE signature=? AND network=? AND public=1').bind(signature, network(env)).first<any>();
   if (!r) throw new HttpError(404, 'NOT_FOUND', 'No public receipt');
-  const base = network(env) === 'mainnet' ? '' : '?cluster=devnet';
-  return { network: r.network, signature: r.signature, slot: r.slot, finality: r.finality, feeLamports: r.fee_lamports, deltas: JSON.parse(r.deltas), explorer: `https://explorer.solana.com/tx/${r.signature}${base}`, note: 'Verified from chain data' };
+  return { network: r.network, signature: r.signature, slot: r.slot, finality: r.finality, feeLamports: r.fee_lamports, deltas: JSON.parse(r.deltas), explorer: explorerUrl(r.network, r.signature), note: r.network === 'fork' ? 'Settled on a local fork (Surfpool). Not a mainnet transaction; no public explorer entry exists.' : 'Verified from chain data' };
+}
+
+/** Explorer link only where the transaction really exists: mainnet → mainnet, devnet → devnet cluster, fork → none. */
+export function explorerUrl(net: string, signature: string): string | null {
+  if (net === 'mainnet') return `https://explorer.solana.com/tx/${signature}`;
+  if (net === 'devnet') return `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
+  return null;
 }
