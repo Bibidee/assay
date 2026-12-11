@@ -1,0 +1,9 @@
+expo.modules.assaywidget.assay-widget-pngs-0 /home/user/assay/apps/mobile/modules/assay-widget/android/build/generated/res/pngs/release
+expo.modules.assaywidget.assay-widget-updated_navigation_xml-1 /home/user/assay/apps/mobile/modules/assay-widget/android/build/generated/updated_navigation_xml/release
+expo.modules.assaywidget.assay-widget-mergeReleaseResources-2 /home/user/assay/apps/mobile/modules/assay-widget/android/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
+expo.modules.assaywidget.assay-widget-mergeReleaseResources-3 /home/user/assay/apps/mobile/modules/assay-widget/android/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
+expo.modules.assaywidget.assay-widget-release-4 /home/user/assay/apps/mobile/modules/assay-widget/android/build/intermediates/merged_res/release/mergeReleaseResources
+expo.modules.assaywidget.assay-widget-release-5 /home/user/assay/apps/mobile/modules/assay-widget/android/build/intermediates/packaged_res/release/packageReleaseResources
+expo.modules.assaywidget.assay-widget-main-6 /home/user/assay/apps/mobile/modules/assay-widget/android/src/main/res
+expo.modules.assaywidget.assay-widget-release-7 /home/user/assay/apps/mobile/modules/assay-widget/android/src/release/res
+gradleHome-0 /root/.gradle
