@@ -1,0 +1,64 @@
+import { addRoundupOnce, computeRoundup, splitUnits } from '@assay/decision';
+import type { Env } from './env.js';
+import { network } from './env.js';
+import type { Session } from './auth.js';
+import { clients } from './services.js';
+import { createRequest } from './requests.js';
+import { HttpError, isAddress, now, reqStr, reqUnits, rid } from './util.js';
+
+type Cl = ReturnType<typeof clients>;
+
+/**
+ * Split a bill: the organiser collects `totalUnits` of one asset. Each member gets its own locked-term payment request
+ * (exact settlement verification, unique reference). Shares are exact integers (remainders distributed deterministically).
+ */
+export async function createGroup(env: Env, c: Cl, s: Session, b: any) {
+  const title = reqStr(b.title, 'title', 80); const mint = reqStr(b.mint, 'mint'); const total = BigInt(reqUnits(b.totalUnits, 'totalUnits'));
+  const members: { label?: string; weight: bigint }[] = (Array.isArray(b.members) ? b.members : []).slice(0, 20).map((x: any) => ({ label: typeof x?.label === 'string' ? x.label.slice(0, 40) : undefined, weight: BigInt(Number.isInteger(x?.weight) && x.weight > 0 ? x.weight : 1) }));
+  if (members.length < 2) throw new HttpError(400, 'GROUP_TOO_SMALL', 'A group needs at least two participants');
+  const shares = splitUnits(total, members.map((m) => m.weight));
+  if (shares.some((u) => u <= 0n)) throw new HttpError(400, 'SHARE_TOO_SMALL', 'Amount is too small to split between this many people');
+  const gid = rid(); const t = now();
+  await env.DB.prepare('INSERT INTO groups (id,network,owner,title,mint,total_units,created_at) VALUES (?,?,?,?,?,?,?)').bind(gid, network(env), s.address, title, mint, total.toString(), t).run();
+  const out: any[] = [];
+  for (let i = 0; i < members.length; i++) {
+    const req = await createRequest(env, c, s, { mint, units: shares[i]!.toString(), recipient: s.address, purpose: `${title} — ${members[i]!.label ?? `share ${i + 1}`}`, ttlSec: 86_400 });
+    const sid = rid();
+    await env.DB.prepare('INSERT INTO group_shares (id,group_id,member,units,request_id,status) VALUES (?,?,?,?,?,?)').bind(sid, gid, members[i]!.label ?? `share ${i + 1}`, shares[i]!.toString(), req.id, 'open').run();
+    out.push({ shareId: sid, label: members[i]!.label ?? `share ${i + 1}`, units: shares[i]!.toString(), requestId: req.id, link: req.link, httpsLink: req.httpsLink, expiresAt: req.expiresAt });
+  }
+  return { id: gid, title, mint, totalUnits: total.toString(), shares: out, check: shares.reduce((a, x) => a + x, 0n) === total };
+}
+
+export async function getGroup(env: Env, s: Session, id: string) {
+  const g = await env.DB.prepare('SELECT * FROM groups WHERE id=? AND owner=? AND network=?').bind(id, s.address, network(env)).first<any>();
+  if (!g) throw new HttpError(404, 'NOT_FOUND', 'Unknown group');
+  const rows = (await env.DB.prepare('SELECT gs.id,gs.member,gs.units,gs.request_id,pr.status,pr.paid_signature,pr.expires_at FROM group_shares gs LEFT JOIN payment_requests pr ON pr.id=gs.request_id WHERE gs.group_id=?').bind(id).all<any>()).results;
+  const paid = rows.filter((r) => r.status === 'paid').reduce((a, r) => a + BigInt(r.units), 0n);
+  return { id, title: g.title, mint: g.mint, totalUnits: g.total_units, paidUnits: paid.toString(), shares: rows.map((r) => ({ shareId: r.id, label: r.member, units: r.units, requestId: r.request_id, status: r.status === 'open' && r.expires_at < now() ? 'expired' : r.status ?? 'open', signature: r.paid_signature ?? undefined })), note: 'A share shows paid only after the payment request was verified from chain data (exact amount, recipient and reference).' };
+}
+
+/**
+ * Round-up suggestions are derived ONLY from a confirmed, chain-verified attempt of this wallet. They are suggestions:
+ * ASSAY never moves savings by itself; the user signs an ordinary Earn deposit.
+ */
+export async function recordRoundup(env: Env, c: Cl, s: Session, b: any) {
+  const signature = reqStr(b.signature, 'signature', 100);
+  const a = await env.DB.prepare("SELECT a.state, i.operation, i.envelope FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.signature=? AND a.network=? AND i.address=? AND a.state IN ('confirmed','finalized')").bind(signature, network(env), s.address).first<any>();
+  if (!a) throw new HttpError(409, 'NOT_VERIFIED', 'Round-up needs a confirmed, verified transaction of this wallet');
+  const intent = JSON.parse(a.envelope).intent; const spendUnits = BigInt(intent.amountUnits);
+  // Round up only dollar-pegged 6-decimal settlements (USDC); other assets have no exact dollar cost without a price snapshot.
+  if (intent.input.decimals !== 6 || !['pay-direct', 'pay-any-token', 'swap'].includes(intent.operation) || (intent.operation === 'pay-any-token' ? intent.output.mint : intent.input.mint) !== 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v') return { recorded: false, reason: 'ONLY_USDC_SETTLEMENTS' };
+  const inc = BigInt(Number.isInteger(b.incrementUnits) && b.incrementUnits >= 10_000 ? b.incrementUnits : 1_000_000);
+  const r = computeRoundup({ actualCostUnits: spendUnits, incrementUnits: inc, minActionableUnits: 10_000n });
+  const key = `${network(env)}:${signature}`; void addRoundupOnce;
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO roundup_events (source_key,address,network,suggestion_units,created_at) VALUES (?,?,?,?,?)').bind(key, s.address, network(env), r.suggestionUnits.toString(), now()).run();
+  return { recorded: !!ins.meta.changes, duplicate: !ins.meta.changes, suggestionUnits: r.suggestionUnits.toString(), actionable: r.actionable };
+}
+
+export async function roundupSummary(env: Env, s: Session) {
+  const rows = (await env.DB.prepare('SELECT suggestion_units FROM roundup_events WHERE address=? AND network=? AND batch_id IS NULL').bind(s.address, network(env)).all<any>()).results;
+  const total = rows.reduce((a, r) => a + BigInt(r.suggestion_units), 0n);
+  return { pendingCount: rows.length, pendingUnits: total.toString(), decimals: 6, mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', note: 'Suggestions only. Saving requires you to review and sign an Earn deposit.' };
+}
+void isAddress;

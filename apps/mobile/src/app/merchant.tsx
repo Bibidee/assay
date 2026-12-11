@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseAmount, fmtUnits } from '../assay/amount'
+import { useRouter } from 'expo-router'
 import { Pressable, Share, View } from 'react-native'
 import { Text } from '@/assay/text'
 import { get, post } from '@/assay/api'
@@ -12,6 +13,7 @@ import { QrCode } from '@/assay/qr'
 export default function Merchant() {
   const c = useColors()
   const s = useSession()
+  const router = useRouter()
   const [amt, setAmt] = useState('5')
   const [purpose, setPurpose] = useState('')
   const [req, setReq] = useState<any>(null)
@@ -54,6 +56,7 @@ export default function Merchant() {
             <Btn title="Create QR" onPress={create} />
             <ErrorNote message={err} />
           </Card>
+          <Btn kind="secondary" title="Split a bill between people" onPress={() => router.push('/split')} />
           <Notice>{IS_JUDGE ? 'Devnet judge build: requests are in SOL on devnet.' : 'Requests are in USDC.'} A payment counts only after ASSAY verifies the exact amount, recipient and reference on chain.</Notice>
         </>
       ) : (

@@ -4,6 +4,7 @@ import { authenticate, challenge, logout, rateLimit, refresh, verify } from './a
 import { clients, usageRecorder } from './services.js';
 import { HttpError, body, isAddress, json, now, rid } from './util.js';
 import * as market from './market.js';
+import * as groups from './groups.js';
 import * as intents from './intents.js';
 import * as requests from './requests.js';
 import * as watch from './watch.js';
@@ -76,6 +77,10 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
     await env.DB.prepare('INSERT INTO policies (address,network,version,body,created_at) VALUES (?,?,?,?,?)').bind(s.address, s.network, v, JSON.stringify(next), now()).run();
     return json({ version: v, policy: next, note: 'Soft policy only; hard chain-safety rules cannot be changed.' });
   }
+  if (m === 'POST' && p === '/v1/groups') return json(await groups.createGroup(env, c, s, await body(req)));
+  if (m === 'GET' && p.startsWith('/v1/groups/')) return json(await groups.getGroup(env, s, p.split('/')[3]!));
+  if (m === 'POST' && p === '/v1/roundups') return json(await groups.recordRoundup(env, c, s, await body(req)));
+  if (m === 'GET' && p === '/v1/roundups') return json(await groups.roundupSummary(env, s));
   if (m === 'POST' && p === '/v1/watch/rules') return json(await watch.createRule(env, s, await body(req)));
   if (m === 'GET' && p === '/v1/watch/rules') return json(await watch.listRules(env, s));
   if (m === 'POST' && p === '/v1/devices') return json(await watch.registerDevice(env, s, await body(req)));

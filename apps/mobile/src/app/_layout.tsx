@@ -14,6 +14,7 @@ function Inner() {
         <Stack.Screen name="token/[mint]" options={{ title: 'Inspect' }} />
         <Stack.Screen name="pay/[id]" options={{ title: 'Pay' }} />
         <Stack.Screen name="merchant" options={{ title: 'Merchant terminal' }} />
+        <Stack.Screen name="split" options={{ title: 'Split a bill' }} />
         <Stack.Screen name="earn" options={{ title: 'Earn' }} />
         <Stack.Screen name="rwa" options={{ title: 'Real-world assets' }} />
         <Stack.Screen name="policy" options={{ title: 'Policy' }} />
