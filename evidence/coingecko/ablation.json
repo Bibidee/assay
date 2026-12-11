@@ -1,0 +1,701 @@
+{
+  "summary": {
+    "date": "2026-12-11T09:09:22.728Z",
+    "amountUsdcUnits": "25000000",
+    "evaluated": 30,
+    "attempted": 30,
+    "withCoinGecko": {
+      "eligible": 5,
+      "review": 7,
+      "blocked": 1,
+      "unknown": 17
+    },
+    "withoutCoinGecko": {
+      "eligible": 0,
+      "review": 0,
+      "blocked": 1,
+      "unknown": 29
+    },
+    "decisionChanged": 12,
+    "decisionUnchanged": 18
+  },
+  "rows": [
+    {
+      "mint": "4y9vKsAbgB4nZNQ8s2QxWm5BVN4hPexvhAFK56UPpump",
+      "name": "BITPE / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "review",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [
+        "POOL_YOUNG"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "43789",
+      "top10Bps": 831
+    },
+    {
+      "mint": "DRaaXQnaphZQxbJZH5uQ5bv38MXk7eZh8e8LfFBnpump",
+      "name": "CLAVTOSHI / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "58784",
+      "top10Bps": null
+    },
+    {
+      "mint": "3hynB9UCvNEgTv6sba83Jrk27Hhp8yo2YD57HFM1pump",
+      "name": "UBF / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "review",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [
+        "LIQUIDITY_LOW"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "617",
+      "top10Bps": 980
+    },
+    {
+      "mint": "So11111111111111111111111111111111111111112",
+      "name": "SOL / USDC",
+      "discoveredVia": "established",
+      "withCoinGecko": "eligible",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "15659204186",
+      "top10Bps": 5955
+    },
+    {
+      "mint": "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+      "name": "WBTC / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "review",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [
+        "MINT_AUTHORITY"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "3970273",
+      "top10Bps": 6168
+    },
+    {
+      "mint": "3qq6eo1QGTAs9idejNJkLfjUFibRpQofHSozcjhQpump",
+      "name": "QWOJAK / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "22837",
+      "top10Bps": null
+    },
+    {
+      "mint": "7Nbq8mJDQS21UifLhpeH7rzWMMMtbV7JpMAFtctudWdb",
+      "name": "TENEO / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "LIQUIDITY_LOW",
+        "CONCENTRATION_UNAVAILABLE",
+        "QUOTE_GAP_HIGH"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "0",
+      "top10Bps": null
+    },
+    {
+      "mint": "6L1PaWHmWNjxRj6gr5nkvZEZzqXfT3SqLAriQVNapump",
+      "name": "Pumpball / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "review",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [
+        "LIQUIDITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_HIGH",
+        "QUOTE_GAP_HIGH"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "364",
+      "top10Bps": 9946
+    },
+    {
+      "mint": "CFLs5k4rAPjZ5sL2ccgNGESyU4Fiaxm1PWsHFtVJpump",
+      "name": "Starknet / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "review",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [
+        "LIQUIDITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_HIGH"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "418",
+      "top10Bps": 9997
+    },
+    {
+      "mint": "dzs7u3RWCYPg9d5qM9CaJsKso5c4nkKaT95P6Hspump",
+      "name": "AU79 / SOL",
+      "discoveredVia": "established",
+      "withCoinGecko": "eligible",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "124944",
+      "top10Bps": 97
+    },
+    {
+      "mint": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+      "name": "Punch / SOL",
+      "discoveredVia": "trending",
+      "quoteError": "jupiter 429: {\"code\":429,\"message\":\"[API Gateway] Too many requests\"}",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "QUOTE_MISSING"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "gaps": [],
+      "hadQuote": false,
+      "liquidityUsd": "437463",
+      "top10Bps": 3362
+    },
+    {
+      "mint": "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump",
+      "name": "TWO / SOL",
+      "discoveredVia": "trending",
+      "quoteError": "jupiter 429: {\"code\":429,\"message\":\"[API Gateway] Too many requests\"}",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "QUOTE_MISSING"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "gaps": [],
+      "hadQuote": false,
+      "liquidityUsd": "65060",
+      "top10Bps": 1990
+    },
+    {
+      "mint": "A5uLjxNRJEJeR7gUGYGJJePXkFC6Wijq7neJnh3s5AaL",
+      "name": "QEPE / WBTC",
+      "discoveredVia": "trending",
+      "quoteError": "jupiter 429: {\"code\":429,\"message\":\"[API Gateway] Too many requests\"}",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "QUOTE_MISSING"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "gaps": [],
+      "hadQuote": false,
+      "liquidityUsd": "26847",
+      "top10Bps": 2781
+    },
+    {
+      "mint": "A3H3i6NApqJhuW17dXV6jdfKcJPmrRdz9dyAufWBXqnD",
+      "name": "bob / SOL",
+      "discoveredVia": "trending",
+      "quoteError": "jupiter 429: {\"code\":429,\"message\":\"[API Gateway] Too many requests\"}",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "QUOTE_MISSING",
+        "POOL_YOUNG"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "gaps": [],
+      "hadQuote": false,
+      "liquidityUsd": "13376",
+      "top10Bps": 3001
+    },
+    {
+      "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+      "name": "WETH / SOL",
+      "discoveredVia": "trending",
+      "withCoinGecko": "review",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [
+        "MINT_AUTHORITY"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "1664994",
+      "top10Bps": 7695
+    },
+    {
+      "mint": "CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH",
+      "name": "CASH / USDC",
+      "discoveredVia": "trending",
+      "withCoinGecko": "blocked",
+      "withoutCoinGecko": "blocked",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "UNSUPPORTED_EXTENSION",
+        "FREEZE_AUTHORITY",
+        "MINT_AUTHORITY"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "376925",
+      "top10Bps": 7873
+    },
+    {
+      "mint": "B34nXKzCgsJb9ChLuSHPRpXLE3WFSWyeT8Cqkzzmpump",
+      "name": "FIONA / SOL",
+      "discoveredVia": "trending",
+      "withCoinGecko": "eligible",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "66817",
+      "top10Bps": 3146
+    },
+    {
+      "mint": "KMNo3nJsBXfcpJTVhZcXLW7RmTwTt4GVFE7suUBo9sS",
+      "name": "KMNO / USDC",
+      "discoveredVia": "trending",
+      "withCoinGecko": "eligible",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "1638975",
+      "top10Bps": 5239
+    },
+    {
+      "mint": "ANYq8tELPCSTvEjWVpxzgvtHu2K5vXFZZEmnNJfQpump",
+      "name": "Sakura / SOL",
+      "discoveredVia": "trending",
+      "withCoinGecko": "review",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [
+        "CONCENTRATION_HIGH"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "10976",
+      "top10Bps": 8309
+    },
+    {
+      "mint": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+      "name": "STONK / SOL",
+      "discoveredVia": "trending",
+      "withCoinGecko": "eligible",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": true,
+      "coinGeckoReasons": [],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "2496477",
+      "top10Bps": 2122
+    },
+    {
+      "mint": "EV8dx9LywWrAPweEKxLyuQY3xhFyyf83jFe7QwQSpump",
+      "name": "QPOOP / SOL",
+      "discoveredVia": "new",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "LIQUIDITY_LOW",
+        "ACTIVITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "2053",
+      "top10Bps": null
+    },
+    {
+      "mint": "DqQT1ZeT6VfX5WYyYgUaqAhjc2jhHME28o69J8i9pump",
+      "name": "SOLQUEEN / SOL",
+      "discoveredVia": "new",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "LIQUIDITY_LOW",
+        "ACTIVITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "2332",
+      "top10Bps": null
+    },
+    {
+      "mint": "3Ur2jd4pJ2GhBqzRWhFCcD239dAL5mAbf14MSPXGUyyz",
+      "name": "Larry / SOL",
+      "discoveredVia": "new",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_LOW",
+        "ACTIVITY_LOW",
+        "CONCENTRATION_HIGH",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "degradedWithout": [
+        "LIQUIDITY_UNAVAILABLE",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "gaps": [
+        "coingecko:no-price:3Ur2jd4pJ2GhBqzRWhFCcD239dAL5mAbf14MSPXGUyyz"
+      ],
+      "hadQuote": true,
+      "liquidityUsd": "0",
+      "top10Bps": 9987
+    },
+    {
+      "mint": "2MMsPt8yfvEhkAEZRmhzoFf9KpEsxuy5yunbTDY7Auu2",
+      "name": "PVE / SOL",
+      "discoveredVia": "new",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "LIQUIDITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE",
+        "QUOTE_GAP_HIGH"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "1663",
+      "top10Bps": null
+    },
+    {
+      "mint": "BQnsnqeBjh8YQ2MHqX1bGrq6uPqHFfdKV6ZBzoMzLNvR",
+      "name": "Punch / SOL",
+      "discoveredVia": "new",
+      "quoteError": "jupiter 429: {\"code\":429,\"message\":\"[API Gateway] Too many requests\"}",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "QUOTE_MISSING",
+        "LIQUIDITY_LOW",
+        "ACTIVITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE"
+      ],
+      "gaps": [],
+      "hadQuote": false,
+      "liquidityUsd": "6476",
+      "top10Bps": null
+    },
+    {
+      "mint": "F9eKh1AJSKQAt4qHh45hu6pdfD2H9jjHmqYa85sdpump",
+      "name": "UI / SOL",
+      "discoveredVia": "new",
+      "quoteError": "jupiter 429: {\"code\":429,\"message\":\"[API Gateway] Too many requests\"}",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "QUOTE_MISSING",
+        "LIQUIDITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE"
+      ],
+      "gaps": [],
+      "hadQuote": false,
+      "liquidityUsd": "2594",
+      "top10Bps": null
+    },
+    {
+      "mint": "5vPZArAvgWrBaDPMtShg4BmuP8oXczoJQKWCitrBHmaz",
+      "name": "TRUMP2028 / SOL",
+      "discoveredVia": "new",
+      "quoteError": "jupiter 429: {\"code\":429,\"message\":\"[API Gateway] Too many requests\"}",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "QUOTE_MISSING",
+        "ACTIVITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE"
+      ],
+      "gaps": [],
+      "hadQuote": false,
+      "liquidityUsd": "56505",
+      "top10Bps": null
+    },
+    {
+      "mint": "HZ9LvZcnUrGAjfdD5vqD6DZctYQ8yNspuTF3g9Ekpump",
+      "name": "パンチ / SOL",
+      "discoveredVia": "new",
+      "quoteError": "jupiter 429: {\"code\":429,\"message\":\"[API Gateway] Too many requests\"}",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "QUOTE_MISSING",
+        "LIQUIDITY_LOW",
+        "ACTIVITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE"
+      ],
+      "gaps": [],
+      "hadQuote": false,
+      "liquidityUsd": "1314",
+      "top10Bps": null
+    },
+    {
+      "mint": "9gFWLH87Qt7TVpgg5JTe41wowSP9afGQ45qEQ1DdZYGC",
+      "name": "PUNCH / SOL",
+      "discoveredVia": "new",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "24370",
+      "top10Bps": null
+    },
+    {
+      "mint": "FMKvfo2wwa7YjYXrZXVDyMjuRGNRsDV5zvxHidPypump",
+      "name": "INUX / SOL",
+      "discoveredVia": "new",
+      "withCoinGecko": "unknown",
+      "withoutCoinGecko": "unknown",
+      "materialDifference": false,
+      "coinGeckoReasons": [
+        "LIQUIDITY_LOW",
+        "ACTIVITY_LOW",
+        "POOL_YOUNG",
+        "CONCENTRATION_UNAVAILABLE",
+        "QUOTE_GAP_HIGH"
+      ],
+      "degradedWithout": [
+        "PRICE_UNAVAILABLE",
+        "PRICE_UNAVAILABLE",
+        "LIQUIDITY_UNAVAILABLE",
+        "MARKET_EVIDENCE_REQUIRED"
+      ],
+      "gaps": [],
+      "hadQuote": true,
+      "liquidityUsd": "1460",
+      "top10Bps": null
+    }
+  ]
+}
