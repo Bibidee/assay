@@ -1,45 +1,60 @@
 # ASSAY
 
-A native Android financial operating system for Solana Seeker, built for the CoinGecko × Superteam Long Tail "Seeker Mobile Apps" track.
+**Know before you sign.** ASSAY is a native Android financial app for Solana Seeker. Every swap, payment and deposit is reduced to one
+reviewable record, the **ASSAY Decision Envelope**, before your wallet is asked to sign:
 
-**The ASSAY Decision Envelope**: every swap, payment or deposit binds independent CoinGecko observations, a versioned user policy, an executable
-Jupiter quote, the exact reviewed transaction message (SHA-256 digest), your wallet's authorization, and an outcome verified from chain data.
-Hard chain-safety rules cannot be overridden; soft market policies produce warnings you must acknowledge. Missing evidence is `unknown`, never "safe".
+> independent **CoinGecko** market evidence + your versioned policy + an executable **Jupiter** quote + the exact transaction message (SHA-256 digest) + your wallet's authorization + an outcome verified from **chain data**.
 
-> **Honest status**: see [RELEASE_STATUS.md](RELEASE_STATUS.md). Backend, decision engine, transaction safety and the app UI are implemented and tested
-> (unit tests + private mainnet-fork end-to-end). **Not yet verified**: native MWA on a device/emulator, share target, widget, FCM push, NFC, and a deployed Worker.
-> No mainnet transaction has been executed by this project.
+Built for the CoinGecko × Superteam Long Tail "Seeker Mobile Apps" track. No custody, no custom on-chain program, no runtime AI: your keys stay in your wallet (Mobile Wallet Adapter / Seed Vault).
 
-## Look and feel
-Original visual system (ink navy, glacier, mineral blue, amber; light and dark), a hallmark brand mark, and a decision "verdict" view that shows the result, the cost, every check, and what the decision would have been without CoinGecko. See [evidence/ui-preview](evidence/ui-preview/README.md) (web-preview renders with fixture data, not device screenshots).
+## What it does
+| Flow | How it is protected |
+|---|---|
+| **Protected swap** | Fresh quote and blockhash at prepare time; CoinGecko price gap, liquidity, concentration and age are checked; the exact message is decoded, validated and simulated; you see the refreshed quote and costs **before** the wallet opens. |
+| **Pay with any token** | Swap + exact `TransferChecked` + reference in **one atomic message**; the merchant gets exactly the requested amount or nothing happens. |
+| **Direct SOL / SPL payment** | Exact amount, recipient and reference; verified against the chain, not against the app. |
+| **Merchant terminal & QR** | Locked-term request with a unique reference; "paid" only after exact recipient delta, reference, finality and expiry are verified from chain data. |
+| **Split a bill / round-ups** | Exact integer shares (remainders distributed deterministically), each its own verified request. Round-up suggestions derive only from verified payments and never move money by themselves. |
+| **Earn (Jupiter Lend)** | Deposit and withdraw built from approved program instructions bound to your signer. Deposits are refused when independent evidence is missing. |
+| **RWA discovery** | CoinGecko issuer → verified Solana mint mapping; a token is not ownership of the underlying instrument. |
+| **Watch rules & alerts** | Bounded server cron; alerts are observed crossings, not guarantees. |
+
+### Rules that cannot be overridden
+Hard chain-safety rules (wrong network, unknown programs, approvals/delegation, authority changes, expired quotes, message tampering) block. Missing
+evidence is **unknown, never "safe"**; acknowledgements can never turn `unknown` into `eligible` and never override a block-mode premium limit.
+A confirmed transaction is shown as *verified* only if reconciliation finds no deviation from the reviewed bounds.
+
+## Why CoinGecko is indispensable (measured, not claimed)
+`evidence/coingecko/` re-runs the real decision engine on 30 live Solana mints with and without CoinGecko evidence. With CoinGecko: 5 eligible, 7 review, 1 blocked, 17 unknown.
+Without: 0 eligible, 0 review, 1 blocked, 29 unknown. The decision changed for 12 of 30; for the other 18 CoinGecko did **not** change the outcome (17 stay `unknown` because holder data or a route is missing). The report includes those cases.
+
+## Status at a glance
+Read [RELEASE_STATUS.md](RELEASE_STATUS.md) for the per-requirement ledger. Verified: unit/contract/adversarial tests, Surfpool end-to-end on a private mainnet fork (swap, atomic pay, SOL/USDC payments, Earn deposit + withdraw, bill split),
+both Workers deployed with D1 and cron, signed APKs. **Not verified on a physical device**: MWA connect/sign, camera scan, TalkBack (no emulator/KVM was available). No mainnet transaction has been executed by this project. Browser previews in `evidence/ui-preview` are fixtures, not device evidence.
 
 ## Architecture
 ```
-apps/mobile     Expo/RN (Solana Mobile template) + MWA; screens: Home, Explore/Inspect, Scan, Wallet, Merchant, Earn, RWA, Policy, Watch, Diagnostics
-apps/api        Cloudflare Worker + D1: auth, market, intents, merchant requests, earn, watch cron
-packages/decision      deterministic BigInt/fixed-point evaluation, envelope lifecycle, CoinGecko ablation (shared with the app)
-packages/adapters      CoinGecko Pro, Jupiter (Swap V2 build, Lend Earn), allowlisted RPC
-packages/transactions  compose (own v0 message), decode, validate, simulate, reconcile
-migrations      D1 schema   tests/fork   Surfpool harness + e2e   evidence/  sanitized results
+apps/mobile            Expo/React Native, Mobile Wallet Adapter, BigInt amounts, on-device digest recheck
+apps/api               Cloudflare Worker + D1: auth, market, intents, requests, groups, earn, watch cron
+packages/decision      deterministic fixed-point evaluation, envelope lifecycle, CoinGecko ablation
+packages/contracts     shared API response contracts + validators (used by contract tests and preview fixtures)
+packages/adapters      CoinGecko Pro, Jupiter, allowlisted RPC
+packages/transactions  compose, decode, validate, simulate, reconcile, verify payments
+migrations/            D1 schema (0002 adds the one-live-attempt-per-intent guard)
+tests/                 fork e2e (Surfpool), CoinGecko ablation, UI preview harness
 ```
-Flows: protected swap · direct SPL/SOL pay · atomic any-token pay (swap + exact `TransferChecked` + reference in one message) · merchant terminal with local QR and chain-verified "paid" ·
-Jupiter Lend Earn deposit/withdraw · CoinGecko RWA issuer→Solana mint mapping · watch rules/alerts · policy editor · diagnostics.
+Security design: [docs/SECURITY.md](docs/SECURITY.md). Operations and quotas: [docs/OPERATIONS.md](docs/OPERATIONS.md). Release process: [docs/RELEASE.md](docs/RELEASE.md).
 
-Security highlights: single-use Ed25519 sign-in challenges, HMAC sessions with D1 revocation, no backend keys, no raw RPC/upstream proxy, pre-sign decode that rejects unknown programs / approvals / authority changes / extra signers / fee bloat,
-on-device digest recheck before and after the wallet signs, idempotent submission, payment verified only by exact recipient delta + reference + success.
+## Builds and backends
+- **Production** `app.assay.seeker` → https://assay-api.assay-seeker.workers.dev (Solana mainnet; funded users pay their own fees).
+- **Judge** `app.assay.seeker.judge` → https://assay-api-judge.assay-seeker.workers.dev (devnet, test assets only; swap/Earn/RWA off because devnet has no matching liquidity/Lend).
 
 ## Develop
 ```
-npm install
-npx vitest run                 # 43 tests
-node scripts/secret-scan.mjs
-cd apps/api && cp ../../.env.example .dev.vars   # fill keys locally (gitignored)
+npm ci
+npm run typecheck && npm test && npm run secret-scan
+cd apps/mobile && npm ci --legacy-peer-deps && npx tsc --noEmit && npx eslint src --quiet
 ```
-Fork e2e: start Surfpool (mainnet fork), `wrangler dev --env test`, `NODE_USE_ENV_PROXY=1 node tests/fork/upstream-forwarder.mjs`, `npx tsx tests/fork/e2e-api.ts`.
-Mobile: `cd apps/mobile && npm install --legacy-peer-deps`, `APP_ENV=judge API_BASE_URL=https://… npx expo prebuild -p android`, build with JDK 17. Release signing: docs/OPERATIONS.md.
+Fork e2e: start Surfpool (mainnet fork), `wrangler dev --env test`, `node tests/fork/upstream-forwarder.mjs`, then `npx tsx tests/fork/e2e-api.ts` and `e2e-extra.ts`. Keys live in Worker secrets / gitignored `.dev.vars` only (see `.env.example`).
 
-## Builds
-- **Production** (`app.assay.seeker`): mainnet Worker, all validated flows enabled.
-- **Judge** (`app.assay.seeker.judge`): devnet Worker; swap/Earn/RWA disabled (no devnet Jupiter/Lend parity); sign-in, evidence, direct payments, merchant terminal.
-
-Data: [CoinGecko](https://www.coingecko.com/). Docs: [OPERATIONS](docs/OPERATIONS.md) · [PROVENANCE](docs/PROVENANCE.md) · [ELIGIBILITY](docs/ELIGIBILITY.md) · [PRIVACY](docs/PRIVACY.md) · [TERMS](docs/TERMS.md) · [DAPP_STORE](docs/DAPP_STORE.md) · [FEASIBILITY](FEASIBILITY.md) · [EVIDENCE](EVIDENCE.md).
+Market data: [CoinGecko](https://www.coingecko.com/). Licence: MIT. Privacy: [docs/PRIVACY.md](docs/PRIVACY.md). Terms: [docs/TERMS.md](docs/TERMS.md).

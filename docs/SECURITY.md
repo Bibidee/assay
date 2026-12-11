@@ -1,0 +1,21 @@
+# Security model
+
+**Custody**: none. The Worker holds no signing key; every transaction is signed by the user's wallet. No unlimited delegation or token approval is ever composed.
+
+**Message integrity**: the Worker composes its own v0 message, decodes it, validates every instruction against an allowlist (programs, mints, expected settlement, SOL ceiling, compute-price cap), simulates the exact bytes and binds the SHA-256 digest into the envelope. On submit the signed message is re-hashed and the user signature verified; any difference stops the send before broadcast.
+
+**Duplicate execution**: `attempts` has a partial unique index (`migrations/0002`): at most one live attempt per intent regardless of revision. A new prepare supersedes older revisions (they are no longer signable). If an attempt's outcome is unknown, re-prepare is refused until the signature is absent from chain **and** the blockhash has expired. Earn additionally refuses a second live Earn attempt per wallet within 2 minutes. Retries of the same signed bytes are idempotent.
+
+**Decision rules**: hard rules (`kind: hard`) block or yield `unknown`. Soft rules warn and need explicit acknowledgement. `unknown` evidence and block-mode premium limits cannot be acknowledged away. Earn deposits require `eligible`.
+
+**Re-approval**: prepare re-evaluates with fresh evidence and quote. If status, risk reasons, quote bounds (>0.5%) or premium (>25 bps) changed from what the user reviewed, the server returns `REVIEW_CHANGED` with the refreshed terms and does not prepare; the app shows them and requires renewed approval.
+
+**Payment verification**: exact recipient delta in the settlement mint (SOL via lamport delta through the same verifier), unique reference present, finality threshold met, block time not after request expiry. Anything else is recorded as an exception, never "paid". Receipts link to an explorer only for mainnet/devnet; forks have none.
+
+**Reconciliation**: status endpoints read chain data. A confirmed transaction with a deviation (output below reviewed minimum, payment mismatch) returns `verified: false` and the app shows "Confirmed, NOT verified".
+
+**Backend surface**: Ed25519 single-use sign-in challenges, HMAC sessions with D1 revocation, per-user and per-IP rate limits, allowlisted RPC methods only, no raw RPC or arbitrary-upstream proxy, provider keys only as Worker secrets.
+
+**Amounts**: BigInt/fixed-point end to end (shared engine on server and device). The mobile app has no floating-point money conversions (`assay/amount.ts`).
+
+**Secrets**: never in Git, APKs, logs or evidence; `scripts/secret-scan.mjs` runs in CI and over unpacked APKs before release. Release keystores are outside the repository; CI has no signing material.
