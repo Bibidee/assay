@@ -5,7 +5,7 @@ import { Text } from '@/assay/text'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { get } from '@/assay/api'
-import { Geo, HeroGeo } from '@/assay/art'
+import { Geo, Hatch } from '@/assay/art'
 import { useSession } from '@/assay/session'
 import { ActionTile, Attribution, Avatar, Btn, Card, Chevron, Empty, ErrorNote, FadeIn, Hero, HRow, Icon, ListRow, Loading, MiniTile, Pill, Promo, Screen, SectionTitle, Steps, T, fmtUsd, short } from '@/assay/ui'
 import { IS_JUDGE } from '@/assay/config'
@@ -51,7 +51,7 @@ export default function Home() {
     return (
       <Screen large>
         <View style={{ marginHorizontal: -space.lg, marginTop: -(insets.top + space.md), backgroundColor: c.hero, paddingTop: insets.top + space.lg, paddingHorizontal: space.xl, paddingBottom: space.xxl, gap: space.lg, overflow: 'hidden', borderBottomWidth: 4, borderBottomColor: c.gold }}>
-          <View pointerEvents="none" style={{ position: 'absolute', right: -100, top: -40 }}><HeroGeo size={380} /></View>
+          <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0 }}><Hatch width={260} height={420} /></View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Mark size={32} />
             <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 5 }}>ASSAY</Text>

@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { radius, space, type, useColors, type Colors } from './theme'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { Coin, Geo, Guilloche, HeroGeo, Seal } from './art'
+import { Coin, Geo, Guilloche, Hatch, HeroGeo, Seal } from './art'
 import { ScrollView as HScroll } from 'react-native'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'muted' | 'accent'
@@ -83,14 +83,14 @@ export function Card({ children, style, tone, onPress, padded = true }: { childr
 export function Hero({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const c = useColors()
   return (
-    <View style={[{ backgroundColor: c.hero, borderRadius: radius.xl, padding: space.xl, gap: space.sm, overflow: 'hidden' }, style]}>
+    <View style={[{ backgroundColor: c.hero, borderRadius: radius.md, padding: space.xl, gap: space.sm, overflow: 'hidden', borderTopWidth: 3, borderTopColor: c.gold }, style]}>
       <HeroArt />
       {children}
     </View>
   )
 }
 export function HeroArt() {
-  return <View pointerEvents="none" style={{ position: 'absolute', right: -90, top: -70 }}><HeroGeo size={300} /></View>
+  return <View pointerEvents="none" style={{ position: 'absolute', right: 0, top: 0 }}><Hatch width={150} height={190} /></View>
 }
 
 export function Btn({ title, onPress, kind = 'primary', busy, disabled, icon, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean; icon?: ReactNode; small?: boolean }) {

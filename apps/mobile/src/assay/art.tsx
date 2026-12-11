@@ -197,14 +197,19 @@ export function Geo({ variant = 0, a = '#5B3DF5', b = '#F2B63C', c = '#14102B', 
   )
 }
 
-/** Hero-block ornament: large flat circle, ring, gold dot. Sits clipped in a corner. */
-export function HeroGeo({ size = 300, tint = '#5B3DF5' }: { size?: number; tint?: string }) {
+/** Engraved diagonal hatching for hero blocks: fine parallel lines that thicken toward one edge. No circles, no gradients. */
+export function Hatch({ width = 160, height = 200 }: { width?: number; height?: number }) {
+  const n = Math.ceil((width + height) / 9)
   return (
-    <Svg pointerEvents="none" width={size} height={size} viewBox="0 0 300 300">
-      <Circle cx="200" cy="100" r="150" fill={tint} />
-      <Circle cx="200" cy="100" r="104" stroke="#FFFFFF" strokeOpacity={0.22} strokeWidth="1.5" fill="none" />
-      <Circle cx="200" cy="100" r="64" stroke="#FFFFFF" strokeOpacity={0.22} strokeWidth="1.5" fill="none" />
-      <Circle cx="200" cy="100" r="16" fill="#F2B63C" />
+    <Svg pointerEvents="none" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      {Array.from({ length: n }, (_, i) => {
+        const x = i * 9
+        const t = Math.min(1, x / (width + height))
+        return <Line key={i} x1={x} y1={0} x2={x - height} y2={height} stroke="#9B86FF" strokeOpacity={0.12 + 0.38 * t} strokeWidth={0.8 + 1.6 * t} />
+      })}
     </Svg>
   )
+}
+export function HeroGeo({ size = 300 }: { size?: number; tint?: string }) {
+  return <Hatch width={size * 0.62} height={size * 0.62} />
 }
