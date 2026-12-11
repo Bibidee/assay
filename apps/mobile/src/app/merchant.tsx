@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { parseAmount, fmtUnits } from '../assay/amount'
 import { useRouter } from 'expo-router'
+import { nfcAvailable, writePaymentTag } from '@/assay/nfc'
 import { Pressable, Share, View } from 'react-native'
 import { Text } from '@/assay/text'
 import { get, post } from '@/assay/api'
@@ -14,6 +15,8 @@ export default function Merchant() {
   const c = useColors()
   const s = useSession()
   const router = useRouter()
+  const [nfcOk, setNfcOk] = useState(false)
+  useEffect(() => { void nfcAvailable().then(setNfcOk) }, [])
   const [amt, setAmt] = useState('5')
   const [purpose, setPurpose] = useState('')
   const [req, setReq] = useState<any>(null)
@@ -71,6 +74,7 @@ export default function Merchant() {
             {st?.signature ? <Row k="Signature" v={short(st.signature, 8)} /> : null}
             {st?.finality ? <Row k="Finality" v={st.finality} /> : null}
           </Card>
+          {nfcOk ? <Btn kind="secondary" title="Write to NFC tag" onPress={async () => { try { await writePaymentTag(req.link); setErr(null) } catch { setErr('Could not write the tag.') } }} /> : null}
           <Btn kind="secondary" title="Share link" onPress={() => Share.share({ message: req.link })} />
           <Btn kind="ghost" title="New request" onPress={() => { setReq(null); setSt(null) }} />
         </>

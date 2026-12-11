@@ -8,7 +8,7 @@ import { FlowPanel, useProtectedFlow } from '@/assay/flow'
 import { useSession } from '@/assay/session'
 import { Attribution, Btn, Card, ErrorNote, Hero, Loading, Notice, Pill, Row, Screen, T, short } from '@/assay/ui'
 import { space, type, useColors } from '@/assay/theme'
-import { IS_JUDGE, USDC_MAINNET } from '@/assay/config'
+import { CLUSTER, IS_JUDGE, USDC_MAINNET } from '@/assay/config'
 
 export default function Pay() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -19,6 +19,7 @@ export default function Pay() {
   const flow = useProtectedFlow()
   useEffect(() => { get(`/v1/pay/${id}`).then(setReq).catch((e) => setErr(e.message)) }, [id])
   if (!req && !err) return <Screen><Loading /></Screen>
+  if (req && req.network !== CLUSTER) return <Screen><Notice tone="bad">{`This request is for ${req.network}; this build only pays on ${CLUSTER}. Nothing was opened.`}</Notice></Screen>
   const human = req ? fmtUnits(req.units, req.decimals, req.decimals) : ''
   const symbol = req?.mint === USDC_MAINNET ? 'USDC' : req?.mint === 'SOL' ? 'SOL' : short(req?.mint ?? '', 4)
   const base = (op: string, input: string) => ({ operation: op, inputMint: input, outputMint: req?.mint, amountUnits: req?.units, recipient: req?.recipient, reference: req?.reference })

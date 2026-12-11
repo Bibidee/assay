@@ -19,6 +19,8 @@ const previewAlias = preview ? {
   'expo-secure-store': path.resolve(__dirname, 'preview/secure-store-stub.ts'),
   'expo-camera': path.resolve(__dirname, 'preview/camera-stub.tsx'),
   'react-native-quick-crypto': path.resolve(__dirname, 'preview/noop.ts'),
+  'react-native-nfc-manager': path.resolve(__dirname, 'preview/nfc-stub.ts'),
+  'expo-share-intent': path.resolve(__dirname, 'preview/share-intent-stub.tsx'),
 } : {}
 const upstream = config.resolver.resolveRequest
 config.resolver.resolveRequest = (context, moduleName, platform) => {

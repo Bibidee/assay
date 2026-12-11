@@ -3,11 +3,13 @@ import { StatusBar } from 'expo-status-bar'
 import { Providers } from '@/assay/providers'
 import { useColors } from '@/assay/theme'
 import { useAssayFonts } from '@/assay/fonts'
+import { ShareHandler } from '@/assay/share'
 
 function Inner() {
   const c = useColors()
   return (
     <>
+      <ShareHandler />
       <StatusBar style={c.dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerStyle: { backgroundColor: c.bg }, headerTintColor: c.text, headerShadowVisible: false, headerTitleStyle: { fontFamily: 'PJS_800', fontSize: 17 }, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: c.bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

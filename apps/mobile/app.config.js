@@ -43,6 +43,9 @@ module.exports = {
       './plugins/withReleaseSigning',
       ['expo-camera', { cameraPermission: 'ASSAY uses the camera only to scan payment QR codes.', recordAudioAndroidPermission: false }],
       'expo-secure-store',
+      ['expo-share-intent', { disableIOS: true, androidIntentFilters: ['text/*'] }],
+      ['react-native-nfc-manager', { nfcPermission: 'ASSAY reads and writes payment-request tags only when you tap the NFC button.', includeNdefEntitlement: false }],
+      './plugins/withAssayWidget',
     ],
     extra: {
       appEnv: APP_ENV,

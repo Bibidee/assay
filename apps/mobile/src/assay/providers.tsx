@@ -5,8 +5,8 @@ import { IS_JUDGE } from './config'
 import { SessionProvider } from './session'
 
 const identity: AppIdentity = IS_JUDGE
-  ? { name: 'ASSAY Judge', uri: 'https://assay.app', icon: 'favicon.ico' }
-  : { name: 'ASSAY', uri: 'https://assay.app', icon: 'favicon.ico' }
+  ? { name: 'ASSAY Judge', uri: 'https://github.com/Bibidee/assay', icon: 'favicon.ico' }
+  : { name: 'ASSAY', uri: 'https://github.com/Bibidee/assay', icon: 'favicon.ico' }
 const cluster = IS_JUDGE ? createSolanaDevnet() : createSolanaMainnet('https://api.mainnet-beta.solana.com')
 
 export function Providers({ children }: { children: ReactNode }) {

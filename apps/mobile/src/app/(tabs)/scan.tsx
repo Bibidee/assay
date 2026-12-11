@@ -1,17 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
 import { Btn, Card, ErrorNote, Icon, Input, Notice, Screen, T } from '@/assay/ui'
 import { radius, space, useColors } from '@/assay/theme'
+import { IS_JUDGE } from '@/assay/config'
+import { parsePayTarget } from '@/assay/paylink'
+import { nfcAvailable, readPaymentTag } from '@/assay/nfc'
 
-/** Accepts assay://pay/<id>, assay-judge://pay/<id>, https://…/pay/<id>, or a bare request id. */
-export function parsePayTarget(raw: string): string | null {
-  const t = raw.trim()
-  const m = t.match(/^(?:assay(?:-judge)?:\/\/|https:\/\/[a-z0-9.-]+\/)pay\/([0-9a-f]{24})\/?$/i) ?? t.match(/^([0-9a-f]{24})$/i)
-  return m ? m[1]!.toLowerCase() : null
-}
+export { parsePayTarget }
 
 export default function Scan() {
   const c = useColors()
@@ -19,8 +17,11 @@ export default function Scan() {
   const [text, setText] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [done, setDone] = useState(false)
+  const [nfc, setNfc] = useState(false)
+  useEffect(() => { void nfcAvailable().then(setNfc) }, [])
+  const tapTag = async () => { setErr(null); try { const u = await readPaymentTag(); if (!u) setErr('No ASSAY payment link found on that tag.'); else go(u) } catch { setErr('Could not read the tag. Nothing was opened.') } }
   const go = (raw: string) => {
-    const id = parsePayTarget(raw)
+    const id = parsePayTarget(raw, IS_JUDGE)
     if (!id) { setErr('That is not an ASSAY payment request. Nothing was opened.'); return }
     setErr(null); setDone(true); router.push(`/pay/${id}`)
     setTimeout(() => setDone(false), 1500)
@@ -53,6 +54,7 @@ export default function Scan() {
           <View style={{ flex: 1 }}><Btn small kind="secondary" title="Paste" onPress={async () => setText(await Clipboard.getStringAsync())} /></View>
           <View style={{ flex: 1 }}><Btn small title="Open" onPress={() => go(text)} disabled={!text.trim()} /></View>
         </View>
+        {nfc ? <Btn small kind="secondary" title="Tap an NFC tag" onPress={tapTag} /> : null}
         <ErrorNote message={err} />
       </Card>
       <Notice>ASSAY opens only its own payment links. Anything else is ignored.</Notice>
