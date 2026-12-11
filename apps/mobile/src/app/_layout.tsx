@@ -4,9 +4,12 @@ import { Providers } from '@/assay/providers'
 import { useColors } from '@/assay/theme'
 import { useAssayFonts } from '@/assay/fonts'
 import { ShareHandler } from '@/assay/share'
+import { wirePushListeners } from '@/assay/push'
+import { useEffect } from 'react'
 
 function Inner() {
   const c = useColors()
+  useEffect(() => wirePushListeners(), [])
   return (
     <>
       <ShareHandler />

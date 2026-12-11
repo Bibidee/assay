@@ -20,6 +20,7 @@ const previewAlias = preview ? {
   'expo-camera': path.resolve(__dirname, 'preview/camera-stub.tsx'),
   'react-native-quick-crypto': path.resolve(__dirname, 'preview/noop.ts'),
   'react-native-nfc-manager': path.resolve(__dirname, 'preview/nfc-stub.ts'),
+  'expo-notifications': path.resolve(__dirname, 'preview/notifications-stub.ts'),
   'expo-share-intent': path.resolve(__dirname, 'preview/share-intent-stub.tsx'),
 } : {}
 const upstream = config.resolver.resolveRequest

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { alertsEnabled, disableAlerts, enableAlerts } from '@/assay/push'
 import { get, post } from '@/assay/api'
 import { useSession } from '@/assay/session'
-import { Btn, Card, Empty, ErrorNote, Icon, Input, ListRow, Notice, Screen, Segmented, SectionTitle, short } from '@/assay/ui'
+import { Btn, Card, Empty, ErrorNote, Icon, Input, ListRow, Notice, Screen, Segmented, SectionTitle, short, T } from '@/assay/ui'
 import { space } from '@/assay/theme'
 
 import { formatScaled } from '@assay/decision'
@@ -18,6 +19,9 @@ export default function Watch() {
   const [dir, setDir] = useState<'above' | 'below'>('above')
   const [thr, setThr] = useState('')
   const [err, setErr] = useState<string | null>(null)
+  const [push, setPush] = useState(false)
+  useEffect(() => { void alertsEnabled().then(setPush) }, [])
+  const togglePush = async () => { setErr(null); if (push) { await disableAlerts(); setPush(false); return } const r = await enableAlerts().catch((e) => ({ ok: false, reason: String(e?.message ?? e) })); if (r.ok) setPush(true); else setErr(r.reason ?? 'Could not enable alerts') }
   const load = useCallback(async () => {
     try { const [r, i] = await Promise.all([get('/v1/watch/rules'), get('/v1/alerts/inbox')]); setRules(r.rules ?? []); setInbox(i.alerts ?? []) } catch (e: any) { setErr(e.message) }
   }, [])
@@ -30,6 +34,11 @@ export default function Watch() {
   return (
     <Screen>
       <Notice>Rules are checked on the server on a schedule using CoinGecko data. Alerts land in this inbox. Push notifications need a Firebase-enabled build and are reported in Diagnostics.</Notice>
+      <Card>
+        <T bold>Push alerts</T>
+        <T small muted>Optional. ASSAY registers this device with Firebase Cloud Messaging only after you turn this on, and sends no balances or amounts. You can turn it off at any time.</T>
+        <Btn kind={push ? 'secondary' : 'primary'} small title={push ? 'Turn off push alerts' : 'Turn on push alerts'} onPress={togglePush} />
+      </Card>
       <SectionTitle>New rule</SectionTitle>
       <Card>
         <Input label="Token mint" value={mint} onChangeText={setMint} placeholder="Mint address" />

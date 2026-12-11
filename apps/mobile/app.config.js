@@ -13,6 +13,8 @@ module.exports = {
     userInterfaceStyle: 'automatic',
     icon: './assets/images/icon.png',
     android: {
+      // Firebase client config is supplied at build time (never committed): GOOGLE_SERVICES_JSON=/path/google-services.json
+      ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
       package: judge ? 'app.assay.seeker.judge' : 'app.assay.seeker',
       versionCode: 1,
       adaptiveIcon: {
@@ -46,6 +48,7 @@ module.exports = {
       ['expo-share-intent', { disableIOS: true, androidIntentFilters: ['text/*'] }],
       ['react-native-nfc-manager', { nfcPermission: 'ASSAY reads and writes payment-request tags only when you tap the NFC button.', includeNdefEntitlement: false }],
       './plugins/withAssayWidget',
+      ['expo-notifications', { color: '#5B3DF5' }],
     ],
     extra: {
       appEnv: APP_ENV,

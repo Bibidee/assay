@@ -23,7 +23,7 @@ function cors(env: Env, req: Request, res: Response): Response {
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const requestId = rid(); const url = new URL(req.url); const t0 = now();
-    if (req.method === 'OPTIONS') return cors(env, req, new Response(null, { status: 204, headers: { 'access-control-allow-methods': 'GET,POST,PATCH', 'access-control-allow-headers': 'authorization,content-type,idempotency-key' } }));
+    if (req.method === 'OPTIONS') return cors(env, req, new Response(null, { status: 204, headers: { 'access-control-allow-methods': 'GET,POST,PATCH,DELETE', 'access-control-allow-headers': 'authorization,content-type,idempotency-key' } }));
     try {
       const res = await route(req, env, ctx, url);
       const out = cors(env, req, res); out.headers.set('x-request-id', requestId); return out;
@@ -83,6 +83,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (m === 'GET' && p === '/v1/roundups') return json(await groups.roundupSummary(env, s));
   if (m === 'POST' && p === '/v1/watch/rules') return json(await watch.createRule(env, s, await body(req)));
   if (m === 'GET' && p === '/v1/watch/rules') return json(await watch.listRules(env, s));
+  if (m === 'DELETE' && p === '/v1/devices') return json(await watch.revokeDevice(env, s, await body(req)));
   if (m === 'POST' && p === '/v1/devices') return json(await watch.registerDevice(env, s, await body(req)));
   if (m === 'GET' && p === '/v1/alerts/inbox') return json(await watch.inbox(env, s));
 
