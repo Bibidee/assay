@@ -12,3 +12,10 @@
 
 Separate keystores; neither is in Git. Built with JDK 17, arm64-v8a only, release signing injected via environment.
 **Not verified**: installation and runtime on a device or emulator (none available here). arm64-v8a only, so no x86 emulator image.
+
+## Final build (redesign + trimmed permissions) — supersedes the hashes above
+- `apksigner verify`: exit 0 for both. Signer certs: production `577092730e32…c5300`, judge `49ad46a377af…23b0a7` (distinct keystores).
+- Permissions (both): CAMERA, INTERNET, VIBRATE, ACCESS_NETWORK_STATE (+ app-private receiver permission). No microphone, storage or biometric permissions.
+- Each APK embeds only its own Worker URL (production: `assay-api.assay-seeker.workers.dev`; judge: `assay-api-judge.assay-seeker.workers.dev`); no preview-stub strings.
+- Secret scan of unpacked APKs: clean (1316 files each).
+- Not verified: install/run on a device, MWA connect/sign, TalkBack. No device or emulator was available.
