@@ -16,7 +16,7 @@
     "web": "expo start --web"
   },
   "displayName": "Expo Kit Wallet example",
-  "description": "A Solana mobile app template with Expo, React Native, Solana Kit, Mobile Wallet Adapter actions, and Uniwind.",
+  "description": "ASSAY: native Solana financial operating system for Seeker",
   "usecase": "Mobile",
   "keywords": [
     "expo",

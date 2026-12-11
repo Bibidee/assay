@@ -7,10 +7,10 @@ const DISPLAY: Record<string, string> = { '400': 'Sora_600', '500': 'Sora_600', 
 
 export function Text({ style, ...p }: TextProps) {
   const f = StyleSheet.flatten(style) ?? {}
-  if (f.fontFamily) return <RNText {...p} style={style} />
+  if (f.fontFamily) return <RNText maxFontSizeMultiplier={1.6} {...p} style={style} />
   const w = String(f.fontWeight ?? '400')
   const size = typeof f.fontSize === 'number' ? f.fontSize : 15
   const fam = (size >= 24 ? DISPLAY : BODY)[w] ?? BODY['400']
-  return <RNText {...p} style={[style, { fontFamily: fam, fontWeight: 'normal' }]} />
+  return <RNText maxFontSizeMultiplier={1.6} {...p} style={[style, { fontFamily: fam, fontWeight: "normal" }]} />
 }
 export const FONT = { body: 'PJS_500', bodyBold: 'PJS_700' }
