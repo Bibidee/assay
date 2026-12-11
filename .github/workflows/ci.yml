@@ -20,19 +20,22 @@ jobs:
           npm ci --legacy-peer-deps
           npx tsc --noEmit
           npx eslint src --quiet
-  android-build:
-    # Builds an unsigned judge APK with NO secrets (fork-safe); release signing happens only locally, outside CI.
+  android-config:
+    # Fork-safe, secret-free: generates the native project and checks identity + permissions. Signed release APKs are built locally (see docs/RELEASE.md).
     needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
       - run: npm ci
       - working-directory: apps/mobile
         run: |
           npm ci --legacy-peer-deps
-          ASSAY_APP_ENV=judge ASSAY_API_BASE_URL=https://assay-api-judge.assay-seeker.workers.dev npx expo prebuild --platform android --no-install
-          cd android && ./gradlew assembleRelease --no-daemon -q || echo "unsigned build step reported"
+          for E in judge production; do
+            APP_ENV=$E API_BASE_URL=https://example.invalid npx expo prebuild -p android --no-install --clean >/dev/null
+            M=android/app/src/main/AndroidManifest.xml
+            grep -q 'android.permission.CAMERA' $M
+            ! grep -q 'RECORD_AUDIO\|READ_EXTERNAL_STORAGE\|WRITE_EXTERNAL_STORAGE\|SYSTEM_ALERT_WINDOW' $M
+            if [ $E = judge ]; then grep -q 'app.assay.seeker.judge' android/app/build.gradle; fi
+          done
