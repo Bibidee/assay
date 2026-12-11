@@ -17,6 +17,6 @@ Legend: impl = code exists · test = automated test evidence · live = deployed 
 | Watch rules + inbox | yes | no e2e | no | cron on deployed Worker |
 | Groups / roundups | engine + schema only | unit | no | no UI/API wiring |
 | G7 advanced (NFC, IME, credit, leverage, privacy, telecom) | no | no | no | gated; not claimed |
-| Worker deploy (prod/judge) | config ready | — | **no** | needs Cloudflare API token (requested, not yet provided) |
-| Signed APKs | build pipeline ready | — | — | final build needs deployed API URL |
+| Worker deploy (prod/judge) | yes | deployed-Worker smoke (evidence/deployed) | **yes**: assay-api / assay-api-judge on workers.dev | measure CPU/D1 under load; FCM not configured |
+| Signed APKs (prod + judge) | yes | apksigner verify + APK secret scan | built, not yet released | on-device install untested; see evidence/release |
 | dApp Store | prep docs only | — | **no** | see docs/DAPP_STORE.md |
