@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)(process.env.PW ?? 'playwright');
 const base = process.env.BASE ?? 'http://127.0.0.1:8090'; const out = process.env.OUT ?? '/tmp/shots';
 const browser = await chromium.launch();
-for (const scheme of ['dark']) {
+for (const scheme of ['light', 'dark']) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme, isMobile: true, hasTouch: true });
   const page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('assay-preview-signed-in', '1'));
   const errs = []; page.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));

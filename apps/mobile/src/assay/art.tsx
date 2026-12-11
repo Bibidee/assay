@@ -97,3 +97,68 @@ export function Coin({ size = 64 }: { size?: number }) {
     </Svg>
   )
 }
+
+/** Shield with a check: the "evidence" illustration. */
+export function ShieldArt({ size = 120 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 120 120">
+      <Defs>
+        <SvgGrad id="sh" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#F6D98A" />
+          <Stop offset="1" stopColor="#C8962E" />
+        </SvgGrad>
+        <RadialGradient id="shh" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor="#F6D98A" stopOpacity="0.4" />
+          <Stop offset="1" stopColor="#F6D98A" stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Circle cx="60" cy="60" r="58" fill="url(#shh)" />
+      <Path d="M60 12 L98 26 V58 C98 82 82 98 60 108 C38 98 22 82 22 58 V26 Z" fill="url(#sh)" />
+      <Path d="M60 12 L98 26 V58 C98 82 82 98 60 108 Z" fill="#000" fillOpacity="0.14" />
+      <Path d="M42 60 L55 73 L80 46" stroke="#2A1B00" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </Svg>
+  )
+}
+
+/** Vault door: the "earn" illustration. */
+export function VaultArt({ size = 120 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 120 120">
+      <Defs>
+        <SvgGrad id="vt" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#B9A8FF" />
+          <Stop offset="1" stopColor="#5B3DF5" />
+        </SvgGrad>
+      </Defs>
+      <Rect x="10" y="14" width="100" height="92" rx="18" fill="url(#vt)" />
+      <Circle cx="60" cy="60" r="31" fill="#1B1148" fillOpacity="0.55" />
+      <Circle cx="60" cy="60" r="31" stroke="#E8B84A" strokeWidth="3" fill="none" />
+      <Circle cx="60" cy="60" r="8" fill="#E8B84A" />
+      {Array.from({ length: 8 }, (_, i) => (
+        <Line key={i} x1="60" y1="60" x2="60" y2="36" stroke="#E8B84A" strokeWidth="3" strokeLinecap="round" transform={`rotate(${i * 45} 60 60)`} />
+      ))}
+      <Rect x="104" y="40" width="6" height="14" rx="3" fill="#E8B84A" />
+      <Rect x="104" y="66" width="6" height="14" rx="3" fill="#E8B84A" />
+    </Svg>
+  )
+}
+
+/** QR/scan illustration for the pay promo. */
+export function ScanArt({ size = 120 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 120 120">
+      <Defs>
+        <SvgGrad id="sc" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#F6D98A" />
+          <Stop offset="1" stopColor="#C8962E" />
+        </SvgGrad>
+      </Defs>
+      <Rect x="14" y="14" width="92" height="92" rx="20" fill="url(#sc)" />
+      <Path d="M32 48 V36 a4 4 0 0 1 4 -4 H48 M72 32 H84 a4 4 0 0 1 4 4 V48 M88 72 V84 a4 4 0 0 1 -4 4 H72 M48 88 H36 a4 4 0 0 1 -4 -4 V72" stroke="#2A1B00" strokeWidth="6" strokeLinecap="round" fill="none" />
+      <Rect x="46" y="46" width="12" height="12" rx="2" fill="#2A1B00" />
+      <Rect x="62" y="46" width="12" height="12" rx="2" fill="#2A1B00" fillOpacity="0.6" />
+      <Rect x="46" y="62" width="12" height="12" rx="2" fill="#2A1B00" fillOpacity="0.6" />
+      <Rect x="62" y="62" width="12" height="12" rx="2" fill="#2A1B00" />
+    </Svg>
+  )
+}

@@ -20,7 +20,7 @@ function PillBar({ state, descriptors, navigation }: any) {
   const insets = useSafeAreaInsets()
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 10) + 6, paddingHorizontal: 16 }}>
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.tabBar, borderRadius: 34, padding: 6, borderWidth: 1, borderColor: 'rgba(232,184,74,0.35)', shadowColor: '#000', shadowOpacity: 0.7, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 12 }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.tabBar, borderRadius: 34, padding: 6, borderWidth: c.dark ? 1 : 0, borderColor: 'rgba(240,199,102,0.3)', shadowColor: '#2A1A80', shadowOpacity: c.dark ? 0.6 : 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 12 }}>
         {state.routes.map((route: any, i: number) => {
           const focused = state.index === i
           const title = descriptors[route.key].options.title ?? route.name

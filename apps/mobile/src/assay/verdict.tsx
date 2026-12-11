@@ -27,7 +27,7 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <Seal size={64} color={col} glyph={s === 'eligible' ? 'check' : s === 'review' ? 'warn' : s === 'blocked' ? 'x' : 'q'} />
         <View style={{ flex: 1 }}>
-          <Text style={[type.caption, { color: c.gold, textTransform: 'uppercase', letterSpacing: 2.5, fontWeight: '800' }]}>ASSAY verdict</Text>
+          <Text style={[type.caption, { color: '#F6D98A', textTransform: 'uppercase', letterSpacing: 2.5, fontWeight: '800' }]}>ASSAY verdict</Text>
           <Text accessibilityRole="header" style={{ color: c.onHero, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{WORD[s] ?? s}</Text>
         </View>
       </View>

@@ -1,7 +1,8 @@
-/** ASSAY visual system v3 — "dark luxe gold". An assay tests metal for purity, and the hallmark is the stamp of a pass.
- *  Warm black surfaces, ivory type, one metal accent (gold). Editorial serif (Fraunces) for numbers and headlines,
- *  Manrope for text. The app is dark by design in both system modes. */
-export const palette = { ink: '#0A0A0C', gold: '#E8B84A', goldLight: '#FFD98A', goldDeep: '#B8892B', ivory: '#F5F0E6', mint: '#5ED3A0' }
+import { useColorScheme } from 'react-native'
+
+/** ASSAY visual system v4 — "midnight violet & champagne gold". Deep indigo surfaces, a single refined violet for action,
+ *  gold used sparingly as the hallmark accent (hairlines, seals, highlights). Serif (Fraunces) for numbers and headlines. */
+export const palette = { ink: '#120C2B', violet: '#5B3DF5', gold: '#E2AE3D', goldLight: '#F6D98A', mint: '#19B38A' }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }
 export const radius = { sm: 12, md: 16, lg: 24, xl: 30, pill: 999 }
@@ -15,37 +16,72 @@ export const type = {
   mono: { fontSize: 12, fontFamily: 'monospace' as const },
 }
 
-const dark = {
+const light = {
+  dark: false,
+  bg: '#F5F3FA',
+  bgAlt: '#EAE6F5',
+  card: '#FFFFFF',
+  cardAlt: '#F8F7FD',
+  border: '#E4DFF2',
+  text: '#17112E',
+  muted: '#625C80',
+  faint: '#9893B5',
+  primary: '#5B3DF5',
+  accent: '#4B2FD6',
+  accentSoft: '#ECE8FF',
+  onAccent: '#FFFFFF',
+  gold: '#E2AE3D',
+  goldText: '#946A0A',
+  goldSoft: '#FBF0D4',
+  warn: '#A8700A',
+  warnSoft: '#FBEFD3',
+  ok: '#0E8A68',
+  okSoft: '#D9F4EA',
+  bad: '#CC3A50',
+  badSoft: '#FBE3E7',
+  hero: '#1B1148',
+  heroGrad: ['#1B1050', '#3524AE', '#5238E6'] as [string, string, string],
+  onHero: '#FFFFFF',
+  onHeroMuted: '#CFC6FF',
+  glass: 'rgba(255,255,255,0.12)',
+  tabBar: '#FFFFFF',
+  glow: '#E0D9FF',
+  shadow: 'rgba(50,30,150,0.14)',
+}
+const dark: typeof light = {
   dark: true,
-  bg: '#09090B',
-  bgAlt: '#17151A',
-  card: '#131216',
-  cardAlt: '#0F0E12',
-  border: '#2A2620',
-  text: '#F5F0E6',
-  muted: '#A8A090',
-  faint: '#6F695C',
-  primary: '#E8B84A',
-  accent: '#E8B84A',
-  accentSoft: 'rgba(232,184,74,0.13)',
-  onAccent: '#1A1203',
+  bg: '#0B0820',
+  bgAlt: '#161033',
+  card: '#171235',
+  cardAlt: '#120D2B',
+  border: '#2A2358',
+  text: '#F6F3FF',
+  muted: '#A9A4CE',
+  faint: '#6E69A0',
+  primary: '#6B4EFF',
+  accent: '#B7A6FF',
+  accentSoft: '#261D5E',
+  onAccent: '#1A1050',
   gold: '#E8B84A',
-  goldSoft: 'rgba(232,184,74,0.13)',
-  warn: '#FF9F5A',
-  warnSoft: 'rgba(255,159,90,0.14)',
-  ok: '#5ED3A0',
-  okSoft: 'rgba(94,211,160,0.14)',
-  bad: '#FF7A6B',
-  badSoft: 'rgba(255,122,107,0.15)',
-  hero: '#17130A',
-  heroGrad: ['#2A200C', '#16120A', '#0C0B08'] as [string, string, string],
-  onHero: '#F5F0E6',
-  onHeroMuted: '#B9AF98',
-  glass: 'rgba(245,240,230,0.07)',
-  tabBar: '#151317',
-  shadow: 'rgba(0,0,0,0.6)',
+  goldText: '#F0C766',
+  goldSoft: '#33270F',
+  warn: '#F0B24F',
+  warnSoft: '#3A2C12',
+  ok: '#4FD6AA',
+  okSoft: '#0F3A2E',
+  bad: '#FF8696',
+  badSoft: '#401A26',
+  hero: '#1B1148',
+  heroGrad: ['#1A1050', '#33229F', '#5238E6'] as [string, string, string],
+  onHero: '#FFFFFF',
+  onHeroMuted: '#C2B8FF',
+  glass: 'rgba(255,255,255,0.1)',
+  tabBar: '#1A1440',
+  glow: '#2A1D6B',
+  shadow: 'rgba(0,0,0,0.5)',
 }
-export type Colors = typeof dark
+
 export function useColors(): Colors {
-  return dark
+  return useColorScheme() === 'dark' ? dark : light
 }
+export type Colors = typeof light

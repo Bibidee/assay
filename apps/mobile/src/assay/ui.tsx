@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { radius, space, type, useColors, type Colors } from './theme'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { Coin, Guilloche, IngotStack } from './art'
+import { ScrollView as HScroll } from 'react-native'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'muted' | 'accent'
 const toneOf = (c: Colors, t: Tone) =>
@@ -32,7 +33,7 @@ export function Screen({ children, title, subtitle, right, scroll = true, large 
       {children}
     </View>
   )
-  const glow = <LinearGradient pointerEvents="none" colors={['#2B2210', c.bg]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 320 }} />
+  const glow = <LinearGradient pointerEvents="none" colors={[c.glow, c.bg]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 320 }} />
   return scroll ? (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {glow}
@@ -67,7 +68,7 @@ export function T({ children, muted, small, bold, color, style, mono, numberOfLi
 export function Card({ children, style, tone, onPress, padded = true }: { children: ReactNode; style?: ViewStyle; tone?: Tone; onPress?: () => void; padded?: boolean }) {
   const c = useColors()
   const t = tone ? toneOf(c, tone) : null
-  const base: ViewStyle = { backgroundColor: t ? t.bg : c.card, borderColor: t ? 'transparent' : c.border, borderWidth: 1, borderRadius: radius.lg, padding: padded ? space.lg : 0, gap: space.sm }
+  const base: ViewStyle = { backgroundColor: t ? t.bg : c.card, borderColor: c.dark && !t ? c.border : 'transparent', borderWidth: c.dark && !t ? 1 : 0, borderRadius: radius.lg, padding: padded ? space.lg : 0, gap: space.sm, shadowColor: c.shadow, shadowOpacity: c.dark ? 0 : 1, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: c.dark ? 0 : 3 }
   return onPress ? (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] }, style]}>{children}</Pressable>
   ) : (
@@ -79,20 +80,20 @@ export function Card({ children, style, tone, onPress, padded = true }: { childr
 export function Hero({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const c = useColors()
   return (
-    <LinearGradient colors={c.heroGrad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ borderRadius: radius.xl, padding: space.xl, gap: space.sm, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(232,184,74,0.4)' }, style]}>
+    <LinearGradient colors={c.heroGrad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ borderRadius: radius.xl, padding: space.xl, gap: space.sm, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(240,199,102,0.45)' }, style]}>
       <HeroArt />
       {children}
     </LinearGradient>
   )
 }
 export function HeroArt() {
-  return <View pointerEvents="none" style={{ position: 'absolute', right: -110, top: -110 }}><Guilloche size={320} opacity={0.5} /></View>
+  return <View pointerEvents="none" style={{ position: 'absolute', right: -110, top: -110 }}><Guilloche size={320} opacity={0.4} /></View>
 }
 
 export function Btn({ title, onPress, kind = 'primary', busy, disabled, icon, small }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean; icon?: ReactNode; small?: boolean }) {
   const c = useColors()
   const off = disabled || busy
-  const fg = kind === 'primary' ? c.onAccent : kind === 'danger' ? '#1A0503' : c.accent
+  const fg = kind === 'primary' || kind === 'danger' ? '#FFFFFF' : c.accent
   const solid = kind === 'secondary' ? c.accentSoft : kind === 'danger' ? c.bad : 'transparent'
   const inner = (
     <>
@@ -111,7 +112,7 @@ export function Btn({ title, onPress, kind = 'primary', busy, disabled, icon, sm
       style={({ pressed }) => ({ opacity: off ? 0.5 : 1, transform: [{ scale: pressed ? 0.975 : 1 }] })}
     >
       {kind === 'primary' ? (
-        <LinearGradient colors={['#FFDF92', '#E8B84A', '#C8962E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[box, { shadowColor: '#E8B84A', shadowOpacity: off ? 0 : 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: off ? 0 : 4 }]}>{inner}</LinearGradient>
+        <LinearGradient colors={['#7A5CFF', '#4F33E0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[box, { shadowColor: '#5B3DF5', shadowOpacity: off ? 0 : 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: off ? 0 : 4 }]}>{inner}</LinearGradient>
       ) : (
         <View style={[box, { backgroundColor: solid, borderWidth: kind === 'ghost' ? 1.5 : 0, borderColor: c.border }]}>{inner}</View>
       )}
@@ -133,12 +134,12 @@ export function Pill({ label, tone, dot }: { label: string; tone: Tone; dot?: bo
 export function Segmented<K extends string>({ value, options, onChange }: { value: K; options: [K, string][]; onChange: (k: K) => void }) {
   const c = useColors()
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: c.bgAlt, borderRadius: radius.pill, padding: 4, borderWidth: 1, borderColor: c.border }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: c.dark ? c.bgAlt : '#E6E1F6', borderRadius: radius.pill, padding: 4 }}>
       {options.map(([k, label]) => {
         const on = k === value
         return (
-          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(k)} style={{ flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.gold : 'transparent' }}>
-            <Text style={{ color: on ? c.onAccent : c.muted, fontWeight: '700', fontSize: 14 }}>{label}</Text>
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(k)} style={{ flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.primary : 'transparent' }}>
+            <Text style={{ color: on ? '#FFFFFF' : c.muted, fontWeight: '700', fontSize: 14 }}>{label}</Text>
           </Pressable>
         )
       })}
@@ -287,8 +288,8 @@ export function ActionTile({ icon, label, onPress }: { icon: React.ComponentProp
   const c = useColors()
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 9, transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-      <LinearGradient colors={['#2B2312', '#17130B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1.2, borderColor: 'rgba(232,184,74,0.7)' }}>
-        <Ionicons name={icon} size={27} color={c.gold} />
+      <LinearGradient colors={['#3A27B5', '#1B1050']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1.2, borderColor: 'rgba(240,199,102,0.75)' }}>
+        <Ionicons name={icon} size={27} color="#F6D98A" />
       </LinearGradient>
       <Text numberOfLines={1} style={{ color: c.text, fontSize: 12.5, fontWeight: '700', textAlign: 'center' }}>{label}</Text>
     </Pressable>
@@ -299,8 +300,8 @@ export function MiniTile({ icon, label, onPress }: { icon: React.ComponentProps<
   const c = useColors()
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
-      <Ionicons name={icon} size={25} color={c.text} />
-      <Text numberOfLines={1} style={{ color: c.muted, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
+      <Ionicons name={icon} size={25} color={c.accent} />
+      <Text numberOfLines={1} style={{ color: c.text, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
     </Pressable>
   )
 }
@@ -321,6 +322,25 @@ export function Banner({ title, body, cta, onPress }: { title: string; body: str
   )
 }
 export { IngotStack }
+
+/** Coloured, illustrated promo card used in the Home carousel. */
+export function Promo({ title, body, cta, onPress, colors, art, ink = '#FFFFFF', sub = 'rgba(255,255,255,0.8)', btnBg = '#FFFFFF', btnInk = '#111111', width }: { title: string; body: string; cta: string; onPress: () => void; colors: [string, string]; art: ReactNode; ink?: string; sub?: string; btnBg?: string; btnInk?: string; width: number }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({ width, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: radius.xl, padding: space.xl, minHeight: 200, overflow: 'hidden', gap: space.sm }}>
+        <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -10 }}>{art}</View>
+        <Text style={{ color: ink, fontSize: 23, fontWeight: '700', maxWidth: '62%', lineHeight: 28 }}>{title}</Text>
+        <Text style={{ color: sub, fontSize: 13, lineHeight: 19, maxWidth: '58%', fontWeight: '600' }}>{body}</Text>
+        <View style={{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: btnBg, borderRadius: radius.pill, paddingHorizontal: 20, paddingVertical: 11 }}>
+          <Text style={{ color: btnInk, fontWeight: '800', fontSize: 13 }}>{cta}</Text>
+        </View>
+      </LinearGradient>
+    </Pressable>
+  )
+}
+export function HRow({ children, snap }: { children: ReactNode; snap?: number }) {
+  return <HScroll horizontal showsHorizontalScrollIndicator={false} snapToInterval={snap} decelerationRate="fast" contentContainerStyle={{ gap: space.md, paddingRight: space.lg }} style={{ marginHorizontal: -space.lg }} {...{ contentInset: undefined }}><View style={{ width: space.lg - space.md }} />{children}</HScroll>
+}
 export const Chevron = () => {
   const c = useColors()
   return <Ionicons name="chevron-forward" size={18} color={c.faint} />
