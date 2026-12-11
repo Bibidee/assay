@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-11T06:00:18.676Z",
+  "api": "https://assay-api.tally-fin-9677b8c0.workers.dev",
+  "steps": [
+    {
+      "s": "login",
+      "d": {
+        "status": 200,
+        "ms": 153
+      }
+    },
+    {
+      "s": "nonce replay rejected",
+      "d": {
+        "status": 401,
+        "code": "NONCE_REUSED"
+      }
+    },
+    {
+      "s": "forged token rejected",
+      "d": 401
+    },
+    {
+      "s": "policy read",
+      "d": 100
+    },
+    {
+      "s": "wallet view (empty wallet)",
+      "d": {
+        "status": 200,
+        "sol": "0",
+        "holdings": 0
+      }
+    },
+    {
+      "s": "merchant request",
+      "d": {
+        "status": 200,
+        "link": "assay://pay/ecee994af93f34f06ccfa399"
+      }
+    },
+    {
+      "s": "public request view keys",
+      "d": [
+        "publicId",
+        "network",
+        "recipient",
+        "mint",
+        "decimals",
+        "units",
+        "reference",
+        "purpose",
+        "status",
+        "expiresAt"
+      ]
+    },
+    {
+      "s": "status (unpaid)",
+      "d": "waiting"
+    },
+    {
+      "s": "swap intent on this build",
+      "d": {
+        "status": 200
+      }
+    },
+    {
+      "s": "discover latency ms",
+      "d": [
+        310,
+        113,
+        96,
+        102,
+        98
+      ]
+    }
+  ]
+}

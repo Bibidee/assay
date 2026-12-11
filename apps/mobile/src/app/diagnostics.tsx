@@ -33,7 +33,7 @@ export default function Diagnostics() {
           <Row k="Health latency" v={ms != null ? `${ms} ms` : '—'} />
           <Row k="Swap / Pay / Earn / RWA" v={['swap', 'pay', 'earn', 'rwa'].map((k) => `${k}:${h.flags?.[k] ? 'on' : 'off'}`).join(' ')} />
           <Row k="Push (FCM) configured" v={h.fcm ? 'server yes' : 'no'} />
-          {h.usageToday?.map?.((u: any) => <Row key={u.provider} k={`${u.provider} calls today`} v={`${u.calls} (${u.errors} errors)`} />)}
+          {h.providerUsageToday?.map?.((u: any) => <Row key={u.provider} k={`${u.provider} calls today`} v={`${u.calls} (${u.errors} errors)`} />)}
         </Card>
       ) : null}
       <T small muted>Push delivery on a physical device has not been verified in this build; ASSAY does not claim it until it is.</T>
