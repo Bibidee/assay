@@ -11,13 +11,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Mobile deps (contract tests import the preview fixtures)
+        working-directory: apps/mobile
+        run: npm ci --legacy-peer-deps
       - run: npm run typecheck
       - run: npm test
       - run: npm run secret-scan
       - name: Mobile typecheck and lint
         working-directory: apps/mobile
         run: |
-          npm ci --legacy-peer-deps
           npx tsc --noEmit
           npx eslint src --quiet
   android-config:
