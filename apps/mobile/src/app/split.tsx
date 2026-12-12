@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Share, View } from 'react-native'
+import { Pressable, Share, View } from 'react-native'
+import { Text } from '@/assay/text'
+import { ApiError } from '@/assay/api'
+import { FIATS, FxPreview, useFxQuote, type Cur } from '@/assay/fx'
+import { haptic } from '@/assay/haptic'
 import { get, post } from '@/assay/api'
 import { useSession } from '@/assay/session'
 import { fmtUnits, parseAmount } from '@/assay/amount'
 import { Btn, Card, ErrorNote, Input, ListRow, Notice, Pill, Screen, SectionTitle, T } from '@/assay/ui'
 import { IS_JUDGE, USDC_MAINNET } from '@/assay/config'
 import { QrCode } from '@/assay/qr'
-import { space } from '@/assay/theme'
+import { radius, space, useColors } from '@/assay/theme'
 
 /** Split a bill into exact shares; each share is its own verified payment request. Also shows round-up suggestions (never automatic). */
 export default function Split() {
@@ -18,6 +22,10 @@ export default function Split() {
   const [view, setView] = useState<any>(null)
   const [round, setRound] = useState<any>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [cur, setCur] = useState<Cur>('NATIVE')
+  const [bump, setBump] = useState(0)
+  const c = useColors()
+  const fx = useFxQuote(cur, total, bump)
   const mint = IS_JUDGE ? 'SOL' : USDC_MAINNET
   const decimals = IS_JUDGE ? 9 : 6
   const unit = IS_JUDGE ? 'SOL' : 'USDC'
@@ -36,9 +44,14 @@ export default function Split() {
     try {
       const n = Number.parseInt(people, 10)
       if (!Number.isInteger(n) || n < 2 || n > 20) throw new Error('Choose 2 to 20 people')
-      const totalUnits = parseAmount(total, decimals)
-      setG(await post('/v1/groups', { title: title.trim() || 'Shared bill', mint, totalUnits, members: Array.from({ length: n }, (_, i) => ({ label: `Person ${i + 1}` })) }))
-    } catch (e: any) { setErr(e.message) }
+      const members = Array.from({ length: n }, (_, i) => ({ label: `Person ${i + 1}` }))
+      if (cur !== 'NATIVE') {
+        if (fx.q?.status !== 'ok') throw new Error('No valid exchange rate yet')
+        setG(await post('/v1/groups', { title: title.trim() || 'Shared bill', fiat: { currency: cur, amount: total.trim() }, expectUnits: fx.q.settlementUnits, members }))
+      } else setG(await post('/v1/groups', { title: title.trim() || 'Shared bill', mint, totalUnits: parseAmount(total, decimals), members }))
+    } catch (e: any) {
+      if (e instanceof ApiError && e.code === 'RATE_MOVED') { setBump((b) => b + 1); haptic.warn(); setErr('The exchange rate moved. Check the new total above, then create the shares again.') } else setErr(e.message)
+    }
   }
   if (!signedIn) return <Screen><Notice>Connect your wallet on the Home tab first.</Notice></Screen>
   return (
@@ -47,7 +60,15 @@ export default function Split() {
         <Card>
           <T bold>Split a bill</T>
           <Input label="What for" value={title} onChangeText={setTitle} placeholder="Dinner" autoCapitalize="sentences" />
-          <Input label="Total" value={total} onChangeText={setTotal} keyboardType="decimal-pad" suffix={unit} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {(['NATIVE', ...FIATS] as Cur[]).map((k) => (
+              <Pressable key={k} accessibilityRole="button" onPress={() => { haptic.tick(); setCur(k) }} style={{ minHeight: 44, minWidth: 60, paddingHorizontal: space.md, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: cur === k ? c.accent : c.accentSoft }}>
+                <Text style={{ color: cur === k ? c.onAccent : c.accent, fontWeight: '800' }}>{k === 'NATIVE' ? unit : k}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Input label="Total" value={total} onChangeText={setTotal} keyboardType="decimal-pad" suffix={cur === 'NATIVE' ? unit : cur} />
+          <FxPreview q={fx.q} err={fx.err} busy={fx.busy} cur={cur} />
           <Input label="People" value={people} onChangeText={setPeople} keyboardType="number-pad" />
           <Btn title="Create shares" onPress={create} />
           <ErrorNote message={err} />
@@ -55,7 +76,8 @@ export default function Split() {
         </Card>
       ) : (
         <>
-          <SectionTitle>{g.title}: {fmtUnits(g.totalUnits, decimals, 4)} {unit}</SectionTitle>
+          <SectionTitle>{g.title}: {g.fiat ? `${g.fiat.amount} ${g.fiat.currency} = ` : ''}{fmtUnits(g.totalUnits, decimals, decimals)} {IS_JUDGE ? 'test SOL' : unit}</SectionTitle>
+          {g.fiat ? <T small muted>Locked at 1 USDC = {g.fiat.rate} {g.fiat.currency} (CoinGecko). The shares add up exactly to this settlement total. {g.fiat.note}</T> : null}
           {g.shares.map((sh: any) => {
             const st = view?.shares?.find((x: any) => x.shareId === sh.shareId)?.status ?? 'open'
             return (

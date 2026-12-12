@@ -113,6 +113,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (m === 'GET' && p.startsWith('/v1/transactions/')) return done(json(await intents.statusOf(env, c, s, p.split('/')[3]!)));
 
   // ---- merchant requests ----
+  if (m === 'POST' && p === '/v1/judge/test-request') return done(json(await requests.createJudgeTestRequest(env, c, s, await body(req))));
   if (m === 'POST' && p === '/v1/requests') return done(json(await requests.createRequest(env, c, s, await body(req))));
   if (m === 'GET' && /^\/v1\/requests\/[^/]+\/status$/.test(p)) return done(json(await requests.requestStatus(env, c, s, p.split('/')[3]!)));
 

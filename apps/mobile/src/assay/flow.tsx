@@ -1,3 +1,4 @@
+import { haptic } from '@/assay/haptic'
 import { settled } from './refresh'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as SecureStore from 'expo-secure-store'
@@ -55,6 +56,7 @@ export function useProtectedFlow() {
     try {
       const r = await post(path, body, { 'idempotency-key': idem.current })
       setEv(r)
+      if (r?.decision?.status === 'review' || r?.decision?.status === 'blocked') haptic.warn()
       setPhase('evaluated')
     } catch (e) { fail(e) }
   }, [])
@@ -100,7 +102,7 @@ export function useProtectedFlow() {
       const next = stateFromStatus(st)
       if (next && rec.current) {
         rec.current = await updateInflight(kv, rec.current, { state: next }).catch(() => rec.current)
-        if (next === 'verified') { await clearIfTerminal(kv, rec.current); rec.current = null; setPhase('done'); settled(); return }
+        if (next === 'verified') { await clearIfTerminal(kv, rec.current); rec.current = null; haptic.verified(); setPhase('done'); settled(); return }
         if (next === 'failed') { await clearIfTerminal(kv, rec.current); rec.current = null; setError('The transaction failed on chain. No funds moved except the network fee.'); setPhase('failed'); return }
         if (next === 'exception') { setError(st?.status === 'rejected' ? 'The transaction on chain is not the one you reviewed, so it was not counted. It stays recorded on this device until you dismiss it.' : `Confirmed on chain, but NOT verified: ${st?.deviation ?? 'financial effects differ from what you approved'}. It stays recorded on this device until you dismiss it.`); setPhase('failed'); settled(); return }
         if (next === 'unverified') { setError('Confirmed on chain; independent verification is still pending. Check status again shortly. Do not repeat the action.'); setPhase('unconfirmed'); return }
@@ -138,9 +140,11 @@ export function useProtectedFlow() {
     } catch (e: any) {
       // A wallet rejection is a normal outcome, not an error state of the app.
       const m = String(e?.message ?? e)
+      if (/reject|declin|cancel/i.test(m)) haptic.rejected(); else haptic.warn()
       setError(/reject|declin|cancel/i.test(m) ? 'Signing was declined in your wallet. Nothing was sent.' : `Wallet error: ${m}. Nothing was sent.`)
       setPhase('prepared'); return
     }
+    haptic.approved()
     if (!address) { setError('Wallet session missing. Nothing was sent.'); setPhase('prepared'); return }
     // Persist the signed bytes BEFORE any network call, bound to wallet + network + intent + revision. If this cannot be saved reliably, nothing is sent.
     try { rec.current = await saveInflight(kv, { address, network: NET, intentId: ev.intent.id, revision: prep.revision, signed, signature: firstSignature(signed), state: 'signed' }) } catch (e: any) { setError(`Could not save recovery information on this device (${String(e?.message ?? e)}). Nothing was sent. Free some storage and try again.`); setPhase('prepared'); return }

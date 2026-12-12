@@ -6,6 +6,7 @@ import { router } from 'expo-router'
 import { Btn, Card, ErrorNote, Icon, Input, Notice, Screen, T } from '@/assay/ui'
 import { radius, space, useColors } from '@/assay/theme'
 import { IS_JUDGE } from '@/assay/config'
+import { haptic } from '@/assay/haptic'
 import { parsePayTarget, parseScanTarget } from '@/assay/paylink'
 import { nfcAvailable, readPaymentTag } from '@/assay/nfc'
 
@@ -23,7 +24,7 @@ export default function Scan() {
   const go = (raw: string) => {
     const tg = parseScanTarget(raw, IS_JUDGE)
     if (!tg) { setErr('That is not an ASSAY payment request or a token address. Nothing was opened.'); return }
-    setErr(null); setDone(true)
+    setErr(null); setDone(true); haptic.scanned()
     // A token code opens read-only CoinGecko inspection first; nothing is ever started from a scan.
     router.push(tg.kind === 'pay' ? `/pay/${tg.id}` : `/token/${tg.mint}`)
     setTimeout(() => setDone(false), 1500)

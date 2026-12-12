@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store'
 import { API_BASE } from './config'
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  constructor(public status: number, public code: string, message: string, public detail?: any) {
     super(message)
   }
 }
@@ -62,7 +62,7 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
   }
   if (!r.res.ok) {
     const e = r.data?.error
-    throw new ApiError(r.res.status, e?.code ?? 'HTTP_' + r.res.status, e?.message ?? `Request failed (${r.res.status})`)
+    throw new ApiError(r.res.status, e?.code ?? 'HTTP_' + r.res.status, e?.message ?? `Request failed (${r.res.status})`, e?.detail)
   }
   return r.data as T
 }

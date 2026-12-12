@@ -35,10 +35,11 @@ export default function WalletTab() {
           <Card padded={false} style={{ paddingHorizontal: space.lg }}>
             <ListRow left={<Avatar label="SOL" />} title="Solana" subtitle="SOL" right={<T bold>{fmtUnits(w.solLamports, 9, 4)}</T>} />
             {w.holdings.map((h: any, i: number) => (
-              <ListRow key={h.mint} left={<Avatar label={h.symbol ?? '?'} />} title={h.symbol ?? short(h.mint, 5)} subtitle={h.valueUsd != null ? fmtUsd(Number(h.valueUsd)) : undefined}
+              <ListRow key={h.mint} left={<Avatar label={h.symbol ?? '?'} />} title={h.symbol ?? short(h.mint, 5)} subtitle={[h.rwa ? `Tokenized asset · ${h.rwa.issuer}` : null, h.valueUsd != null ? fmtUsd(Number(h.valueUsd)) : null].filter(Boolean).join(' · ') || undefined}
                 right={h.valueUsd == null ? <Pill label="Unquoted" tone="warn" /> : <T bold>{fmtUnits(h.units, h.decimals, 4)}</T>} onPress={() => router.push(`/token/${h.mint}`)} last={i === w.holdings.length - 1} />
             ))}
           </Card>
+          {w.holdings.some((h: any) => h.rwa) ? <T small muted>Tokenized assets are tokens classified by CoinGecko as real-world-asset issuances. Holding one is not legal ownership of the underlying instrument.{w.rwaClassification?.coverage === 'partial' ? ' Classification coverage is partial right now.' : ''}</T> : null}
         </>
       ) : null}
       {w && w.network === 'mainnet' ? <SeekerCard address={s.address!} /> : null}

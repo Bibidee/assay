@@ -146,7 +146,7 @@ export function SeekerCard({ address }: { address: string }) {
       <Card>
         <T bold>{sgt?.held === true ? `Genesis Token held${sgt.memberNumbers?.length ? ` (member #${sgt.memberNumbers[0]})` : ''}` : sgt?.held === false ? 'No Seeker Genesis Token in this wallet' : 'Genesis Token could not be checked'}</T>
         <T small muted>{d.primarySkrDomain ? `Primary .skr name: ${d.primarySkrDomain}` : d.primarySkrDomainChecked ? 'No primary .skr name set for this wallet.' : '.skr name could not be checked.'}</T>
-        <T small muted>This reads on-chain facts about the wallet address. It does not prove that this phone is a Seeker.</T>
+        <T small muted>Genesis Token: {sgt?.held === true ? 'verified on-chain' : sgt?.held === false ? 'not held' : 'unknown'}. Physical Seeker device: not verified (ASSAY does not perform Seed Vault attestation). A token in a wallet does not prove this phone is a Seeker.</T>
       </Card>
     </>
   )

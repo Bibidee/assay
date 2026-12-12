@@ -91,3 +91,16 @@ describe('fiat bill split reconciles exactly', () => {
     expect((await publicRequest(env, g.shares[0].link.split('/').pop()) as any).referenceAmount.exact).toBe(false);
   });
 });
+
+import { createJudgeTestRequest } from '../src/requests.js';
+describe('judge one-phone test request', () => {
+  it('devnet only, bounded, throw-away recipient, never auto-paid', async () => {
+    const { env, s, raw } = mk('devnet');
+    const r: any = await createJudgeTestRequest(env, cl({}), s, { sol: 0.01 });
+    expect(r.judgeTest).toBe(true); expect(r.units).toBe('10000000');
+    expect(raw.prepare('SELECT recipient,status FROM payment_requests WHERE id=?').get(r.id)).toMatchObject({ status: 'open' });
+    expect(r.recipient).not.toBe(MERCHANT);
+    await expect(createJudgeTestRequest(env, cl({}), s, { sol: 5 })).rejects.toMatchObject({ code: 'BAD_AMOUNT' });
+    await expect(createJudgeTestRequest(mk('mainnet').env, cl({}), s, {})).rejects.toMatchObject({ code: 'JUDGE_ONLY' });
+  });
+});

@@ -118,7 +118,8 @@ export async function publicReceipt(env: Env, signature: string) {
   let r = await env.DB.prepare('SELECT network,signature,slot,finality,settlement FROM public_receipts WHERE signature=? AND network=?').bind(signature, network(env)).first<any>();
   if (!r) r = await backfillLegacyReceipt(env, signature);
   if (!r) throw new HttpError(404, 'NOT_FOUND', 'No public receipt');
-  return { network: r.network, signature: r.signature, slot: r.slot, finality: r.finality, deltas: JSON.parse(r.settlement), explorer: explorerUrl(r.network, r.signature), note: r.network === 'fork' ? 'Settled on a local fork (Surfpool). Not a mainnet transaction; no public explorer entry exists.' : 'Verified from chain data' };
+  const pr = await env.DB.prepare("SELECT ref_currency,ref_amount,units,fx_rate,fx_source,fx_observed_at,fx_note FROM payment_requests WHERE network=? AND paid_signature=? AND status='paid'").bind(network(env), signature).first<any>().catch(() => null);
+  return { fiat: pr?.ref_currency ? fiatView(pr) : undefined, network: r.network, signature: r.signature, slot: r.slot, finality: r.finality, deltas: JSON.parse(r.settlement), explorer: explorerUrl(r.network, r.signature), note: r.network === 'fork' ? 'Settled on a local fork (Surfpool). Not a mainnet transaction; no public explorer entry exists.' : 'Verified from chain data' };
 }
 
 /** Explorer link only where the transaction really exists: mainnet → mainnet, devnet → devnet cluster, fork → none. */
@@ -126,4 +127,18 @@ export function explorerUrl(net: string, signature: string): string | null {
   if (net === 'mainnet') return `https://explorer.solana.com/tx/${signature}`;
   if (net === 'devnet') return `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
   return null;
+}
+
+/**
+ * Judge-only (devnet) one-phone checkout test. Creates an ordinary locked request whose recipient is a freshly generated address NOBODY controls
+ * (random bytes, key never exists), so a reviewer can pay it from their own wallet and watch independent verification. It is refused on mainnet,
+ * the amount is small and bounded, and it is never marked paid except by the same exact chain verification as any other request.
+ */
+export async function createJudgeTestRequest(env: Env, c: Cl, s: Session, b: any) {
+  if (network(env) === 'mainnet') throw new HttpError(403, 'JUDGE_ONLY', 'The test request generator exists on the devnet judge build only');
+  const sol = Number(b?.sol ?? 0.01); if (!Number.isFinite(sol) || sol < 0.002 || sol > 0.05) throw new HttpError(400, 'BAD_AMOUNT', 'Test amount must be between 0.002 and 0.05 SOL');
+  const lamports = BigInt(Math.round(sol * 1e9)).toString();
+  const recipient = bs58.encode(crypto.getRandomValues(new Uint8Array(32)));
+  const r = await createRequest(env, c, s, { mint: 'SOL', units: lamports, recipient, purpose: 'JUDGE TEST (devnet, no monetary value)' });
+  return { ...r, judgeTest: true, note: 'Devnet test request. The recipient is a throw-away address nobody controls; the devnet SOL is not recoverable and has no monetary value.' };
 }
