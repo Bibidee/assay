@@ -9,3 +9,5 @@ Also done: Firebase/FCM project and Worker credentials, share target / launcher 
 Open (owner-controlled): device verification (MWA, camera, TalkBack, push delivery, NFC), GitHub Release upload, signing-key backup, dApp Store submission, CPU-limit decision. See RELEASE_STATUS.md and docs/OWNER_BLOCKERS.md.
 
 Final pass: wallet-guard-compatible signed-message acceptance with immutable core digest, re-simulation, identical-byte transient retries, persisted verified verdicts, strict Jupiter Lend validation and accounting, Earn full redemption, post-settlement refresh, opt-in portfolio widget, liquidity/24h-move alerts, bounded ATA memo. See docs/TRANSACTION_INTEGRITY.md.
+
+2026-12-12 acceptance pass: durable guards, simulation assertions, filtered receipts, recovery records, migration 0006, Workers and APKs redeployed/rebuilt. See RELEASE_STATUS.md.

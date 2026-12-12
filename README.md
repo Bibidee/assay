@@ -58,3 +58,9 @@ cd apps/mobile && npm ci --legacy-peer-deps && npx tsc --noEmit && npx eslint sr
 Fork e2e: start Surfpool (mainnet fork), `wrangler dev --env test`, `node tests/fork/upstream-forwarder.mjs`, then `npx tsx tests/fork/e2e-api.ts` and `e2e-extra.ts`. Keys live in Worker secrets / gitignored `.dev.vars` only (see `.env.example`).
 
 Market data: [CoinGecko](https://www.coingecko.com/). Licence: MIT. Privacy: [docs/PRIVACY.md](docs/PRIVACY.md). Terms: [docs/TERMS.md](docs/TERMS.md).
+
+## Downloads
+APK links appear on the GitHub Releases page (`https://github.com/Bibidee/assay/releases`) after the owner publishes `v0.1.0` (see `docs/OWNER_BLOCKERS.md`). Verify with `sha256sum -c SHA256SUMS`:
+- `assay-0.1.0.apk` (mainnet) `7f0792710c3d92221c31d7791f9b59df0674d47995df5ab210f763288629a6d9`
+- `assay-judge-0.1.0.apk` (devnet) `bafa38f89023085b9bb5bb66aaca180e190b0da33a2a09017d4a2214681cb9fe`
+Judge guide: `docs/JUDGE_GUIDE.md`. Device checklists: `docs/DEVICE_CHECKLISTS.md`.

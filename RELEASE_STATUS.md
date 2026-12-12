@@ -1,4 +1,4 @@
-# Release status ledger (2026-12-11, final pass)
+# Release status ledger (2026-12-12, acceptance pass)
 
 Legend: **Verified** = automated or live evidence exists in this repo · **Impl** = code present, not independently verified · **Open** = not done. Browser previews are never device evidence.
 
@@ -35,3 +35,19 @@ Legend: **Verified** = automated or live evidence exists in this repo · **Impl*
 | Signed production + judge APKs | Rebuilt in the final pass (`evidence/release/apk-verification.md`); signature/permission/secret checks pass | `evidence/release/apk-verification.md`, `SHA256SUMS`; include Firebase client config, NFC, share, widget, notifications |
 | GitHub Releases | **Open (owner)** | release creation is not permitted for this automation session |
 | Solana dApp Store | **Open (owner)** | not submitted; see `docs/DAPP_STORE.md` |
+
+## Acceptance pass 2026-12-12 (additions)
+| Requirement | Status | Evidence |
+|---|---|---|
+| Earn durable chain-resolved reservation (wallet+network unique index, persisted blockhash lifetime, no time-based release) | Verified (unit, D1 shim) + fork e2e | migration `0006`, `apps/api/test/durable-guards.test.ts` |
+| Merchant atomic recheck at submit; duplicate-payment exceptions | Verified (unit) | `durable-guards.test.ts`, `requests.test.ts` |
+| Simulation effect assertions; strict reconciliation (fees, unrelated movements, SOL debits) | Verified (unit + fork e2e: swap, atomic pay, direct SOL/USDC, Earn deposit/partial/full, RWA path) | `simcheck.ts`, `movements.test.ts` |
+| Filtered public receipts | Verified (unit) | `public_receipts`, `requests.test.ts` |
+| Mobile durable recovery records | Impl + unit-tested logic; **not device-tested** | `inflight.ts`, `tests/unit/inflight.test.ts` |
+| CoinGecko coverage investigation | Done: no defect found; no change | `evidence/coingecko/README.md` |
+| Generated build output untracked; credential-exposure scan of history | Done; no exposure found | `.gitignore`, secret scan |
+| Workers redeployed, migration 0006 applied | Verified live | production `0169b0bf-5f3d-46f4-90b2-0de682b6e297`, judge `4f9b2270-9450-42c8-8e24-2c3e270c9bbf`; prod 6 users / 75 intents unchanged |
+| APKs rebuilt | Verified (signature, certs unchanged) | `evidence/release/apk-verification.md` |
+| Non-broadcast mainnet Earn simulation rerun | Verified (simulation only) | `scripts/mainnet-sim-earn.mts` |
+| Performance after this pass | **Not re-measured** (load run was interrupted); added cost is one extra account read per prepare/submit | previous numbers in `evidence/deployed/performance-2026-12-11-final.md` |
+| dApp Store requirements / devnet faucet URLs | **Not verified** (hosts blocked from this environment) | `docs/DAPP_STORE.md`, `docs/JUDGE_GUIDE.md` |
