@@ -8,7 +8,8 @@ import { cheat, forkRpc, fundSol } from './harness.js';
 
 const API = process.env.API_URL ?? 'http://127.0.0.1:8787';
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-const JUP = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
+// Output mint for the duplicate-execution scenarios. USDT is used because on 2026-12-12 the live Jupiter route for JUP failed simulation on the fork (custom program error 5464), which is a fork/route-state issue unrelated to the scenario under test.
+const JUP = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB';
 const out: any = { date: new Date().toISOString(), api: 'local workerd + local D1 (test env)', fork: 'surfpool 1.10.0 mainnet fork', steps: [] };
 const log = (s: string, d?: unknown) => { console.log(s, d === undefined ? '' : JSON.stringify(d).slice(0, 400)); out.steps.push({ s, d }); };
 
