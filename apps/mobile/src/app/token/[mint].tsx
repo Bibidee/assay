@@ -7,6 +7,7 @@ import { FlowPanel, useProtectedFlow } from '@/assay/flow'
 import { useSession } from '@/assay/session'
 import { Attribution, Avatar, Card, Hero, Input, ListRow, Loading, Notice, Pill, Row, Screen, SectionTitle, T, ErrorNote, Btn, short } from '@/assay/ui'
 import { radius, space, type, useColors } from '@/assay/theme'
+import { PriceChart, TokenIntel } from '@/assay/intel'
 import { IS_JUDGE } from '@/assay/config'
 import { formatScaled, parseScaled } from '@assay/decision'
 
@@ -66,6 +67,9 @@ export default function Inspect() {
             })}
             {d.gaps?.length ? <Notice tone="warn">Missing evidence is shown as unknown, never as safe: {d.gaps.join(', ')}</Notice> : null}
           </Card>
+
+          <PriceChart mint={String(mint)} />
+          <TokenIntel mint={String(mint)} />
 
           {d.pools?.length ? (
             <>
