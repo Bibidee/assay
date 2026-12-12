@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-12T22:27:16.891Z",
+  "date": "2026-12-12T23:45:20.718Z",
   "api": "local workerd + local D1 (test env)",
   "fork": "surfpool 1.10.0 mainnet fork",
   "steps": [
@@ -283,12 +283,9 @@
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
-          "QUOTE_MISSING",
           "CONCENTRATION_HIGH"
         ],
-        "gaps": [
-          "jupiter:no-route"
-        ]
+        "gaps": []
       }
     },
     {
@@ -717,7 +714,7 @@
     {
       "s": "rwa submit",
       "d": {
-        "signature": "353jPx9c2KaWSA26gSJ9Tct42vSEFz98DaGf6ZrSgqZm7FrzXVMTd5pEbkeK5VSiZ6KHibivnG4A56FFo2iwHhH5",
+        "signature": "3Q9PAoS7c4y8vgpG1nAaF8RZizJW6soYFWYfn95JusBDoYtdHBicwciFcbSa7fpUyETegj2gQ9j9BJ9j9p9yzdHr",
         "state": "submitted",
         "duplicate": false
       }
@@ -729,15 +726,15 @@
         "verified": true,
         "deltas": [
           {
-            "owner": "JBS9Agr99VqZMTb5SjvCYHZNZjktfNx2KHXVvF2UEKa3",
+            "owner": "C3zrBCybeuwHBRgyiRaeEKzjfMD7pFeUG3ixXgtFAoEe",
             "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
             "delta": "-20000000",
             "decimals": 6
           },
           {
-            "owner": "JBS9Agr99VqZMTb5SjvCYHZNZjktfNx2KHXVvF2UEKa3",
+            "owner": "C3zrBCybeuwHBRgyiRaeEKzjfMD7pFeUG3ixXgtFAoEe",
             "mint": "AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P",
-            "delta": "5393",
+            "delta": "5395",
             "decimals": 6
           }
         ]

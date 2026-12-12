@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-12T22:28:50.379Z",
+  "date": "2026-12-12T23:44:46.445Z",
   "api": "local workerd + local D1 (test env)",
   "fork": "surfpool 1.10.0 mainnet fork",
   "steps": [
@@ -17,7 +17,7 @@
     {
       "s": "latest revision submitted",
       "d": {
-        "signature": "5f5ThZevZ87M2BhM6rJwDwrr4R8ecPFr6e1feJ1XbFYCK6MhnyRW5QYqSpuoQ4ca6FhBhUdUnXQoJkKzsiXvHJDa",
+        "signature": "4VKxXiH2eUHNhH6QLAiT6yTSkMuzB6ohkgNgq1h1ChkQJBwsM5Qvj5eubJJw3suK2wSZAJE7R7nnGpNV21Ba83py",
         "state": "submitted",
         "duplicate": false
       }
@@ -43,7 +43,7 @@
     {
       "s": "direct SOL submit",
       "d": {
-        "signature": "3ybvC6gsC9txtxtzUrkX7jkaonecu4ApCUrgeeFNzK1fF6As5YyBu6pqkPBa7Pv1fbcr4b4Q1crbPRaXjwbrRjRa",
+        "signature": "5QWiHUzyGyUYeYxXXyr4kkmPQJRsq5kkH644e5HQ1X9EZyHj1LXiohLQtknxUTYTMLM1QqMd7Kp3nKw9vVCK7iXE",
         "state": "submitted",
         "duplicate": false
       }
@@ -52,7 +52,7 @@
       "s": "SOL request verified from chain",
       "d": {
         "status": "paid",
-        "signature": "3ybvC6gsC9txtxtzUrkX7jkaonecu4ApCUrgeeFNzK1fF6As5YyBu6pqkPBa7Pv1fbcr4b4Q1crbPRaXjwbrRjRa",
+        "signature": "5QWiHUzyGyUYeYxXXyr4kkmPQJRsq5kkH644e5HQ1X9EZyHj1LXiohLQtknxUTYTMLM1QqMd7Kp3nKw9vVCK7iXE",
         "finality": "finalized"
       }
     },
@@ -64,10 +64,67 @@
       }
     },
     {
+      "s": "fx quote NGN 5000",
+      "d": {
+        "status": "ok",
+        "units": "3654453",
+        "rate": "1368.1938873389",
+        "note": "DEVNET TEST SETTLEMENT: 1 USDC-equivalen"
+      }
+    },
+    {
+      "s": "fiat request locked",
+      "d": {
+        "currency": "NGN",
+        "amount": "5000",
+        "rate": "1368.1938873389",
+        "rateObservedAt": 1797119076000,
+        "note": "DEVNET TEST SETTLEMENT: 1 USDC-equivalent is mapped to 0.001 test SOL (devnet, no monetary value). The exchange-rate evidence is real CoinGecko data; the settled asset is not."
+      }
+    },
+    {
+      "s": "fiat request verified from chain",
+      "d": {
+        "status": "paid",
+        "signature": "5D7rhLXuKX8uQRMJQcHw2sXMC3v2xcHi4Qbp8f15jU6L6nxEcgP6cdkwf4JcrrV8vtF9trjauN7m1JDRNn15mLiv",
+        "finality": "finalized"
+      }
+    },
+    {
+      "s": "receipt carries original fiat",
+      "d": {
+        "currency": "NGN",
+        "amount": "5000",
+        "exact": true,
+        "rate": {
+          "fiatPerUsdc": "1368.1938873389",
+          "observedAt": 1797119076000,
+          "source": "CoinGecko /simple/price (usd-coin)"
+        },
+        "note": "DEVNET TEST SETTLEMENT: 1 USDC-equivalent is mapped to 0.001 test SOL (devnet, no monetary value). The exchange-rate evidence is real CoinGecko data; the settled asset is not.",
+        "settlesIn": "on-chain token (not a bank deposit)"
+      }
+    },
+    {
+      "s": "judge test request",
+      "d": {
+        "units": "10000000",
+        "judgeTest": true
+      }
+    },
+    {
+      "s": "judge one-phone test verified from chain",
+      "d": {
+        "status": "paid",
+        "signature": "2QGpTW2XxonL34veDt85VZcU4LbtYaCmJzZqsJoZqSEXi4pUbZezmy6NT7ypkCA7VmLtQ3t91X5VoogXzMwS5gYK",
+        "finality": "finalized"
+      }
+    },
+    {
       "s": "direct USDC submit",
       "d": {
         "decision": "eligible",
-        "signature": "4ehxd376wnN9PnKJNKSpBhVMuk7zq3gUQY5u27Qdacb4p52aNvknfuxVs7p4ntnmv44CVjptE7xCR4EWjiSYKxMe",
+        "signature": "29T7SscMJp62FVCNWqjGaF3odH7fo39ys39XGBV3uUFgX67xzcGPPQxy59t5fLimnVDbmpgjD6s6XJVGtMtmr8wD",
         "state": "submitted",
         "duplicate": false
       }
@@ -76,7 +133,7 @@
       "s": "USDC request verified",
       "d": {
         "status": "paid",
-        "signature": "4ehxd376wnN9PnKJNKSpBhVMuk7zq3gUQY5u27Qdacb4p52aNvknfuxVs7p4ntnmv44CVjptE7xCR4EWjiSYKxMe",
+        "signature": "29T7SscMJp62FVCNWqjGaF3odH7fo39ys39XGBV3uUFgX67xzcGPPQxy59t5fLimnVDbmpgjD6s6XJVGtMtmr8wD",
         "finality": "finalized"
       }
     },
@@ -101,7 +158,7 @@
     {
       "s": "earn deposit submit",
       "d": {
-        "signature": "5jrcCXd5aXPAyKjMyh9nUdhmbfv5tBHCxiFCuNQ9mrTFaKazVzQdwDruCHCQEzGVNxBnREBphqdvxSiUQfV8U4Bn",
+        "signature": "wkLy5JG1i9qAr1r3y4pMfGP4MjH8F5gK6AtCJoK5v3rpwAtBWdL1f2JTgAkQuTxP61j5rPKTYp2s1tQw5WwDxDr",
         "state": "submitted",
         "duplicate": false
       }
@@ -122,7 +179,7 @@
     {
       "s": "earn withdraw submit",
       "d": {
-        "signature": "22nZPDiBa4Lk3zvTCR7ziCwZemfC3ZKmmt49Exiy6WXg4ca9YzJa5CzvosRbM1EEFSgB7gEia62amdArTH8KJ1Nc",
+        "signature": "64D8QwuoCTrbttk9js6bztP4XVznPq2BoCmcZ2xm6WFYtyoYVDVcDzKBoDouvuKdag5gKbBTwCr8VDaSibCidzTN",
         "state": "submitted",
         "duplicate": false
       }
@@ -138,13 +195,13 @@
       "s": "earn full redemption prepare",
       "d": {
         "prepared": true,
-        "shares": "5592202"
+        "shares": "5592178"
       }
     },
     {
       "s": "earn full redemption submit",
       "d": {
-        "signature": "2x31QuobHVybJTfrPZWVnuh29j9urgGzuQ9kjLX625DAwvpUfBgNWLvrsGFbHggKhjZ7WR537cWrRkieBrsYfa19",
+        "signature": "5eL7vgGAMDG4J4N8YoAjscq63AiYhhMevUWAVGC5amxEkUADQJG6ZK79cZxTqp5wt5u3K27J5u9quDKyqWsL1b3Q",
         "state": "submitted",
         "duplicate": false
       }
@@ -175,7 +232,7 @@
     {
       "s": "share payment submit",
       "d": {
-        "signature": "43PQy5NdET68HTVmcxJ6y7s8bZkpL7DBT6L2bhssGDrhkkQRNv5RL48ZB65qXHsCJbjhQpLWQ3PzW3srNW8YxqjR",
+        "signature": "5ySz3KPhQP5nkkEa5PLFo4JdU3mSi8X8D32w8Wekk8FuPbgh1Rh6X3R6BzbaoxiRJMRAPbAwmNQu56mvEWfxuBCB",
         "state": "submitted",
         "duplicate": false
       }

@@ -85,6 +85,26 @@ async function main() {
   if (after.body.status !== 'paid') throw new Error('SOL request not paid');
   const rc = await http('GET', `/v1/receipts/${after.body.signature}`); log('fork receipt has no explorer link', { network: rc.body.network, explorer: rc.body.explorer }); if (rc.body.explorer !== null) throw new Error('fork receipt must not link an explorer');
 
+  // 2b. Fiat-denominated request (live CoinGecko rate, fixed-point, locked) settled in SOL on the fork, and the judge one-phone test request.
+  const fq = await http('GET', '/v1/fx/quote?currency=NGN&amount=5000'); log('fx quote NGN 5000', { status: fq.body.status, units: fq.body.settlementUnits, rate: fq.body.rate, note: String(fq.body.note).slice(0, 40) });
+  if (fq.body.status !== 'ok') throw new Error('no fx quote');
+  const noConfirm = await http('POST', '/v1/requests', M.token, { mint: 'SOL', fiat: { currency: 'NGN', amount: '5000' } }); if (noConfirm.body?.error?.code !== 'EXPECT_UNITS_REQUIRED') throw new Error('unconfirmed fiat request must be refused');
+  const fr = await http('POST', '/v1/requests', M.token, { mint: 'SOL', fiat: { currency: 'NGN', amount: '5000' }, expectUnits: fq.body.settlementUnits, ttlSec: 600 }); log('fiat request locked', fr.body.fiat);
+  const fpub = await http('GET', `/v1/pay/${fr.body.publicId}`); if (fpub.body.referenceAmount?.amount !== '5000' || fpub.body.referenceAmount?.currency !== 'NGN') throw new Error('payer view lost the fiat denomination');
+  const fi = await http('POST', '/v1/intents', A.token, { operation: 'pay-direct', inputMint: 'SOL', amountUnits: fpub.body.units, recipient: fpub.body.recipient, reference: fpub.body.reference });
+  const fp = await prep(A.token, fi, ackOf(fi.body.decision));
+  await http('POST', '/v1/transactions/submit', A.token, { intentId: fi.body.intent.id, revision: fp.body.revision, signedTransaction: signTx(w, fp.body.transaction) });
+  await new Promise((r) => setTimeout(r, 1500));
+  const fa = await http('GET', `/v1/requests/${fr.body.id}/status`, M.token); log('fiat request verified from chain', fa.body); if (fa.body.status !== 'paid') throw new Error('fiat request not paid');
+  const frc = await http('GET', `/v1/receipts/${fa.body.signature}`); log('receipt carries original fiat', frc.body.fiat); if (frc.body.fiat?.currency !== 'NGN') throw new Error('receipt lost fiat');
+  const jt = await http('POST', '/v1/judge/test-request', A.token, { sol: 0.01 }); log('judge test request', { units: jt.body.units, judgeTest: jt.body.judgeTest });
+  const jpub = await http('GET', `/v1/pay/${jt.body.publicId}`);
+  const ji = await http('POST', '/v1/intents', A.token, { operation: 'pay-direct', inputMint: 'SOL', amountUnits: jpub.body.units, recipient: jpub.body.recipient, reference: jpub.body.reference });
+  const jp = await prep(A.token, ji, ackOf(ji.body.decision));
+  await http('POST', '/v1/transactions/submit', A.token, { intentId: ji.body.intent.id, revision: jp.body.revision, signedTransaction: signTx(w, jp.body.transaction) });
+  await new Promise((r) => setTimeout(r, 1500));
+  const jstat = await http('GET', `/v1/requests/${jt.body.id}/status`, A.token); log('judge one-phone test verified from chain', jstat.body); if (jstat.body.status !== 'paid') throw new Error('judge test request not paid');
+
   // 3. Direct SPL payment (USDC)
   const rq2 = await http('POST', '/v1/requests', M.token, { mint: USDC, units: '2500000', ttlSec: 600 });
   const pub2 = await http('GET', `/v1/pay/${rq2.body.publicId}`);
