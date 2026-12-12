@@ -23,3 +23,8 @@ coverage/
 
 google-services.json
 *.keystore
+
+# generated native build output
+**/android/build/
+**/android/.cxx/
+**/android/.gradle/
