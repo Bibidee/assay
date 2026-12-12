@@ -290,13 +290,22 @@ export async function submitSigned(env: Env, c: Cl, s: Session, b: any) {
   const scope = String(row.operation).startsWith('earn-') ? 'earn' : null;
   // Merchant request eligibility is rechecked at the moment of reservation (recipient, network, asset, exact amount, reference, expiry, state).
   await assertRequestPayable(env, JSON.parse(row.envelope).intent as Intent, 0);
-  const reserve = () => env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at,reference,address,scope,last_valid_block_height) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(aid, id, revision, network(env), sig, 'submitting', t, t, ref, s.address, scope, lastValid).run();
+  // The eligibility test and the reservation are ONE SQL statement: the row is inserted only if no merchant request exists for this reference,
+  // or the request is still open, unexpired and exactly matches the reviewed terms. No window exists between check and reserve.
+  const ri = JSON.parse(row.envelope).intent as Intent;
+  const merchantPay = !!ref && (ri.operation === 'pay-direct' || ri.operation === 'pay-any-token');
+  const reqMint = merchantPay ? (ri.operation === 'pay-direct' ? ri.input.mint : ri.output!.mint) : null;
+  const cols = '(id,intent_id,revision,network,signature,state,created_at,updated_at,reference,address,scope,last_valid_block_height)';
+  const reserve = () => merchantPay
+    ? env.DB.prepare(`INSERT OR IGNORE INTO attempts ${cols} SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE (NOT EXISTS (SELECT 1 FROM payment_requests WHERE network=? AND reference=?) OR EXISTS (SELECT 1 FROM payment_requests WHERE network=? AND reference=? AND status='open' AND expires_at>? AND recipient=? AND mint=? AND units=?))`).bind(aid, id, revision, network(env), sig, 'submitting', t, t, ref, s.address, scope, lastValid, network(env), ref, network(env), ref, t, ri.recipient ?? null, reqMint, ri.amountUnits).run()
+    : env.DB.prepare(`INSERT OR IGNORE INTO attempts ${cols} VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(aid, id, revision, network(env), sig, 'submitting', t, t, ref, s.address, scope, lastValid).run();
   let ins = await reserve();
   if (!ins.meta.changes && scope === 'earn') {
     // Another Earn attempt of this wallet may hold the slot: release it ONLY with chain evidence (landed, failed, or blockhash expired).
     const own = await env.DB.prepare(`SELECT 1 x FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')}) LIMIT 1`).bind(id, ...LIVE).first();
     if (!own) { await resolveOutstandingEarn(env, c, s.address); ins = await reserve(); if (!ins.meta.changes) { const o2 = await env.DB.prepare(`SELECT 1 x FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')}) LIMIT 1`).bind(id, ...LIVE).first(); if (!o2) throw new HttpError(409, 'ATTEMPT_IN_FLIGHT', 'Another Earn transaction from this wallet is still unresolved on chain. Check its status before starting another. Nothing was sent.', 'check-status'); } }
   }
+  if (!ins.meta.changes && merchantPay) await assertRequestPayable(env, ri, 0);
   if (!ins.meta.changes) { await assertReferenceFree(env, id, ref); const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature ?? sig, state: ex?.state ?? 'submitting', duplicate: true }; }
   await env.DB.prepare('UPDATE attempts SET signed_digest=?, wallet_modified=? WHERE id=?').bind(digest, match.exact ? 0 : 1, aid).run();
   try {

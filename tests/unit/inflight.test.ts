@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearIfTerminal, foreignUnresolved, loadInflight, saveInflight, stateFromStatus, updateInflight, NOTHING_SENT, type KV } from '../../apps/mobile/src/assay/inflight.js';
+import { clearIfTerminal, foreignUnresolved, loadInflight, saveInflight, stateFromStatus, updateInflight, NOTHING_SENT, mayDiscardAfterError, type KV } from '../../apps/mobile/src/assay/inflight.js';
 
 const mem = (opts: { failWrites?: boolean; dropWrites?: boolean } = {}): KV & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, get: async (k) => m.get(k) ?? null, set: async (k, v) => { if (opts.failWrites) throw new Error('disk full'); if (!opts.dropWrites) m.set(k, v); }, del: async (k) => { m.delete(k); } }; };
 const base = { address: 'WALLET_A', network: 'mainnet', intentId: 'i1', revision: 2, signed: 'AAAA', signature: 'SIG', state: 'signed' as const };
@@ -37,5 +37,31 @@ describe('interrupted-submission recovery records', () => {
   it('only "nothing was sent" server errors justify dropping a signed record', () => {
     for (const c of ['MESSAGE_CHANGED', 'SIMULATED_EFFECTS_REJECTED', 'REQUEST_NOT_OPEN']) expect(NOTHING_SENT.has(c)).toBe(true);
     for (const c of ['SUBMIT_UNKNOWN', 'ATTEMPT_IN_FLIGHT', 'INTERNAL', 'TIMEOUT']) expect(NOTHING_SENT.has(c)).toBe(false);
+  });
+});
+
+describe('recovery: overwrite and retry-error safety (v0.1.2)', () => {
+  it('another unresolved transaction can never overwrite the record; the same intent/revision can update it', async () => {
+    const kv = mem(); await saveInflight(kv, base);
+    await expect(saveInflight(kv, { ...base, intentId: 'i2', signed: 'BBBB' })).rejects.toThrow(/RECOVERY_OCCUPIED/);
+    await expect(saveInflight(kv, { ...base, revision: 3 })).rejects.toThrow(/RECOVERY_OCCUPIED/);
+    expect((await loadInflight(kv, 'mainnet', 'WALLET_A'))?.signed).toBe('AAAA');
+    await saveInflight(kv, { ...base, state: 'submitted' });
+    await updateInflight(kv, (await loadInflight(kv, 'mainnet', 'WALLET_A'))!, { state: 'verified' });
+    await expect(saveInflight(kv, { ...base, intentId: 'i2' })).resolves.toBeTruthy();
+  });
+  it('an expired/superseded/request-paid answer to a RETRY never discards a possibly-landed transaction', async () => {
+    const never = async () => 'attempt' as const; const unknown = async () => 'unknown' as const;
+    for (const code of ['EXPIRED', 'NOT_PREPARED', 'REQUEST_NOT_OPEN', 'REQUEST_EXPIRED', 'REFERENCE_IN_USE']) {
+      expect(await mayDiscardAfterError(code, { state: 'submitted' }, never)).toBe(false);
+      expect(await mayDiscardAfterError(code, { state: 'signed' }, unknown)).toBe(false);
+    }
+  });
+  it('only the server-authoritative "no attempt exists" proves nothing was sent', async () => {
+    expect(await mayDiscardAfterError('EXPIRED', { state: 'signed' }, async () => 'no-attempt')).toBe(true);
+    expect(await mayDiscardAfterError('MESSAGE_CHANGED', { state: 'signed' }, async () => 'unknown')).toBe(true);
+    expect(await mayDiscardAfterError('MESSAGE_CHANGED', { state: 'submitted' }, async () => 'no-attempt')).toBe(false);
+    expect(await mayDiscardAfterError('INTERNAL', { state: 'signed' }, async () => 'no-attempt')).toBe(false);
+    expect(await mayDiscardAfterError('EXPIRED', { state: 'signed' }, async () => { throw new Error('net') })).toBe(false);
   });
 });

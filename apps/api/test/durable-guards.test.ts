@@ -78,6 +78,24 @@ describe('merchant request is rechecked atomically at submission', () => {
   const reqRow = (raw: any, status: string, expires: number, units = '1000', recipient = to.toBase58()) => raw.prepare("INSERT INTO payment_requests (id,public_id,network,merchant,recipient,mint,decimals,units,reference,status,created_at,expires_at) VALUES ('r1','p1','mainnet','m',?,?,9,?,'REFERENCEKEY111111111111111111111111111111','"+status+"',1,?)").run(recipient, 'SOL', units, expires);
   const go = async (raw: any, env: any) => { const a = mk(1000); addIntent(raw, 'iA', a.digest, 'pay-direct', 'REFERENCEKEY111111111111111111111111111111'); return submitSigned(env, rpc(), s, { intentId: 'iA', revision: 1, signedTransaction: a.b64 }); };
   it('open + unexpired + matching: allowed', async () => { const { env, raw } = setup(); reqRow(raw, 'open', Date.now() + 600_000); expect((await go(raw, env)).state).toBe('submitted'); });
+  it('DB-level atomicity: even if the pre-check were stale (request flipped after it read "open"), the reservation statement itself refuses', async () => {
+    const { env, raw } = setup(); reqRow(raw, 'paid', Date.now() + 600_000);
+    const realPrepare = env.DB.prepare.bind(env.DB);
+    env.DB.prepare = (sql: string) => {
+      const st = realPrepare(sql);
+      if (sql.startsWith('SELECT status,expires_at,recipient,mint,units FROM payment_requests')) return { bind: () => ({ first: async () => ({ status: 'open', expires_at: Date.now() + 600_000, recipient: to.toBase58(), mint: 'SOL', units: '1000' }) }) } as any;
+      return st;
+    };
+    await expect(go(raw, env)).rejects.toMatchObject({ status: 409 });
+    expect(raw.prepare("SELECT count(*) c FROM attempts WHERE reference IS NOT NULL").get().c).toBe(0);
+  });
+  it('an expired request cannot be reserved even by a stale pre-check', async () => {
+    const { env, raw } = setup(); reqRow(raw, 'open', Date.now() - 5000);
+    const realPrepare = env.DB.prepare.bind(env.DB);
+    env.DB.prepare = (sql: string) => sql.startsWith('SELECT status,expires_at,recipient,mint,units FROM payment_requests') ? ({ bind: () => ({ first: async () => ({ status: 'open', expires_at: Date.now() + 600_000, recipient: to.toBase58(), mint: 'SOL', units: '1000' }) }) } as any) : realPrepare(sql);
+    await expect(go(raw, env)).rejects.toMatchObject({ status: 409 });
+    expect(raw.prepare("SELECT count(*) c FROM attempts WHERE reference IS NOT NULL").get().c).toBe(0);
+  });
   it('request settled meanwhile (stale prepared revision): refused, nothing sent', async () => { const { env, raw } = setup(); reqRow(raw, 'paid', Date.now() + 600_000); await expect(go(raw, env)).rejects.toMatchObject({ code: 'REQUEST_NOT_OPEN' }); expect(raw.prepare('SELECT count(*) c FROM attempts').get().c).toBe(0); });
   it('request expired before submission: refused', async () => { const { env, raw } = setup(); reqRow(raw, 'open', Date.now() - 1000); await expect(go(raw, env)).rejects.toMatchObject({ code: 'REQUEST_EXPIRED' }); });
   it('request amount or recipient differs from the prepared intent: refused', async () => {

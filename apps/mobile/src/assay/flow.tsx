@@ -12,7 +12,7 @@ import { useColors } from './theme'
 import { Linking, View } from 'react-native'
 import { Text } from '@/assay/text'
 
-import { clearIfTerminal, foreignUnresolved, loadInflight, NOTHING_SENT, saveInflight, stateFromStatus, updateInflight, type Inflight, type KV } from './inflight'
+import { clearIfTerminal, foreignUnresolved, loadInflight, mayDiscardAfterError, saveInflight, stateFromStatus, updateInflight, type Inflight, type KV } from './inflight'
 import { useSession } from './session'
 const kv: KV = { get: (k) => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v), del: (k) => SecureStore.deleteItemAsync(k) }
 const NET = IS_JUDGE ? 'devnet' : 'mainnet'
@@ -122,7 +122,8 @@ export function useProtectedFlow() {
       const m = String(e?.message ?? e)
       // Only a definitive "nothing was sent" server answer may drop the recovery record. Timeouts, network errors, 5xx and unexpected
       // responses keep the signed bytes: the server is idempotent, so retrying the SAME bytes can never execute twice.
-      if (NOTHING_SENT.has(e?.code) && rec.current) { rec.current = await updateInflight(kv, rec.current, { state: 'failed' }).catch(() => rec.current); await clearIfTerminal(kv, rec.current); rec.current = null; signedRef.current = null; throw e }
+      const probe = async () => { try { await get(`/v1/transactions/${intentId}`); return 'attempt' as const } catch (pe: any) { return pe?.code === 'NO_ATTEMPT' ? ('no-attempt' as const) : ('unknown' as const) } }
+      if (rec.current && (await mayDiscardAfterError(e?.code, rec.current, probe))) { rec.current = await updateInflight(kv, rec.current, { state: 'failed' }).catch(() => rec.current); await clearIfTerminal(kv, rec.current); rec.current = null; signedRef.current = null; throw e }
       setError('The outcome of sending is not known. Your signed transaction is saved on this device; tap "Check status / retry send". It cannot be sent twice.'); setPhase('unconfirmed'); return
     }
     await poll(intentId)

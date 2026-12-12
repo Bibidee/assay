@@ -69,8 +69,22 @@ const recordException = (env: Env, requestId: string, signature: string, reason:
   env.DB.prepare('INSERT INTO exceptions (network,request_id,signature,reason,detail,created_at) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM exceptions WHERE request_id=? AND signature=? AND reason=?)').bind(network(env), requestId, signature, reason, detail ?? null, now(), requestId, signature, reason).run();
 
 /** Public receipt: served ONLY from the filtered projection (recipient settlement deltas), never from payer-side reconciliation data. */
+/**
+ * Receipts verified before the filtered projection existed stay reachable. The projection is rebuilt ONLY for a request that is recorded as paid
+ * by exactly this signature (payment verification already required the exact amount, recipient and reference), and contains the recipient side only.
+ */
+async function backfillLegacyReceipt(env: Env, signature: string) {
+  const req = await env.DB.prepare("SELECT id,recipient,mint,decimals,units FROM payment_requests WHERE network=? AND paid_signature=? AND status='paid'").bind(network(env), signature).first<any>();
+  if (!req) return null;
+  const tx = await env.DB.prepare('SELECT slot,finality FROM tx_receipts WHERE network=? AND signature=?').bind(network(env), signature).first<any>();
+  const settlement = JSON.stringify([{ owner: req.recipient, mint: req.mint, delta: String(req.units), decimals: req.decimals }]);
+  await env.DB.prepare('INSERT OR IGNORE INTO public_receipts (id,network,signature,request_id,slot,finality,settlement,created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid(), network(env), signature, req.id, tx?.slot ?? null, tx?.finality ?? 'confirmed', settlement, Date.now()).run();
+  return { network: network(env), signature, slot: tx?.slot ?? null, finality: tx?.finality ?? 'confirmed', settlement };
+}
+
 export async function publicReceipt(env: Env, signature: string) {
-  const r = await env.DB.prepare('SELECT network,signature,slot,finality,settlement FROM public_receipts WHERE signature=? AND network=?').bind(signature, network(env)).first<any>();
+  let r = await env.DB.prepare('SELECT network,signature,slot,finality,settlement FROM public_receipts WHERE signature=? AND network=?').bind(signature, network(env)).first<any>();
+  if (!r) r = await backfillLegacyReceipt(env, signature);
   if (!r) throw new HttpError(404, 'NOT_FOUND', 'No public receipt');
   return { network: r.network, signature: r.signature, slot: r.slot, finality: r.finality, deltas: JSON.parse(r.settlement), explorer: explorerUrl(r.network, r.signature), note: r.network === 'fork' ? 'Settled on a local fork (Surfpool). Not a mainnet transaction; no public explorer entry exists.' : 'Verified from chain data' };
 }

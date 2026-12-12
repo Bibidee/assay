@@ -21,6 +21,9 @@ export async function saveInflight(kv: KV, r: Omit<Inflight, 'v' | 'savedAt'>): 
   if (!r.address || !r.network || !r.intentId || !Number.isInteger(r.revision)) throw new Error('Recovery record is missing its wallet, network, intent or revision')
   const rec: Inflight = { ...r, v: 2, savedAt: Date.now() }
   const k = keyOf(r.network, r.address)
+  // Never overwrite ANOTHER unresolved transaction of this wallet+network: its signed bytes may still execute.
+  const existing = await loadInflight(kv, r.network, r.address)
+  if (existing && isUnresolved(existing) && (existing.intentId !== r.intentId || existing.revision !== r.revision)) throw new Error('RECOVERY_OCCUPIED: another transaction of this wallet is still unresolved')
   await kv.set(k, JSON.stringify(rec))
   const back = await kv.get(k) // read-back: a silent storage failure must not look like success
   if (!back || JSON.parse(back).intentId !== r.intentId) throw new Error('Recovery record could not be verified after saving')
@@ -66,4 +69,18 @@ export function stateFromStatus(st: { status?: string; verified?: boolean; devia
   if (st.status === 'rejected') return 'exception'
   if (st.status === 'confirmed' || st.status === 'finalized') return st.verified === true ? 'verified' : st.deviation ? 'exception' : 'unverified'
   return 'submitted'
+}
+
+/** Codes proving the server stopped BEFORE reserving/broadcasting. Safe to drop only while the record was never acknowledged as submitted. */
+export const PRE_BROADCAST = new Set(['MESSAGE_CHANGED', 'BLOCKHASH_CHANGED', 'MESSAGE_REJECTED', 'RESIMULATION_FAILED', 'SIMULATED_EFFECTS_REJECTED', 'NO_EFFECT_BOUNDS', 'BAD_SIGNATURE', 'NOT_SIGNED'])
+/**
+ * After a submit/retry error: may the signed record be discarded? Expired/superseded/not-open/in-use answers are AMBIGUOUS: they are exactly what the
+ * server says when OUR OWN earlier submission already landed (intent consumed, request paid, reference in use). They never discard on their own;
+ * only the server's authoritative 404 NO_ATTEMPT (an attempt row is written before any broadcast) proves nothing was sent.
+ */
+export async function mayDiscardAfterError(code: string | undefined, rec: Pick<Inflight, 'state'>, probe: () => Promise<'no-attempt' | 'attempt' | 'unknown'>): Promise<boolean> {
+  if (!code) return false
+  if (PRE_BROADCAST.has(code)) return rec.state === 'signed'
+  if (NOTHING_SENT.has(code)) return (await probe().catch(() => 'unknown' as const)) === 'no-attempt'
+  return false
 }

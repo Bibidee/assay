@@ -91,6 +91,15 @@ describe('regression: merchant request settlement', () => {
       expect((await publicReceipt(env, 'SIG1')).finality).toBe('finalized');
     }
   });
+  it('a receipt verified before the filtered projection existed is still reachable, recipient-only, and is not rebuilt for an unrelated signature', async () => {
+    const { env, s, raw } = mk(); const r = await createRequest(env, {} as any, s, { mint: 'SOL', units: '50000000' });
+    raw.prepare("UPDATE payment_requests SET status='paid', paid_signature='LEGACYSIG' WHERE id=?").run(r.id);
+    raw.prepare("INSERT INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,intent_id,created_at,address,verified) VALUES ('l1','mainnet','LEGACYSIG',9,'finalized','5000','[{\"owner\":\"" + PAYER + "\"}]',NULL,1,'" + PAYER + "',1)").run();
+    expect(raw.prepare("SELECT count(*) c FROM public_receipts").get().c).toBe(0);
+    const pub = await publicReceipt(env, 'LEGACYSIG'); const txt = JSON.stringify(pub);
+    expect(pub.finality).toBe('finalized'); expect(pub.deltas).toHaveLength(1); expect(pub.deltas[0].owner).toBe(MERCHANT); expect(txt).not.toContain(PAYER); expect(txt).not.toContain('feeLamports');
+    await expect(publicReceipt(env, 'UNRELATED')).rejects.toMatchObject({ status: 404 });
+  });
   it('a second verified payment to the same request is recorded as an explicit DUPLICATE_PAYMENT exception and never overwrites the canonical settlement', async () => {
     const { env, s, raw } = mk(); const r = await createRequest(env, {} as any, s, { mint: 'SOL', units: '50000000' }); const ref = reqRow(raw, r.id).reference;
     const first = await requestStatus(env, multi(ref, [{ sig: 'SIGB', slot: 9 }, { sig: 'SIGA', slot: 5 }]), s, r.id);
