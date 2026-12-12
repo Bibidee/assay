@@ -7,7 +7,7 @@ import { router } from 'expo-router'
 import { get } from '@/assay/api'
 import { useSession } from '@/assay/session'
 import { Attribution, Avatar, Btn, Card, Chevron, Empty, ErrorNote, Hero, Icon, ListRow, Loading, Pill, Screen, SectionTitle, T, fmtUsd, short } from '@/assay/ui'
-import { WalletIntel } from '@/assay/intel'
+import { SeekerCard, WalletIntel } from '@/assay/intel'
 import { space, type, useColors } from '@/assay/theme'
 import { formatScaled } from '@assay/decision'
 
@@ -41,6 +41,7 @@ export default function WalletTab() {
           </Card>
         </>
       ) : null}
+      {w && w.network === 'mainnet' ? <SeekerCard address={s.address!} /> : null}
       {w && w.network === 'mainnet' ? <WalletIntel address={s.address!} onToken={(m) => router.push(`/token/${m}`)} /> : null}
       <SectionTitle>Put it to work</SectionTitle>
       <Card padded={false} style={{ paddingHorizontal: space.lg }}>

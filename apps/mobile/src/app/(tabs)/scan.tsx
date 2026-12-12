@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { Btn, Card, ErrorNote, Icon, Input, Notice, Screen, T } from '@/assay/ui'
 import { radius, space, useColors } from '@/assay/theme'
 import { IS_JUDGE } from '@/assay/config'
-import { parsePayTarget } from '@/assay/paylink'
+import { parsePayTarget, parseScanTarget } from '@/assay/paylink'
 import { nfcAvailable, readPaymentTag } from '@/assay/nfc'
 
 export { parsePayTarget }
@@ -21,14 +21,16 @@ export default function Scan() {
   useEffect(() => { void nfcAvailable().then(setNfc) }, [])
   const tapTag = async () => { setErr(null); try { const u = await readPaymentTag(); if (!u) setErr('No ASSAY payment link found on that tag.'); else go(u) } catch { setErr('Could not read the tag. Nothing was opened.') } }
   const go = (raw: string) => {
-    const id = parsePayTarget(raw, IS_JUDGE)
-    if (!id) { setErr('That is not an ASSAY payment request. Nothing was opened.'); return }
-    setErr(null); setDone(true); router.push(`/pay/${id}`)
+    const tg = parseScanTarget(raw, IS_JUDGE)
+    if (!tg) { setErr('That is not an ASSAY payment request or a token address. Nothing was opened.'); return }
+    setErr(null); setDone(true)
+    // A token code opens read-only CoinGecko inspection first; nothing is ever started from a scan.
+    router.push(tg.kind === 'pay' ? `/pay/${tg.id}` : `/token/${tg.mint}`)
     setTimeout(() => setDone(false), 1500)
   }
   const corner = (pos: object) => <View style={[{ position: 'absolute', width: 34, height: 34, borderColor: '#FFFFFF', borderWidth: 0 }, pos]} />
   return (
-    <Screen large title="Scan" subtitle="Point at an ASSAY payment QR.">
+    <Screen large title="Scan" subtitle="Payment QR or token address QR.">
       {perm?.granted ? (
         <View style={{ height: 340, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000' }}>
           <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={done ? undefined : (e: { data: string }) => go(e.data)} />

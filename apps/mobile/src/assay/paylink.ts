@@ -7,3 +7,15 @@ export function parsePayTarget(raw: string, judge: boolean): string | null {
   return m ? m[1]!.toLowerCase() : null
 }
 
+
+const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+/** What a scanned/typed string refers to. A token target only OPENS the read-only inspection screen; it never starts a transaction. */
+export type ScanTarget = { kind: 'pay'; id: string } | { kind: 'token'; mint: string }
+export function parseScanTarget(raw: string, judge: boolean): ScanTarget | null {
+  const pay = parsePayTarget(raw, judge)
+  if (pay) return { kind: 'pay', id: pay }
+  const t = raw.trim()
+  const scheme = judge ? 'assay-judge' : 'assay'
+  const m = t.match(new RegExp(`^${scheme}://token/([1-9A-HJ-NP-Za-km-z]{32,44})/?$`)) ?? t.match(/^solana:([1-9A-HJ-NP-Za-km-z]{32,44})$/) ?? (B58.test(t) ? [t, t] : null)
+  return m ? { kind: 'token', mint: m[1]! } : null
+}

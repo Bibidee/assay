@@ -129,7 +129,30 @@ export function TokenIntel({ mint }: { mint: string }) {
   )
 }
 
-const CAT: Record<string, { label: string; tone: 'ok' | 'muted' }> = {
+/** Read-only Seeker indicators. On-chain wallet facts only; says plainly that it is not a physical-device verification. */
+export function SeekerCard({ address }: { address: string }) {
+  const [d, setD] = useState<any>(null)
+  useEffect(() => {
+    let live = true
+    get(`/v1/seeker/${address}`).then((x) => live && setD(x)).catch(() => live && setD({ status: 'unavailable' }))
+    return () => { live = false }
+  }, [address])
+  if (!d || d.status === 'not-applicable') return null
+  if (d.status === 'unavailable') return <T small muted>Seeker indicators could not be checked right now.</T>
+  const sgt = d.seekerGenesisToken
+  return (
+    <>
+      <SectionTitle action={sgt?.held ? <Pill label="Seeker Genesis Token" tone="ok" dot /> : undefined}>Seeker</SectionTitle>
+      <Card>
+        <T bold>{sgt?.held === true ? `Genesis Token held${sgt.memberNumbers?.length ? ` (member #${sgt.memberNumbers[0]})` : ''}` : sgt?.held === false ? 'No Seeker Genesis Token in this wallet' : 'Genesis Token could not be checked'}</T>
+        <T small muted>{d.primarySkrDomain ? `Primary .skr name: ${d.primarySkrDomain}` : d.primarySkrDomainChecked ? 'No primary .skr name set for this wallet.' : '.skr name could not be checked.'}</T>
+        <T small muted>This reads on-chain facts about the wallet address. It does not prove that this phone is a Seeker.</T>
+      </Card>
+    </>
+  )
+}
+
+const CAT: Record<string,{ label: string; tone: 'ok' | 'muted' }> = {
   'assay-verified': { label: 'ASSAY-verified', tone: 'ok' },
   'indexed-swap': { label: 'Indexed swap', tone: 'muted' },
   'indexed-transfer': { label: 'Indexed transfer', tone: 'muted' },

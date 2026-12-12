@@ -16,3 +16,20 @@ describe('regression: network-specific deep links, no unverified domains', () =>
     for (const j of [false, true]) { expect(parsePayTarget(`https://assay.app/pay/${id}`, j)).toBeNull(); expect(parsePayTarget(`https://evil.example/pay/${id}`, j)).toBeNull(); }
   });
 });
+
+import { parseScanTarget } from '../../apps/mobile/src/assay/paylink';
+describe('token QR targets', () => {
+  const mint = 'So11111111111111111111111111111111111111112';
+  it('recognises token addresses without ever treating them as payments', () => {
+    expect(parseScanTarget(mint, false)).toEqual({ kind: 'token', mint });
+    expect(parseScanTarget(`solana:${mint}`, false)).toEqual({ kind: 'token', mint });
+    expect(parseScanTarget(`assay://token/${mint}`, false)).toEqual({ kind: 'token', mint });
+    expect(parseScanTarget(`assay://token/${mint}`, true)).toBeNull();
+    expect(parseScanTarget('https://evil.example/' + mint, false)).toBeNull();
+    expect(parseScanTarget('hello', false)).toBeNull();
+  });
+  it('payment ids still win', () => {
+    const id = 'a'.repeat(24);
+    expect(parseScanTarget(id, false)).toEqual({ kind: 'pay', id });
+  });
+});
