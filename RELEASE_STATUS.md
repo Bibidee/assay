@@ -35,4 +35,3 @@ Legend: **Verified** = automated or live evidence exists in this repo · **Impl*
 | Signed production + judge APKs | Rebuilt in the final pass (`evidence/release/apk-verification.md`); signature/permission/secret checks pass | `evidence/release/apk-verification.md`, `SHA256SUMS`; include Firebase client config, NFC, share, widget, notifications |
 | GitHub Releases | **Open (owner)** | release creation is not permitted for this automation session |
 | Solana dApp Store | **Open (owner)** | not submitted; see `docs/DAPP_STORE.md` |
-| Shared CoinGecko key eligibility | **Unresolved** | `docs/ELIGIBILITY.md`; organizer ruling not obtained |
