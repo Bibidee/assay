@@ -34,33 +34,45 @@ export async function publicRequest(env: Env, publicId: string) {
 export async function requestStatus(env: Env, c: Cl, s: Session, id: string) {
   const r = await env.DB.prepare('SELECT * FROM payment_requests WHERE id=? AND merchant=? AND network=?').bind(id, s.address, network(env)).first<any>();
   if (!r) throw new HttpError(404, 'NOT_FOUND', 'Unknown request');
-  if (r.status === 'paid') return { status: 'paid', signature: r.paid_signature };
   const sigs = await c.rpc.call<any[]>('getSignaturesForAddress', [r.reference, { limit: 10, commitment: 'confirmed' }]);
-  let exception: string | undefined;
+  if (r.status === 'paid' && sigs.filter((x) => !x.err).length <= 1) return { status: 'paid', signature: r.paid_signature };
+  let exception: string | undefined; const paid: Array<{ signature: string; rec: any }> = [];
   for (const si of sigs) {
     if (si.err) { exception = 'TX_FAILED'; continue; }
     const rec = await reconcile(c.rpc, si.signature);
     const v = verifyPayment(rec, { network: network(env), recipient: r.recipient, mint: r.mint === 'SOL' ? 'SOL' : r.mint, units: BigInt(r.units), reference: r.reference, payer: '', expiresAtMs: r.expires_at }, r.finality);
-    if (v.paid) {
-      // Atomic: request status, receipt and the matching group share change together or not at all.
-      await env.DB.batch([
-        env.DB.prepare("UPDATE payment_requests SET status='paid', paid_signature=? WHERE id=? AND status IN ('open','expired')").bind(si.signature, id),
-        env.DB.prepare('INSERT INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,request_id,public,created_at) VALUES (?,?,?,?,?,?,?,?,1,?) ON CONFLICT(network,signature) DO UPDATE SET public=1, request_id=excluded.request_id, finality=CASE WHEN tx_receipts.finality=\'finalized\' THEN \'finalized\' ELSE excluded.finality END').bind(rid(), network(env), si.signature, rec.slot ?? null, rec.status, rec.feeLamports?.toString() ?? null, JSON.stringify(rec.tokenDeltas.filter((d) => d.owner === r.recipient), (_, x) => (typeof x === 'bigint' ? x.toString() : x)), id, now()),
-        env.DB.prepare("UPDATE group_shares SET status='paid' WHERE request_id=?").bind(id),
-      ]);
-      return { status: 'paid', signature: si.signature, finality: rec.status };
-    }
+    if (v.paid) { paid.push({ signature: si.signature, rec }); continue; }
     exception = v.exception ?? exception;
-    if (v.exception && v.exception !== 'AWAITING_FINALITY') await env.DB.prepare('INSERT INTO exceptions (network,request_id,signature,reason,created_at) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM exceptions WHERE request_id=? AND signature=? AND reason=?)').bind(network(env), id, si.signature, v.exception, now(), id, si.signature, v.exception).run();
+    if (v.exception && v.exception !== 'AWAITING_FINALITY') await recordException(env, id, si.signature, v.exception);
   }
+  if (paid.length) {
+    // Canonical settlement = the already-recorded one, else the earliest by slot. Any other verified payment to the same request is a DUPLICATE
+    // PAYMENT: recorded explicitly as an exception, never silently overwriting the canonical one (and never hidden).
+    const known = r.paid_signature ? paid.find((p) => p.signature === r.paid_signature) : undefined;
+    const canon = known ?? [...paid].sort((x, y) => (x.rec.slot ?? Infinity) - (y.rec.slot ?? Infinity))[0]!;
+    for (const p of paid) if (p.signature !== canon.signature) await recordException(env, id, p.signature, 'DUPLICATE_PAYMENT', `canonical settlement ${canon.signature}`);
+    // Atomic: request status, the PUBLIC receipt projection and the matching group share change together or not at all.
+    const solDelta = r.mint === 'SOL' ? canon.rec.lamportDeltas?.[r.recipient] : undefined;
+    const settlement = JSON.stringify([...(solDelta !== undefined ? [{ owner: r.recipient, mint: 'SOL', delta: solDelta, decimals: 9 }] : []), ...canon.rec.tokenDeltas.filter((d: any) => r.mint !== 'SOL' && d.owner === r.recipient && d.mint === r.mint)].map((d: any) => ({ owner: d.owner, mint: d.mint, delta: d.delta.toString(), decimals: d.decimals })), (_: string, x: unknown) => (typeof x === 'bigint' ? x.toString() : x));
+    await env.DB.batch([
+      env.DB.prepare("UPDATE payment_requests SET status='paid', paid_signature=COALESCE(paid_signature, ?) WHERE id=? AND status IN ('open','expired','paid')").bind(canon.signature, id),
+      env.DB.prepare("INSERT INTO public_receipts (id,network,signature,request_id,slot,finality,settlement,created_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(network,signature) DO UPDATE SET slot=COALESCE(excluded.slot, public_receipts.slot), finality=CASE WHEN public_receipts.finality='finalized' OR excluded.finality='finalized' THEN 'finalized' WHEN public_receipts.finality='confirmed' OR excluded.finality='confirmed' THEN 'confirmed' ELSE excluded.finality END").bind(rid(), network(env), canon.signature, id, canon.rec.slot ?? null, canon.rec.status, settlement, now()),
+      env.DB.prepare("UPDATE group_shares SET status='paid' WHERE request_id=?").bind(id),
+    ]);
+    return { status: 'paid', signature: r.paid_signature ?? canon.signature, finality: canon.rec.status, duplicates: paid.length - 1 || undefined };
+  }
+  if (r.status === 'paid') return { status: 'paid', signature: r.paid_signature };
   if (r.expires_at < now()) { await env.DB.prepare("UPDATE payment_requests SET status='expired' WHERE id=? AND status='open'").bind(id).run(); return { status: 'expired', exception }; }
   return { status: 'waiting', exception };
 }
+const recordException = (env: Env, requestId: string, signature: string, reason: string, detail?: string) =>
+  env.DB.prepare('INSERT INTO exceptions (network,request_id,signature,reason,detail,created_at) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM exceptions WHERE request_id=? AND signature=? AND reason=?)').bind(network(env), requestId, signature, reason, detail ?? null, now(), requestId, signature, reason).run();
 
+/** Public receipt: served ONLY from the filtered projection (recipient settlement deltas), never from payer-side reconciliation data. */
 export async function publicReceipt(env: Env, signature: string) {
-  const r = await env.DB.prepare('SELECT network,signature,slot,finality,fee_lamports,deltas,created_at FROM tx_receipts WHERE signature=? AND network=? AND public=1').bind(signature, network(env)).first<any>();
+  const r = await env.DB.prepare('SELECT network,signature,slot,finality,settlement FROM public_receipts WHERE signature=? AND network=?').bind(signature, network(env)).first<any>();
   if (!r) throw new HttpError(404, 'NOT_FOUND', 'No public receipt');
-  return { network: r.network, signature: r.signature, slot: r.slot, finality: r.finality, feeLamports: r.fee_lamports, deltas: JSON.parse(r.deltas), explorer: explorerUrl(r.network, r.signature), note: r.network === 'fork' ? 'Settled on a local fork (Surfpool). Not a mainnet transaction; no public explorer entry exists.' : 'Verified from chain data' };
+  return { network: r.network, signature: r.signature, slot: r.slot, finality: r.finality, deltas: JSON.parse(r.settlement), explorer: explorerUrl(r.network, r.signature), note: r.network === 'fork' ? 'Settled on a local fork (Surfpool). Not a mainnet transaction; no public explorer entry exists.' : 'Verified from chain data' };
 }
 
 /** Explorer link only where the transaction really exists: mainnet → mainnet, devnet → devnet cluster, fork → none. */

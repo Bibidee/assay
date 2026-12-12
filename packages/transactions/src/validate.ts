@@ -112,3 +112,23 @@ export function validateMessage(m: DecodedMessage, e: Expectations): Violation[]
   if (e.directSol && solDirectSeen !== 1) push('DIRECT_SOL_COUNT', `Expected exactly one direct SOL transfer, found ${solDirectSeen}`);
   return v;
 }
+
+export const SIGNATURE_FEE_LAMPORTS = 5_000n;
+export const ATA_RENT_ALLOWANCE = 2_100_000n; // token account rent (Token-2022 ATAs with immutable-owner are slightly larger than 2,039,280)
+/**
+ * Upper bound on lamports the user may spend on top of the authorized transfer amount, derived from the message itself:
+ * signature fee + priority fee (price x limit) + rent for every associated token account the message creates.
+ */
+export function feeAllowance(m: DecodedMessage): { total: bigint; base: bigint; priority: bigint; rent: bigint; ataCreates: number } {
+  let price = 0n, limit = 200_000n, ataCreates = 0;
+  for (const ix of m.instructions) {
+    if (ix.kind === 'ata.createIdempotent' || ix.kind === 'ata.create') ataCreates++;
+    if (ix.program === PROGRAMS.computeBudget) {
+      const d = ix.data;
+      if (d[0] === 3 && d.length === 9) price = Buffer.from(d).readBigUInt64LE(1);
+      else if (d[0] === 2 && d.length === 5) limit = BigInt(Buffer.from(d).readUInt32LE(1));
+    }
+  }
+  const priority = (price * limit) / 1_000_000n; const rent = BigInt(ataCreates) * ATA_RENT_ALLOWANCE;
+  return { total: SIGNATURE_FEE_LAMPORTS * BigInt(m.requiredSignatures) + priority + rent, base: SIGNATURE_FEE_LAMPORTS * BigInt(m.requiredSignatures), priority, rent, ataCreates };
+}

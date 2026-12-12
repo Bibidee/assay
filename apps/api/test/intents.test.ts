@@ -15,9 +15,11 @@ const mkTx = (lamports: number, sign = true) => {
   const tx = new VersionedTransaction(msg); if (sign) tx.sign([payer]);
   return { tx, b64: Buffer.from(tx.serialize()).toString('base64'), digest: sha256Hex(tx.message.serialize()) };
 };
+const SPEC = { watch: [{ label: 'userSol', address: s.address }], tokens: [], sol: { label: 'userSol', maxDebitExFees: '1000000', minGain: '0' } };
+const baseCalls = (m: string, p: any[], bal = 10_000_000_000) => { if (m === 'getMultipleAccounts') return { value: (p[0] as string[]).map(() => ({ lamports: bal, data: {} })) }; if (m === 'simulateTransaction') return { value: { err: null, logs: [], unitsConsumed: 1, accounts: ((p[1] as any).accounts.addresses as string[]).map(() => ({ lamports: bal, data: {} })) } }; return undefined; };
 const setup = () => { const { DB, raw } = makeDb(); return { env: { DB, APP_ENV: 'production', NETWORK: 'mainnet' } as any, raw }; };
-const addIntent = (raw: any, id: string, rev: number, digest: string, reference: string | null, phase = 'prepared', op = 'pay-direct') => raw.prepare("INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(id, rev, 'mainnet', s.address, op, '{}', JSON.stringify({ intent: { id, operation: op, amountUnits: '1000', recipient: merchant.publicKey.toBase58(), reference, input: { mint: 'SOL', decimals: 9 } }, expectedEffects: {}, lastValidBlockHeight: 100 }), 'env-' + id + rev, digest, Date.now() + 60_000, phase, 1);
-const okRpc = (sent: string[] = []) => ({ rpc: { call: async (m: string, p: any[]) => { if (m === 'sendTransaction') { sent.push(p[0]); return 'x'; } throw new Error('unexpected ' + m); } } }) as any;
+const addIntent = (raw: any, id: string, rev: number, digest: string, reference: string | null, phase = 'prepared', op = 'pay-direct') => raw.prepare("INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(id, rev, 'mainnet', s.address, op, '{}', JSON.stringify({ intent: { id, operation: op, amountUnits: '1000', recipient: merchant.publicKey.toBase58(), reference, input: { mint: 'SOL', decimals: 9 } }, expectedEffects: { simSpec: SPEC }, lastValidBlockHeight: 100 }), 'env-' + id + rev, digest, Date.now() + 60_000, phase, 1);
+const okRpc = (sent: string[] = []) => ({ rpc: { call: async (m: string, p: any[]) => { const b = baseCalls(m, p); if (b) return b; if (m === 'sendTransaction') { sent.push(p[0]); return 'x'; } throw new Error('unexpected ' + m); } } }) as any;
 
 describe('regression: duplicate payment across separate intents', () => {
   it('a second intent cannot broadcast against a payment reference that already has a live attempt', async () => {
@@ -43,7 +45,7 @@ describe('regression: duplicate payment across separate intents', () => {
 });
 
 describe('regression: reported signatures are verified against the reviewed message', () => {
-  const rpcFor = (onChainB64: string, feePayerDelta = -1005000) => ({ rpc: { call: async (m: string, p: any[]) => {
+  const rpcFor = (onChainB64: string, feePayerDelta = -6000) => ({ rpc: { call: async (m: string, p: any[]) => {
     if (m === 'getSignatureStatuses') return { value: [{ confirmationStatus: 'finalized', err: null }] };
     if (m === 'getTransaction') return { slot: 1, blockTime: 1, transaction: (p[1] as any).encoding === 'base64' ? [onChainB64, 'base64'] : { message: { accountKeys: [s.address, merchant.publicKey.toBase58()] } }, meta: { err: null, fee: 5000, preBalances: [5_000_000, 0], postBalances: [5_000_000 + feePayerDelta, 1_000], preTokenBalances: [], postTokenBalances: [] } };
     throw new Error('unexpected ' + m);
@@ -86,8 +88,9 @@ describe('regression: wallet-modified (Lighthouse-guarded) signed messages', () 
     raw.prepare("UPDATE intents SET core_digest=?, blockhash=?, expectations=? WHERE id='iA'").run(coreDigest(m), BH, packExp(exp as any));
     return reviewed;
   };
-  const rpc = (o: { simErr?: unknown; sendErrs?: string[] } = {}) => { const sent: string[] = []; let sims = 0; const errs = [...(o.sendErrs ?? [])]; return { sent, sims: () => sims, c: { rpc: { call: async (m: string, p: any[]) => {
-    if (m === 'simulateTransaction') { sims++; return { value: { err: o.simErr ?? null, logs: [], unitsConsumed: 1, accounts: null } }; }
+  const rpc = (o: { simErr?: unknown; sendErrs?: string[]; postLamports?: number } = {}) => { const sent: string[] = []; let sims = 0; const errs = [...(o.sendErrs ?? [])]; return { sent, sims: () => sims, c: { rpc: { call: async (m: string, p: any[]) => {
+    if (m === 'simulateTransaction') { sims++; return { value: { err: o.simErr ?? null, logs: [], unitsConsumed: 1, accounts: ((p[1] as any).accounts.addresses as string[]).map(() => ({ lamports: o.postLamports ?? 10_000_000_000, data: {} })) } }; }
+    if (m === 'getMultipleAccounts') return baseCalls(m, p);
     if (m === 'sendTransaction') { const e = errs.shift(); if (e) throw new Error(e); sent.push(p[0]); return 'x'; }
     throw new Error('unexpected ' + m); } } } as any }; };
   it('accepts read-only wallet guards, re-simulates the exact bytes and records the lineage', async () => {
@@ -106,6 +109,20 @@ describe('regression: wallet-modified (Lighthouse-guarded) signed messages', () 
     await expect(submitSigned(env, r.c, s, { intentId: 'iA', revision: 2, signedTransaction: build([guardIx(), transfer()], Keypair.generate().publicKey.toBase58()).b64 })).rejects.toMatchObject({ code: 'BLOCKHASH_CHANGED' });
     expect(r.sent.length).toBe(0); expect(raw.prepare('SELECT count(*) c FROM attempts').get().c).toBe(0);
   });
+  it('a successful simulation with out-of-bounds financial effects is refused (SOL drained beyond fees)', async () => {
+    const { env, raw } = setup(); seed(raw); const r = rpc({ postLamports: 9_000_000_000 });
+    await expect(submitSigned(env, r.c, s, { intentId: 'iA', revision: 2, signedTransaction: build([guardIx(), transfer()]).b64 })).rejects.toMatchObject({ code: 'SIMULATED_EFFECTS_REJECTED' });
+    expect(r.sent.length).toBe(0);
+  });
+  it('an exact reviewed message is also re-asserted against current chain state before broadcast', async () => {
+    const { env, raw } = setup(); const reviewed = seed(raw); const r = rpc({ postLamports: 9_000_000_000 });
+    await expect(submitSigned(env, r.c, s, { intentId: 'iA', revision: 2, signedTransaction: reviewed.b64 })).rejects.toMatchObject({ code: 'SIMULATED_EFFECTS_REJECTED' });
+  });
+  it('a prepared revision without recorded financial bounds fails closed', async () => {
+    const { env, raw } = setup(); const reviewed = seed(raw);
+    raw.prepare("UPDATE intents SET envelope=? WHERE id='iA'").run(JSON.stringify({ intent: { id: 'iA', operation: 'pay-direct', amountUnits: '1000', input: { mint: 'SOL', decimals: 9 } }, expectedEffects: {}, lastValidBlockHeight: 100 }));
+    await expect(submitSigned(env, rpc().c, s, { intentId: 'iA', revision: 2, signedTransaction: reviewed.b64 })).rejects.toMatchObject({ code: 'NO_EFFECT_BOUNDS' });
+  });
   it('a wallet-modified message that fails re-simulation is never broadcast', async () => {
     const { env, raw } = setup(); seed(raw); const r = rpc({ simErr: { InstructionError: [0, 'Custom'] } });
     await expect(submitSigned(env, r.c, s, { intentId: 'iA', revision: 2, signedTransaction: build([guardIx(), transfer()]).b64 })).rejects.toMatchObject({ code: 'RESIMULATION_FAILED' });
@@ -123,7 +140,7 @@ describe('regression: wallet-modified (Lighthouse-guarded) signed messages', () 
     const { env, raw } = setup(); seed(raw); const signed = build([guardIx(), transfer()]);
     const chainRpc = (b64: string) => ({ rpc: { call: async (m: string, p: any[]) => {
       if (m === 'getSignatureStatuses') return { value: [{ confirmationStatus: 'finalized', err: null }] };
-      if (m === 'getTransaction') return { slot: 1, blockTime: 5, transaction: (p[1] as any).encoding === 'base64' ? [b64, 'base64'] : { message: { accountKeys: [s.address, merchant.publicKey.toBase58()] } }, meta: { err: null, fee: 5000, preBalances: [10_000_000, 0], postBalances: [8_995_000, 1000], preTokenBalances: [], postTokenBalances: [] } };
+      if (m === 'getTransaction') return { slot: 1, blockTime: 5, transaction: (p[1] as any).encoding === 'base64' ? [b64, 'base64'] : { message: { accountKeys: [s.address, merchant.publicKey.toBase58()] } }, meta: { err: null, fee: 5000, preBalances: [10_000_000, 0], postBalances: [9_994_000, 1000], preTokenBalances: [], postTokenBalances: [] } };
       throw new Error('unexpected ' + m); } } }) as any;
     await reportSignature(env, chainRpc(signed.b64), s, { intentId: 'iA', revision: 2, signature: 'S'.repeat(88) });
     const st = await statusOf(env, chainRpc(signed.b64), s, 'iA'); expect(st.deviation).toBeUndefined();

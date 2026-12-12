@@ -66,4 +66,45 @@ describe('regression: merchant request settlement', () => {
     const a = await recordRoundupFor(env, s, 'SIGX'); expect(a).toMatchObject({ recorded: true, suggestionUnits: '750000' });
     expect(await recordRoundupFor(env, s, 'SIGX')).toMatchObject({ recorded: false, duplicate: true });
   });
+
+  const multi = (reference: string, sigs: Array<{ sig: string; slot: number; status?: string }>) => ({ rpc: { async call(method: string, p: any[]) {
+    if (method === 'getSignaturesForAddress') return sigs.map((x) => ({ signature: x.sig, err: null }));
+    if (method === 'getSignatureStatuses') { const x = sigs.find((y) => y.sig === (p[0] as string[])[0])!; return { value: [{ confirmationStatus: x.status ?? 'finalized', err: null }] }; }
+    if (method === 'getTransaction') { const x = sigs.find((y) => y.sig === p[0])!; return { slot: x.slot, blockTime: Math.floor(Date.now() / 1000), transaction: { message: { accountKeys: [PAYER, MERCHANT, reference] } }, meta: { err: null, fee: 5000, preBalances: [10_000_000, 1_000_000, 0], postBalances: [10_000_000 - 50_000_000 - 5000, 1_000_000 + 50_000_000, 0], preTokenBalances: [], postTokenBalances: [] } }; }
+    throw new Error('unexpected ' + method); } } }) as any;
+  it('public receipt exposes only recipient settlement whether payer reconciliation ran first or second; finality only progresses', async () => {
+    for (const payerFirst of [true, false]) {
+      const { env, s, raw } = mk(); const r = await createRequest(env, {} as any, s, { mint: 'SOL', units: '50000000' }); const ref = reqRow(raw, r.id).reference;
+      const payerRow = () => raw.prepare("INSERT OR IGNORE INTO tx_receipts (id,network,signature,slot,finality,fee_lamports,deltas,intent_id,created_at,address,verified) VALUES ('p1','mainnet','SIG1',1,'confirmed','5000',?,'i1',1,?,1)").run(JSON.stringify([{ owner: PAYER, mint: 'PRIVATE-TOKEN', delta: '-777' }, { owner: MERCHANT, mint: 'SOL', delta: '50000000' }]), PAYER);
+      if (payerFirst) payerRow();
+      await requestStatus(env, multi(ref, [{ sig: 'SIG1', slot: 5, status: 'confirmed' }]), s, r.id);
+      if (!payerFirst) payerRow();
+      const pub = await publicReceipt(env, 'SIG1'); const txt = JSON.stringify(pub);
+      expect(txt).not.toContain('PRIVATE-TOKEN'); expect(txt).not.toContain(PAYER); expect(txt).not.toContain('feeLamports'); expect(pub.deltas.every((d: any) => d.owner === MERCHANT)).toBe(true);
+      expect(raw.prepare("SELECT count(*) c FROM tx_receipts WHERE public=1").get().c).toBe(0); // payer-side rows are never made public
+      // finality progression: confirmed -> finalized, never back
+      raw.prepare("UPDATE payment_requests SET status='open', paid_signature=NULL").run();
+      await requestStatus(env, multi(ref, [{ sig: 'SIG1', slot: 5, status: 'finalized' }]), s, r.id);
+      expect((await publicReceipt(env, 'SIG1')).finality).toBe('finalized');
+      raw.prepare("UPDATE payment_requests SET status='open', paid_signature=NULL").run();
+      await requestStatus(env, multi(ref, [{ sig: 'SIG1', slot: 5, status: 'confirmed' }]), s, r.id);
+      expect((await publicReceipt(env, 'SIG1')).finality).toBe('finalized');
+    }
+  });
+  it('a second verified payment to the same request is recorded as an explicit DUPLICATE_PAYMENT exception and never overwrites the canonical settlement', async () => {
+    const { env, s, raw } = mk(); const r = await createRequest(env, {} as any, s, { mint: 'SOL', units: '50000000' }); const ref = reqRow(raw, r.id).reference;
+    const first = await requestStatus(env, multi(ref, [{ sig: 'SIGB', slot: 9 }, { sig: 'SIGA', slot: 5 }]), s, r.id);
+    expect(first).toMatchObject({ status: 'paid', signature: 'SIGA', duplicates: 1 });
+    expect(raw.prepare("SELECT paid_signature p FROM payment_requests").get().p).toBe('SIGA');
+    expect(raw.prepare("SELECT reason, signature FROM exceptions").all()).toEqual([{ reason: 'DUPLICATE_PAYMENT', signature: 'SIGB' }]);
+    // a later duplicate on an already-paid request is still detected, canonical unchanged
+    await requestStatus(env, multi(ref, [{ sig: 'SIGC', slot: 12 }, { sig: 'SIGB', slot: 9 }, { sig: 'SIGA', slot: 5 }]), s, r.id);
+    expect(raw.prepare("SELECT paid_signature p FROM payment_requests").get().p).toBe('SIGA');
+    expect(raw.prepare("SELECT count(*) c FROM exceptions WHERE reason='DUPLICATE_PAYMENT'").get().c).toBe(2);
+  });
+  it('an externally settled payment (not made through ASSAY) still settles the request from chain evidence', async () => {
+    const { env, s, raw } = mk(); const r = await createRequest(env, {} as any, s, { mint: 'SOL', units: '50000000' }); const ref = reqRow(raw, r.id).reference;
+    expect((await requestStatus(env, multi(ref, [{ sig: 'EXT1', slot: 3 }]), s, r.id)).status).toBe('paid');
+    expect(raw.prepare("SELECT count(*) c FROM attempts").get().c).toBe(0);
+  });
 });

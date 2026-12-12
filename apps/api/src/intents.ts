@@ -1,9 +1,10 @@
 import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { ablate, authorized, DEFAULT_HARD, DEFAULT_SOFT, digestOf, evaluate, evaluated, parseScaled, prepared, propose, sha256Hex as sha256HexPure, TOKEN_PROGRAM, USDC_MAINNET, WSOL_MINT, type Intent, type Quote, type SoftPolicy } from '@assay/decision';
-import { coreDigest, matchSigned, type SignedMatch, ata, composeAtomicPay, composeDirectSol, composeDirectSpl, composeEarn, decodeMessage, DEFAULT_ALLOWED_PROGRAMS, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, planAnyTokenPay, reconcile, readState, verifyMovements, simulate, swapParts, validateMessage, verifyPayment, compile, type Expectations } from '@assay/transactions';
+import { coreDigest, feeAllowance, matchSigned, type SignedMatch, ata, composeAtomicPay, composeDirectSol, composeDirectSpl, composeEarn, decodeMessage, DEFAULT_ALLOWED_PROGRAMS, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, planAnyTokenPay, reconcile, readState, verifyMovements, simulate, swapParts, validateMessage, verifyPayment, compile, type Expectations } from '@assay/transactions';
 import type { Env } from './env.js';
 import { packExp, tablesOf, unpackExp } from './expect.js';
+import { simulateWithAssertions, type SimSpec } from './simcheck.js';
 import { flagOn, network } from './env.js';
 import type { Session } from './auth.js';
 import { clients, gatherEvidence } from './services.js';
@@ -113,34 +114,43 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   const bh = await rpc.call<any>('getLatestBlockhash', [{ commitment: 'confirmed' }]);
   const user = new PublicKey(s.address);
   const mints = [m(intent.input.mint), ...(intent.output ? [m(intent.output.mint)] : [])];
-  let compiled: ReturnType<typeof compile>; let exp: Expectations; let tables: any[] = []; const watch: { label: string; address: string }[] = [{ label: 'userSol', address: s.address }];
+  let compiled: ReturnType<typeof compile>; let exp: Expectations; let spec!: SimSpec; let tables: any[] = []; const watch: { label: string; address: string }[] = [{ label: 'userSol', address: s.address }];
   const base = { user: s.address, allowedPrograms: DEFAULT_ALLOWED_PROGRAMS, mints, maxRouteInstructions: 1, maxComputeUnitPriceMicroLamports: 5_000_000n };
   if (intent.operation === 'pay-direct' || intent.operation === 'transfer-raw') {
-    if (intent.input.mint === 'SOL') { compiled = composeDirectSol({ user, recipient: new PublicKey(intent.recipient!), lamports: BigInt(intent.amountUnits), reference: intent.reference ? new PublicKey(intent.reference) : undefined, blockhash: bh.value.blockhash }); exp = { ...base, mints: [], maxSystemTransferLamports: 0n, directSol: { recipient: intent.recipient!, lamports: BigInt(intent.amountUnits) } }; }
+    if (intent.input.mint === 'SOL') { compiled = composeDirectSol({ user, recipient: new PublicKey(intent.recipient!), lamports: BigInt(intent.amountUnits), reference: intent.reference ? new PublicKey(intent.reference) : undefined, blockhash: bh.value.blockhash }); exp = { ...base, mints: [], maxSystemTransferLamports: 0n, directSol: { recipient: intent.recipient!, lamports: BigInt(intent.amountUnits) } };
+      watch.push({ label: 'recipientSol', address: intent.recipient! });
+      spec = { watch, tokens: [], sol: { label: 'userSol', maxDebitExFees: intent.amountUnits, minGain: '0' }, exactLamports: [{ label: 'recipientSol', delta: intent.amountUnits }] }; }
     else {
       const tp = new PublicKey(intent.input.tokenProgram); const mint = new PublicKey(intent.input.mint);
       const cc = composeDirectSpl({ user, recipient: new PublicKey(intent.recipient!), mint, units: BigInt(intent.amountUnits), decimals: intent.input.decimals, reference: intent.reference ? new PublicKey(intent.reference) : undefined, blockhash: bh.value.blockhash, tokenProgram: tp }); compiled = cc;
       exp = { ...base, mints: [intent.input.mint], maxSystemTransferLamports: 0n, settlement: { recipient: intent.recipient!, mint: intent.input.mint, units: BigInt(intent.amountUnits), decimals: intent.input.decimals, reference: intent.reference } };
       watch.push({ label: 'userToken', address: cc.userAta.toBase58() }, { label: 'recipientToken', address: cc.recipientAta.toBase58() });
+      spec = { watch, tokens: [{ label: 'userToken', exact: (-BigInt(intent.amountUnits)).toString() }, { label: 'recipientToken', exact: intent.amountUnits }], sol: { label: 'userSol', maxDebitExFees: '0', minGain: '0' } };
     }
   } else if (intent.operation === 'swap' || intent.operation === 'pay-any-token') {
     const q = ev.quote!; const b = ev.build!;
     const parts = swapParts(b, q); tables = parts.lookupTables;
-    if (intent.operation === 'swap') { compiled = compile(user, bh.value.blockhash, parts.instructions, parts.lookupTables); exp = { ...base, maxSystemTransferLamports: BigInt(q.inAmount) + 3_000_000n }; watch.push({ label: 'userOut', address: ata(user, new PublicKey(m(intent.output!.mint))).toBase58() }); }
+    if (intent.operation === 'swap') { compiled = compile(user, bh.value.blockhash, parts.instructions, parts.lookupTables); exp = { ...base, maxSystemTransferLamports: BigInt(q.inAmount) + 3_000_000n }; watch.push({ label: 'userOut', address: ata(user, new PublicKey(m(intent.output!.mint))).toBase58() });
+      if (intent.input.mint !== 'SOL') watch.push({ label: 'userIn', address: ata(user, new PublicKey(m(intent.input.mint))).toBase58() });
+      spec = { watch, tokens: [...(intent.input.mint !== 'SOL' ? [{ label: 'userIn', min: (-BigInt(q.inAmount)).toString() }] : []), ...(intent.output!.mint !== 'SOL' ? [{ label: 'userOut', min: q.minOutAmount }] : [])], sol: { label: 'userSol', maxDebitExFees: intent.input.mint === 'SOL' ? q.inAmount : '0', minGain: intent.output!.mint === 'SOL' ? q.minOutAmount : '0' } }; }
     else {
       const out = intent.output!;
       const cc = composeAtomicPay({ user, recipient: new PublicKey(intent.recipient!), settlementMint: new PublicKey(out.mint), settlementUnits: BigInt(intent.amountUnits), settlementDecimals: out.decimals, reference: intent.reference ? new PublicKey(intent.reference) : undefined, swap: parts, blockhash: bh.value.blockhash }); compiled = cc;
       exp = { ...base, maxSystemTransferLamports: BigInt(q.inAmount) + 3_000_000n, settlement: { recipient: intent.recipient!, mint: out.mint, units: BigInt(intent.amountUnits), decimals: out.decimals, reference: intent.reference } };
       watch.push({ label: 'userOut', address: cc.userSettlementAta.toBase58() }, { label: 'recipientToken', address: cc.recipientAta.toBase58() });
+      if (intent.input.mint !== 'SOL') watch.push({ label: 'userIn', address: ata(user, new PublicKey(m(intent.input.mint))).toBase58() });
+      const surplus = BigInt(q.minOutAmount) - BigInt(intent.amountUnits);
+      spec = { watch, tokens: [{ label: 'recipientToken', exact: intent.amountUnits }, { label: 'userOut', min: (surplus > 0n ? surplus : 0n).toString() }, ...(intent.input.mint !== 'SOL' ? [{ label: 'userIn', min: (-BigInt(q.inAmount)).toString() }] : [])], sol: { label: 'userSol', maxDebitExFees: intent.input.mint === 'SOL' ? q.inAmount : '0', minGain: '0' } };
     }
   } else throw new HttpError(501, 'NOT_IMPLEMENTED', 'This operation is prepared through /v1/earn/intents');
   if (Math.ceil(compiled.wireBase64.length * 3 / 4) > MAX_TX_BYTES) throw new HttpError(422, 'TX_TOO_LARGE', 'This route does not fit in one transaction. Try a smaller amount or a different token; nothing was sent.', 'retry-smaller');
   const decoded = decodeMessage(compiled.messageBytes, tables);
   const violations = validateMessage(decoded, exp);
   if (violations.length) { await audit(env, 'prepare.rejected', { id, violations }); throw new HttpError(422, 'MESSAGE_REJECTED', `Prepared message failed safety validation: ${violations.map((v) => v.code).join(', ')}`); }
-  const sim = await simulate(rpc, compiled.wireBase64, watch);
-  if (!sim.ok) throw new HttpError(422, 'SIMULATION_FAILED', `Simulation of the exact message failed: ${JSON.stringify(sim.err)}`, 'check-balance');
-  const effects = { maxSolDebitLamports: (exp.maxSystemTransferLamports + 10_000_000n).toString(), settlement: exp.settlement ? { recipient: exp.settlement.recipient, mint: exp.settlement.mint, units: exp.settlement.units.toString() } : undefined, directSol: exp.directSol ? { recipient: exp.directSol.recipient, lamports: exp.directSol.lamports.toString() } : undefined, maxInUnits: ev.quote?.inAmount, minOutUnits: ev.quote?.minOutAmount, unitsConsumed: sim.unitsConsumed, instructions: decoded.instructions.map((i) => i.kind) };
+  const sim = await simulateWithAssertions(rpc, compiled.wireBase64, decoded, spec);
+  if (sim.err) throw new HttpError(422, 'SIMULATION_FAILED', `Simulation of the exact message failed: ${JSON.stringify(sim.err)}`, 'check-balance');
+  if (!sim.ok) { await audit(env, 'prepare.effects_rejected', { id, violations: sim.violations }); throw new HttpError(422, 'SIMULATED_EFFECTS_REJECTED', `The simulated financial effects are outside what you would approve: ${sim.violations.join('; ').slice(0, 220)}. Nothing was prepared.`, 'review-latest'); }
+  const effects = { maxSolDebitLamports: (exp.maxSystemTransferLamports + 10_000_000n).toString(), settlement: exp.settlement ? { recipient: exp.settlement.recipient, mint: exp.settlement.mint, units: exp.settlement.units.toString() } : undefined, directSol: exp.directSol ? { recipient: exp.directSol.recipient, lamports: exp.directSol.lamports.toString() } : undefined, maxInUnits: ev.quote?.inAmount, minOutUnits: ev.quote?.minOutAmount, unitsConsumed: sim.unitsConsumed, simSpec: spec, instructions: decoded.instructions.map((i) => i.kind) };
   const envl = prepared(ev.envelopeObj, compiled.messageDigest, effects);
   const expiresAt = Math.min(ev.quote?.expiresAtMs ?? Infinity, t + 55_000);
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, rev.revision, rev.network, s.address, intent.operation, row.body, JSON.stringify({ ...ev.out, envelope: envl, expectedEffects: effects, policySnapshot: rePolicy, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight }), envl.envelopeDigest, compiled.messageDigest, expiresAt === Infinity ? null : expiresAt, 'prepared', t).run();
@@ -157,30 +167,51 @@ async function assertReferenceFree(env: Env, intentId: string, ref: string | nul
 }
 
 /** A merchant request can only be paid while it is open, unexpired (with room to land) and with matching recipient/asset/amount. */
-async function assertRequestPayable(env: Env, intent: Intent) {
+async function assertRequestPayable(env: Env, intent: Intent, marginMs = 90_000) {
   if (!intent.reference || !(intent.operation === 'pay-direct' || intent.operation === 'pay-any-token')) return;
   const r = await env.DB.prepare('SELECT status,expires_at,recipient,mint,units FROM payment_requests WHERE network=? AND reference=?').bind(network(env), intent.reference).first<any>();
   if (!r) return;
   const mint = intent.operation === 'pay-direct' ? intent.input.mint : intent.output!.mint;
   if (r.status !== 'open') throw new HttpError(409, 'REQUEST_NOT_OPEN', `This payment request is ${r.status}.`);
-  if (r.expires_at < now() + 90_000) throw new HttpError(409, 'REQUEST_EXPIRED', 'This payment request has expired or is about to; ask the merchant for a new one.');
+  if (r.expires_at < now() + marginMs) throw new HttpError(409, 'REQUEST_EXPIRED', 'This payment request has expired or is about to; ask the merchant for a new one.');
   if (r.recipient !== intent.recipient || r.mint !== mint || r.units !== intent.amountUnits) throw new HttpError(422, 'REQUEST_MISMATCH', 'Recipient, asset or amount differs from the merchant request.');
 }
 
 const LIVE = ['submitting', 'submitted', 'reported', 'unknown', 'processed', 'confirmed', 'finalized'];
 /** Duplicate-execution guard across revisions: an intent with a live attempt cannot be prepared again until that attempt is provably dead. */
-async function assertNoLiveAttempt(env: Env, c: Cl, id: string) {
-  const a = await env.DB.prepare(`SELECT a.id, a.signature, a.state, i.envelope FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.intent_id=? AND a.state IN (${LIVE.map(() => '?').join(',')}) LIMIT 1`).bind(id, ...LIVE).first<any>();
-  if (!a) return;
-  if (a.state === 'unknown' || a.state === 'submitting' || a.state === 'reported' || a.state === 'submitted') {
-    // Release only when the signature is absent from chain AND its blockhash can no longer land.
-    const last = JSON.parse(a.envelope).lastValidBlockHeight as number | undefined;
-    if (a.signature && last) {
-      const [st, h] = await Promise.all([c.rpc.call<any>('getSignatureStatuses', [[a.signature], { searchTransactionHistory: true }]).catch(() => null), c.rpc.call<number>('getBlockHeight', [{ commitment: 'confirmed' }]).catch(() => null)]);
-      if (st && st.value?.[0] == null && h != null && h > last) { await env.DB.prepare("UPDATE attempts SET state='expired', updated_at=? WHERE id=?").bind(now(), a.id).run(); return; }
-    }
+/**
+ * Resolve an unresolved attempt from INDEPENDENT chain evidence only. 'released' = provably dead or provably landed (a landed attempt stays
+ * a live attempt of ITS intent, so that intent can never be re-executed). 'blocked' = still possibly executable or RPC uncertain. Never time-based.
+ */
+export async function resolveAttempt(env: Env, c: Cl, a: { id: string; signature: string | null; state: string; last_valid_block_height?: number | null; envelope?: string }): Promise<'released' | 'blocked'> {
+  if (!['submitting', 'submitted', 'reported', 'unknown', 'processed'].includes(a.state)) return 'released';
+  if (!a.signature) return 'blocked';
+  let last = a.last_valid_block_height ?? undefined; if (!last && a.envelope) { try { last = JSON.parse(a.envelope).lastValidBlockHeight; } catch { /* legacy */ } }
+  const [st, h] = await Promise.all([c.rpc.call<any>('getSignatureStatuses', [[a.signature], { searchTransactionHistory: true }]).catch(() => null), c.rpc.call<number>('getBlockHeight', [{ commitment: 'confirmed' }]).catch(() => null)]);
+  if (!st) return 'blocked'; // RPC uncertainty never releases a reservation
+  const v = st.value?.[0];
+  if (v) {
+    if (v.err) { await env.DB.prepare("UPDATE attempts SET state='failed', updated_at=? WHERE id=?").bind(now(), a.id).run(); return 'released'; }
+    if (v.confirmationStatus === 'finalized' || v.confirmationStatus === 'confirmed') { await env.DB.prepare("UPDATE attempts SET state=?, updated_at=? WHERE id=?").bind(v.confirmationStatus, now(), a.id).run(); return 'released'; }
+    return 'blocked'; // processed only: may still be dropped or confirmed
   }
-  throw new HttpError(409, 'ATTEMPT_IN_FLIGHT', `This intent already has a ${a.state} submission${a.signature ? ` (${a.signature.slice(0, 8)}…)` : ''}. Check its status instead of preparing again.`, 'check-status');
+  if (h != null && last && h > last) { await env.DB.prepare("UPDATE attempts SET state='expired', updated_at=? WHERE id=?").bind(now(), a.id).run(); return 'released'; }
+  return 'blocked';
+}
+/** All unresolved Earn attempts of a wallet: resolved from chain evidence; returns true if every one was released. */
+export async function resolveOutstandingEarn(env: Env, c: Cl, address: string): Promise<boolean> {
+  const rows = (await env.DB.prepare("SELECT a.id,a.signature,a.state,a.last_valid_block_height,i.envelope FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE i.address=? AND a.network=? AND i.operation LIKE 'earn-%' AND a.state IN ('submitting','submitted','reported','unknown','processed')").bind(address, network(env)).all<any>()).results;
+  let all = true; for (const r of rows) if ((await resolveAttempt(env, c, r)) === 'blocked') all = false;
+  return all;
+}
+export async function assertNoLiveAttempt(env: Env, c: Cl, id: string) {
+  const a = await env.DB.prepare(`SELECT a.id, a.signature, a.state, a.last_valid_block_height, a.verdict, i.envelope FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE a.intent_id=? AND a.state IN (${LIVE.map(() => '?').join(',')}) LIMIT 1`).bind(id, ...LIVE).first<any>();
+  if (!a) return;
+  if (a.verdict !== 'mismatch' && (await resolveAttempt(env, c, a)) === 'released') {
+    const again = await env.DB.prepare('SELECT state FROM attempts WHERE id=?').bind(a.id).first<any>();
+    if (again && !LIVE.includes(again.state)) return; // failed / expired: provably dead, safe to prepare again
+  }
+  throw new HttpError(409, 'ATTEMPT_IN_FLIGHT', `This intent already has a ${a.state} submission${a.signature ? ` (${a.signature.slice(0, 8)}…)` : ''}${a.verdict === 'mismatch' ? ' whose on-chain effects did not match what you approved' : ''}. It cannot be prepared again; check its status.`, 'check-status');
 }
 
 /** Differences the user must re-approve: status, quote bounds, premium, reason set. */
@@ -245,14 +276,27 @@ export async function submitSigned(env: Env, c: Cl, s: Session, b: any) {
   const sig = bs58.encode(payerSig);
   const key = await crypto.subtle.importKey('raw', bs58.decode(s.address) as unknown as BufferSource, { name: 'Ed25519' }, false, ['verify']);
   if (!(await crypto.subtle.verify('Ed25519', key, payerSig as unknown as BufferSource, tx.message.serialize() as unknown as BufferSource))) throw new HttpError(422, 'BAD_SIGNATURE', 'Signature invalid for the authorizing wallet');
-  if (!match.exact) {
-    // The wallet changed the bytes (read-only guards / fee tuning): the exact bytes that will be broadcast are simulated first. Identical-byte retries only for transient errors.
-    const sim = await simulateSigned(c, signed);
-    if (!sim.ok) { await audit(env, 'submit.resim_failed', { id, err: JSON.stringify(sim.err).slice(0, 200), signed: digest }); throw new HttpError(422, 'RESIMULATION_FAILED', `Simulation of the wallet-modified transaction failed: ${JSON.stringify(sim.err).slice(0, 160)}. Nothing was sent.`, 'reprepare'); }
-  }
+  // Pre-broadcast financial assertions on the EXACT bytes (reviewed or wallet-modified), against current chain state. Success of the simulation
+  // alone is not enough, and missing assertions fail closed.
+  const eff0 = (() => { try { return JSON.parse(row.envelope).expectedEffects; } catch { return undefined; } })();
+  if (!eff0?.simSpec) throw new HttpError(422, 'NO_EFFECT_BOUNDS', 'This prepared revision has no recorded financial bounds. Review again. Nothing was sent.', 'reprepare');
+  const decodedSigned = decodeMessage(signedBytes, await tablesOf(c.rpc, signedBytes).catch(() => []));
+  const sim = await simulateSigned(c, signed, decodedSigned, eff0.simSpec as SimSpec);
+  if (sim.err) { await audit(env, 'submit.resim_failed', { id, err: JSON.stringify(sim.err).slice(0, 200), signed: digest }); throw new HttpError(422, 'RESIMULATION_FAILED', `Simulation of the transaction failed: ${JSON.stringify(sim.err).slice(0, 160)}. Nothing was sent.`, 'reprepare'); }
+  if (!sim.ok) { await audit(env, 'submit.effects_rejected', { id, violations: sim.violations, signed: digest }); throw new HttpError(422, 'SIMULATED_EFFECTS_REJECTED', `The simulated financial effects are outside the reviewed bounds: ${sim.violations.join('; ').slice(0, 200)}. Nothing was sent.`, 'reprepare'); }
   const aid = rid(); const t = now();
   const ref = (JSON.parse(row.envelope).intent?.reference as string | undefined) ?? null;
-  const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at,reference) VALUES (?,?,?,?,?,?,?,?,?)').bind(aid, id, revision, network(env), sig, 'submitting', t, t, ref).run();
+  const lastValid = Number(JSON.parse(row.envelope).lastValidBlockHeight) || null;
+  const scope = String(row.operation).startsWith('earn-') ? 'earn' : null;
+  // Merchant request eligibility is rechecked at the moment of reservation (recipient, network, asset, exact amount, reference, expiry, state).
+  await assertRequestPayable(env, JSON.parse(row.envelope).intent as Intent, 0);
+  const reserve = () => env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at,reference,address,scope,last_valid_block_height) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(aid, id, revision, network(env), sig, 'submitting', t, t, ref, s.address, scope, lastValid).run();
+  let ins = await reserve();
+  if (!ins.meta.changes && scope === 'earn') {
+    // Another Earn attempt of this wallet may hold the slot: release it ONLY with chain evidence (landed, failed, or blockhash expired).
+    const own = await env.DB.prepare(`SELECT 1 x FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')}) LIMIT 1`).bind(id, ...LIVE).first();
+    if (!own) { await resolveOutstandingEarn(env, c, s.address); ins = await reserve(); if (!ins.meta.changes) { const o2 = await env.DB.prepare(`SELECT 1 x FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')}) LIMIT 1`).bind(id, ...LIVE).first(); if (!o2) throw new HttpError(409, 'ATTEMPT_IN_FLIGHT', 'Another Earn transaction from this wallet is still unresolved on chain. Check its status before starting another. Nothing was sent.', 'check-status'); } }
+  }
   if (!ins.meta.changes) { await assertReferenceFree(env, id, ref); const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature ?? sig, state: ex?.state ?? 'submitting', duplicate: true }; }
   await env.DB.prepare('UPDATE attempts SET signed_digest=?, wallet_modified=? WHERE id=?').bind(digest, match.exact ? 0 : 1, aid).run();
   try {
@@ -271,10 +315,10 @@ export async function submitSigned(env: Env, c: Cl, s: Session, b: any) {
 
 /** Which transient errors justify re-sending/re-simulating the IDENTICAL bytes. Never a different transaction or blockhash. */
 export const isTransient = (e: unknown) => /BlockhashNotFound|Blockhash not found|429|too many requests|timed? ?out|ECONNRESET|fetch failed|502|503|504/i.test(typeof e === 'string' ? e : (e as Error)?.message ?? JSON.stringify(e));
-async function simulateSigned(c: Cl, wire: string): Promise<{ ok: boolean; err: unknown }> {
-  let last: { ok: boolean; err: unknown } = { ok: false, err: 'not simulated' };
+async function simulateSigned(c: Cl, wire: string, m: ReturnType<typeof decodeMessage>, spec: SimSpec): Promise<{ ok: boolean; err: unknown; violations: string[] }> {
+  let last: { ok: boolean; err: unknown; violations: string[] } = { ok: false, err: 'not simulated', violations: [] };
   for (let i = 0; i < 3; i++) {
-    try { const r = await simulate(c.rpc, wire, []); last = { ok: r.ok, err: r.err }; if (r.ok || !isTransient(r.err)) return last; } catch (e) { last = { ok: false, err: (e as Error).message }; if (!isTransient(e)) return last; }
+    try { const r = await simulateWithAssertions(c.rpc, wire, m, spec); last = { ok: r.ok, err: r.err, violations: r.violations }; if (r.ok || !isTransient(r.err)) return last; } catch (e) { last = { ok: false, err: (e as Error).message, violations: [] }; if (!isTransient(e)) return last; }
     await new Promise((r) => setTimeout(r, 300 * (i + 1)));
   }
   return last;
@@ -304,7 +348,7 @@ export async function reportSignature(env: Env, c: Cl, s: Session, b: any) {
   if (!row || row.phase !== 'prepared') throw new HttpError(409, 'NOT_PREPARED', 'Intent revision is not prepared');
   const t = now();
   const ref = (JSON.parse(row.envelope).intent?.reference as string | undefined) ?? null;
-  const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at,reference) VALUES (?,?,?,?,?,?,?,?,?)').bind(rid(), id, revision, network(env), sig, 'reported', t, t, ref).run();
+  const ins = await env.DB.prepare('INSERT OR IGNORE INTO attempts (id,intent_id,revision,network,signature,state,created_at,updated_at,reference,address,scope,last_valid_block_height) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(rid(), id, revision, network(env), sig, 'reported', t, t, ref, s.address, String(row.operation).startsWith('earn-') ? 'earn' : null, Number(JSON.parse(row.envelope).lastValidBlockHeight) || null).run();
   if (!ins.meta.changes) { await assertReferenceFree(env, id, ref); const ex = await env.DB.prepare(`SELECT signature,state FROM attempts WHERE intent_id=? AND state IN (${LIVE.map(() => '?').join(',')})`).bind(id, ...LIVE).first<any>(); return { signature: ex?.signature, state: ex?.state, duplicate: true }; }
   return { signature: sig, state: 'reported', duplicate: false };
 }
@@ -342,7 +386,10 @@ export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
     if (!mismatched) {
       if (intent.operation === 'pay-direct' || intent.operation === 'pay-any-token') verdict = verifyPayment(r, { network: network(env), recipient: intent.recipient!, mint: intent.operation === 'pay-direct' ? intent.input.mint : intent.output!.mint, units: BigInt(intent.amountUnits), reference: intent.reference, payer: s.address });
       if (verdict && !verdict.paid) deviation = `payment not verified: ${verdict.exception}`;
-      deviation = deviation ?? verifyMovements(intent, env0.expectedEffects, r, s.address, m);
+      // Fee evidence comes from the EXECUTED message (not from anything the client or wallet claims).
+      let fees: { maxFeeLamports?: string; feeCapLamports?: string } = {};
+      if (chain) { try { const fa = feeAllowance(decodeMessage(chain.bytes, await tablesOf(c.rpc, chain.bytes).catch(() => []))); fees = { maxFeeLamports: (fa.base + fa.priority).toString(), feeCapLamports: fa.total.toString() }; } catch { /* fail closed below */ } }
+      deviation = deviation ?? verifyMovements(intent, { ...(env0.expectedEffects ?? {}), ...fees }, r, s.address, m);
     }
     const final = mismatched ? (a.state === 'reported' ? 'rejected' : a.state) : (FIN_RANK(a.state) > FIN_RANK(r.status) ? a.state : r.status);
     await env.DB.batch([
@@ -351,7 +398,7 @@ export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
       env.DB.prepare(`UPDATE tx_receipts SET address=?, operation=?, verified=?, deviation=?, block_time=?, signed_digest=?, movements=?, slot=COALESCE(?,slot),
         finality=CASE WHEN finality='finalized' THEN 'finalized' WHEN ?='finalized' THEN 'finalized' ELSE ? END
         WHERE network=? AND signature=? AND (address IS NULL OR address=?) AND (verified=0 OR ?=1)`).bind(s.address, intent.operation, deviation ? 0 : 1, deviation ?? null, chain?.blockTime ?? null, chain?.digest ?? null, JSON.stringify(r.tokenDeltas.filter((d) => d.owner === s.address).map((d) => ({ mint: d.mint, delta: d.delta.toString(), decimals: d.decimals })) ), r.slot ?? null, r.status, r.status, network(env), a.signature, s.address, deviation ? 0 : 1),
-      env.DB.prepare('UPDATE attempts SET state=?, updated_at=? WHERE id=?').bind(final, now(), a.id),
+      env.DB.prepare('UPDATE attempts SET state=?, verdict=?, updated_at=? WHERE id=?').bind(final, deviation ? 'mismatch' : 'verified', now(), a.id),
     ]);
     if (mismatched && a.state === 'reported') status = 'rejected';
     if (deviation) { await audit(env, 'invariant.deviation', { id, deviation }); await env.DB.prepare('INSERT INTO exceptions (network,request_id,signature,reason,detail,created_at) SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM exceptions WHERE signature=? AND reason=?)').bind(network(env), id, a.signature, 'INTENT_DEVIATION', deviation.slice(0, 300), now(), a.signature, 'INTENT_DEVIATION').run(); }

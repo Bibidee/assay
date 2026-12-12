@@ -8,7 +8,8 @@ import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import type { Session } from './auth.js';
 import { clients, gatherEvidence, memo } from './services.js';
-import { loadPolicy } from './intents.js';
+import { loadPolicy, resolveOutstandingEarn } from './intents.js';
+import { simulateWithAssertions, type SimSpec } from './simcheck.js';
 import { HttpError, isAddress, now, reqStr, reqUnits, rid } from './util.js';
 import { AddressLookupTableAccount } from '@solana/web3.js';
 
@@ -49,9 +50,9 @@ export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
   const policy = await loadPolicy(env, s);
   const acknowledged: string[] = Array.isArray(b.acknowledged) ? b.acknowledged.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [];
   const decision = evaluate({ intent, evidence, policy, hard: { ...DEFAULT_HARD, allowedNetworks: [network(env)] }, nowMs: now(), acknowledged });
-  // No concurrent Earn executions for one wallet: a live earn attempt in the last 2 minutes blocks a new prepare.
-  const busy = await env.DB.prepare("SELECT a.signature, a.state FROM attempts a JOIN intents i ON i.id=a.intent_id AND i.revision=a.revision WHERE i.address=? AND i.network=? AND i.operation LIKE 'earn-%' AND a.state IN ('submitting','submitted','reported','unknown') AND a.updated_at>? LIMIT 1").bind(s.address, network(env), now() - 120_000).first<any>();
-  if (busy) throw new HttpError(409, 'ATTEMPT_IN_FLIGHT', 'An Earn transaction from this wallet is still being confirmed. Check its status before starting another.', 'check-status');
+  // Durable Earn protection: any unresolved Earn attempt of this wallet blocks a new prepare until chain evidence (landed / failed / blockhash expired)
+  // resolves it. A fixed time window never releases a financial reservation.
+  if (!(await resolveOutstandingEarn(env, c, s.address))) throw new HttpError(409, 'ATTEMPT_IN_FLIGHT', 'An Earn transaction from this wallet is still unresolved on chain. Check its status before starting another.', 'check-status');
   const spendable = op === 'earn-deposit' ? BigInt((await c.rpc.tokenBalances(s.address)).find((x) => x.mint === asset)?.amount ?? '0') : undefined;
   if (spendable !== undefined && spendable < BigInt(amount)) throw new HttpError(422, 'INSUFFICIENT_BALANCE', `Wallet holds ${spendable} units; deposit needs ${amount}. No auto-funding.`);
   // Deposits need independent evidence: unknown/insufficient evidence and unacknowledged review never prepare. Withdrawals (exits) are refused only on hard failures.
@@ -69,14 +70,21 @@ export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
   // Operation-specific validation: no broad exceptions. Every instruction is checked against the exact reviewed operation.
   const viol = validateMessage(dec, exp);
   if (viol.length) throw new HttpError(422, 'MESSAGE_REJECTED', `Earn message failed validation: ${viol.map((v) => v.code).join(', ')}`);
-  const watch = [{ label: 'userAsset', address: (await import('@assay/transactions')).ata(new PublicKey(s.address), new PublicKey(asset)).toBase58() }];
-  const sim = await simulate(c.rpc, compiled.wireBase64, watch);
-  if (!sim.ok) throw new HttpError(422, 'SIMULATION_FAILED', `Simulation failed: ${JSON.stringify(sim.err)}`);
+  const assetAta = (await import('@assay/transactions')).ata(userPk, new PublicKey(asset)).toBase58(); const shareAta = (await import('@assay/transactions')).ata(userPk, new PublicKey(mk.address)).toBase58();
+  const watch = [{ label: 'userSol', address: s.address }, { label: 'userAsset', address: assetAta }, { label: 'userShare', address: shareAta }];
+  // Financial assertions on the simulation: exact asset movement, share movement direction/amount, SOL only fees+rent.
+  const tokens = action === 'deposit' ? [{ label: 'userAsset', exact: (-BigInt(amount)).toString() }, { label: 'userShare', min: '1' }]
+    : action === 'withdraw' ? [{ label: 'userAsset', exact: amount }, { label: 'userShare', max: '-1' }]
+    : [{ label: 'userAsset', min: '1' }, { label: 'userShare', exact: (-BigInt(shares!)).toString() }];
+  const spec: SimSpec = { watch, tokens, sol: { label: 'userSol', maxDebitExFees: '0', minGain: '0' } };
+  const sim = await simulateWithAssertions(c.rpc, compiled.wireBase64, dec, spec);
+  if (sim.err) throw new HttpError(422, 'SIMULATION_FAILED', `Simulation failed: ${JSON.stringify(sim.err)}`);
+  if (!sim.ok) throw new HttpError(422, 'SIMULATED_EFFECTS_REJECTED', `The simulated financial effects are outside what you would approve: ${sim.violations.join('; ').slice(0, 220)}. Nothing was prepared.`);
   // Reviewed exchange-rate band (assets per share x1e9): market rate at review +-2%; unavailable market data means the band cannot be set, so refuse.
   if (perShare <= 0n) throw new HttpError(422, 'RATE_UNAVAILABLE', 'The protocol exchange rate is unavailable; nothing was prepared.');
   const centre = (perShare * 1_000_000_000n) / unit;
   const earn: EarnEffects = { action, shareMint: mk.address, shares, rateLo: ((centre * 98n) / 100n).toString(), rateHi: ((centre * 102n) / 100n + 1n).toString() };
-  const effects = { earn, op, asset, amount };
+  const effects = { earn, op, asset, amount, simSpec: spec };
   const envl = prepared(evaluated(propose(intent, policy), evidence, undefined, decision, acknowledged), compiled.messageDigest, effects);
   const expiresAt = now() + 55_000;
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, 1, network(env), s.address, op, JSON.stringify(b), JSON.stringify({ intent, envelope: envl, decision, expectedEffects: effects, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight }), envl.envelopeDigest, compiled.messageDigest, expiresAt, 'prepared', now()).run();
