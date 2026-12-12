@@ -51,3 +51,14 @@ Legend: **Verified** = automated or live evidence exists in this repo · **Impl*
 | Non-broadcast mainnet Earn simulation rerun | Verified (simulation only) | `scripts/mainnet-sim-earn.mts` |
 | Performance after this pass | **Not re-measured** (load run was interrupted); added cost is one extra account read per prepare/submit | previous numbers in `evidence/deployed/performance-2026-12-11-final.md` |
 | dApp Store requirements / devnet faucet URLs | **Not verified** (hosts blocked from this environment) | `docs/DAPP_STORE.md`, `docs/JUDGE_GUIDE.md` |
+
+## Physical-device findings pass 2026-12-12 (Tecno Spark 10C)
+| Item | Status | Evidence |
+|---|---|---|
+| Tab-press crash | Root cause found and reproduced on an emulator (x86_64 build of the same JS); fixed; emulator retest: all five tabs no longer crash. **Not yet retested on the Tecno phone.** | `evidence/device/tab-crash-emulator.md`, `tests/unit/tabbar-regression.test.ts` |
+| Route error boundaries, contained-error guard | Impl (boundary and guard unit-untested; guard visible in Diagnostics) | `errorview.tsx`, `crashguard.ts` |
+| MWA identity / Digital Asset Links | Served and content-verified over public HTTPS; **Phantom warning resolution unverified (device)** | `docs/WALLET_IDENTITY.md`, `apps/api/test/identity.test.ts` |
+| Wallet connection guidance; valuation states | Verified (unit) / UI emulator-rendered only | `walletErrors.test.ts`, `identity.test.ts` |
+| Workers redeployed | judge `ae09d72a-932a-47f7-9192-a188c11fe5e7`, production `19a00276-28dd-4758-9aaa-f29a16220479` | live |
+| APKs 0.1.1 (2) | rebuilt, signatures/certs unchanged | `evidence/release/apk-verification.md` |
+

@@ -3,7 +3,7 @@
 Nothing here has been run on hardware yet. For every run write down: **APK SHA-256** (from `SHA256SUMS`), **device model**, **Android version**, **wallet name + version**, and **every transaction signature**. Save results in `evidence/device/`. Do not reuse another project's signatures.
 
 ## 1. Ordinary Android phone (judge APK, devnet, no real money)
-1. Install `assay-judge-0.1.0.apk`; open it. It should start in a few seconds without crashing.
+1. Install `assay-judge-0.1.1.apk`; open it. It should start in a few seconds without crashing.
 2. Tap Connect; approve in your wallet. Then reject once; the app must say nothing was sent.
 3. Fund the wallet with devnet SOL (see `docs/JUDGE_GUIDE.md`).
 4. Open a token; read the CoinGecko evidence and the decision.
@@ -27,3 +27,10 @@ Nothing here has been run on hardware yet. For every run write down: **APK SHA-2
 4. Earn: deposit; partial withdrawal; full redemption ("Withdraw all"): zero shares remain; Verified.
 5. Open the public receipt link: only the merchant side is shown.
 If your wallet reports `MESSAGE_CHANGED`/`MESSAGE_REJECTED`, copy the exact text and the wallet version.
+
+## 0. Retest of the Tecno Spark 10C findings (do this first, with the 0.1.1 judge APK)
+Uninstall the old build first. In Phantom: Settings, Developer Settings, turn on Testnet Mode, choose Solana Devnet.
+1. Tap each tab: Home, Explore, Scan, Wallet, More, signed out and signed in. Nothing may close the app. If it does, collect logs with `docs/DEVICE_LOGS.md`.
+2. Connect: with no wallet installed you should see install guidance; with Phantom and Cake Wallet installed, pick Phantom.
+3. Write down EXACTLY what Phantom shows about the app identity (is the red warning gone? what name/domain does it show?) and the Phantom version. Do not tap through a warning you do not trust.
+4. Home value: on devnet it must say "No market value", and SOL/Tokens must be real numbers (0 only if the wallet is truly empty).
