@@ -42,3 +42,9 @@ Uninstall the old build first. In Phantom: Settings, Developer Settings, turn on
 - [ ] Scan tab: token-address QR opens inspection only; payment QR still opens the payment screen; unrelated QR is rejected.
 - [ ] Interrupted submission: force-stop the app after signing, reopen: the unresolved transaction is recovered, not discarded.
 - [ ] Phantom: record whether the identity warning still appears (it must not be suppressed).
+- [ ] Merchant: switch currency chips (NGN/USD/EUR/GBP/KES); preview shows rate, observed time and settlement; offline or stale rate shows an honest message and disables creation.
+- [ ] Create a request, watch the countdown, pay from a second wallet (or the judge test lab); status flips only after verification; success haptic only then.
+- [ ] Payer screen shows the original fiat amount, locked rate and the real settlement asset; receipt share text includes both.
+- [ ] Split in fiat: shares add up to the locked total.
+- [ ] (mainnet) `.skr` recipient: resolve shows an address; unknown names are refused.
+- [ ] Haptics: amount chips, scan, warning, wallet approve/reject; device without a motor still works.

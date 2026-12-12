@@ -23,6 +23,10 @@ ASSAY-verified activity. All of it carries provenance and freshness; unknown is 
 all signing (no custody), Seeker Genesis Token and primary `.skr` name indicators via the official `@solana-mobile/skr-genesis-token` and `@solana-mobile/skr-domain` libraries (on-chain wallet facts;
 not proof of a physical Seeker), camera QR scanning (payment requests and token-address QR codes), NFC payment tags, push alerts, and a home-screen widget.
 
+**Local-currency checkout.** Merchants can price in NGN, USD, EUR, GBP, KES or USDC. The server converts with CoinGecko's USDC rate in fixed-point arithmetic, the merchant reviews rate / observation time / settlement amount, and the amount and rate evidence are locked in the request. A moved rate is refused, never silently repriced. Payers and receipts show the original fiat amount and the real settlement asset; USDC settlement is a token payment, not a bank deposit. Details: [docs/SOVRA_REVIEW.md](docs/SOVRA_REVIEW.md).
+
+**One-phone judge test.** In the judge APK, Merchant → *Judge test lab* → create a devnet test request (throw-away recipient, test SOL) → *Open it as the payer* → inspect the Decision Envelope → approve in your wallet → watch independent verification. Nothing is paid without wallet approval.
+
 **Setup.** `cp .env.example` is a template of placeholders only (never commit real values). Local API: put provider keys in `apps/api/.dev.vars`, then `npm ci && npm run typecheck && npx vitest run`.
 Mobile: `cd apps/mobile && npm ci --legacy-peer-deps && npx expo prebuild -p android && cd android && ./gradlew assembleRelease` (JDK 17, Android SDK 35+, see [docs/PROVENANCE.md](docs/PROVENANCE.md)).
 

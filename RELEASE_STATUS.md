@@ -76,3 +76,8 @@ Legend: **Verified** = automated or live evidence exists in this repo · **Impl*
 | Emulator acceptance | Partial (launch, Home, Explore tab, offline error) | `evidence/device/emulator-0.1.2/` |
 | Physical device | **Not verified** | n/a |
 | Full suite | 162 tests passing, typecheck, mobile tsc+eslint, secret scan clean | CI/local |
+| Fiat checkout (NGN/USD/EUR/GBP/KES) | Implemented; unit + DB tests; Surfpool fork e2e with LIVE CoinGecko rate (quote, lock, pay, verify, receipt fiat); live production quote verified | unit / fork / live Worker |
+| `.skr` recipient | Implemented (server resolve + bind + re-resolve); live resolve of a known name verified | live Worker; not exercised in the app on a device |
+| Judge one-phone test lab | Implemented; fork e2e pays a throw-away recipient from one wallet and verifies from chain | fork; not yet on a device |
+| Haptics, RWA labels in wallet, pay-with-token list | Implemented; UI not exercised on a device | type-check/lint only |
+| Shake-to-scan | **Deferred** (battery/accidental-activation risk) | n/a |
