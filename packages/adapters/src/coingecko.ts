@@ -129,6 +129,14 @@ export class CoinGecko {
   async rwaIssuers() { const { data, meta } = await this.get<Obj[]>('/rwas/issuers/list'); return { issuers: data, meta }; }
   async rwaIssuer(id: string) { const { data, meta } = await this.get<Obj>(`/rwas/issuers/${encodeURIComponent(id)}`); return { issuer: data, meta }; }
 
+  /** USDC price in each fiat (fiat per 1 USDC), with the provider's own observation time. Rates stay decimal TEXT so money maths can be done in BigInt. */
+  async usdcFiatRates(): Promise<{ rates: Record<string, string>; observedAtMs: number | null; meta: CallMeta }> {
+    const { data, meta } = await this.get<Obj>('/simple/price?ids=usd-coin&vs_currencies=usd,ngn,eur,gbp,kes&include_last_updated_at=true&precision=full');
+    const d = data?.['usd-coin'] ?? {}; const rates: Record<string, string> = {};
+    for (const k of ['usd', 'ngn', 'eur', 'gbp', 'kes']) { const v = d[k]; if (typeof v === 'number' && Number.isFinite(v) && v > 0) rates[k.toUpperCase()] = v.toFixed(10).replace(/0+$/, '').replace(/\.$/, ''); }
+    return { rates, observedAtMs: typeof d.last_updated_at === 'number' ? d.last_updated_at * 1000 : null, meta };
+  }
+
   async simplePrice(ids: string[], vs: string[]) {
     const { data, meta } = await this.get<Obj>(`/simple/price?ids=${ids.join(',')}&vs_currencies=${vs.join(',')}&include_last_updated_at=true`);
     return { data, meta };

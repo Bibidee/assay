@@ -1,7 +1,7 @@
 // Read-only Seeker ecosystem indicators, resolved server-side (Workers have WebCrypto; React Native does not).
 // IMPORTANT: these are ON-CHAIN indicators about a wallet address. They do NOT prove that the signing device is a physical Seeker
 // (that needs Seed Vault / device attestation, which ASSAY does not claim). No staking, no rewards, no transactions.
-import { getPrimarySkrDomain } from '@solana-mobile/skr-domain';
+import { getPrimarySkrDomain, resolveSkrDomain, normalizeSkrName } from '@solana-mobile/skr-domain';
 import { getSeekerGenesisTokens } from '@solana-mobile/skr-genesis-token';
 import { address as addr, createSolanaRpc } from '@solana/kit';
 import type { Env } from './env.js';
@@ -24,4 +24,18 @@ export async function seekerInfo(env: Env, wallet: string) {
       primarySkrDomainChecked: dom.status === 'fulfilled',
     };
   });
+}
+
+/** Resolve a .skr name with the official library. Mainnet only. The caller must show the address and bind it; ownership can change, so it is re-resolved at lock time. */
+export async function resolveName(env: Env, raw: string) {
+  const t = String(raw ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9-]{1,63}(\.skr)?$/.test(t)) return { status: 'invalid' as const, reason: 'Not a valid .skr name', name: t };
+  if (network(env) !== 'mainnet') return { status: 'unsupported' as const, reason: '.skr names resolve on mainnet only; this devnet build needs a wallet address.', name: t };
+  const name = `${normalizeSkrName(t)}.skr`;
+  try {
+    const rpc = createSolanaRpc(rpcUrl(env) as any);
+    const d = await resolveSkrDomain(rpc as any, name);
+    if (!d) return { status: 'unresolved' as const, reason: `${name} is not registered, has expired, or is not a .skr name.`, name };
+    return { status: 'resolved' as const, name, address: String(d.owner), nameAccount: String(d.nameAccount), expiresAt: d.expiresAt == null ? null : String(d.expiresAt), resolvedAt: Date.now(), reason: '' };
+  } catch { return { status: 'unavailable' as const, reason: 'The name could not be checked right now. Nothing was resolved.', name }; }
 }

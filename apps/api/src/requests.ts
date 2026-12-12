@@ -4,30 +4,62 @@ import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import type { Session } from './auth.js';
 import { clients } from './services.js';
+import { quote, USDC_MAINNET } from './fx.js';
+import { formatScaled } from '@assay/decision';
+import { parseRate, usdcUnitsToFiatText, JUDGE_MAPPING_NOTE } from './fx-core.js';
+import { resolveName } from './seeker.js';
 import { HttpError, isAddress, now, randomHex, reqStr, reqUnits, rid } from './util.js';
 
 type Cl = ReturnType<typeof clients>;
 
 /** Merchant creates a locked-term request. No fee to create. Reference = random 32-byte key (unique per request, bound into the transfer). */
-export async function createRequest(env: Env, c: Cl, s: Session, b: any) {
+export async function createRequest(env: Env, c: Cl, s: Session, b: any, lock?: { rate: string; observedAt: number; note: string; currency: string }) {
   if (!flagOn(env, 'PAY')) throw new HttpError(503, 'FLOW_DISABLED', 'Payments disabled');
-  const mint = reqStr(b.mint, 'mint'); const recipient = b.recipient && isAddress(b.recipient) ? b.recipient : s.address;
+  const mint = reqStr(b.mint, 'mint');
+  // Recipient: a raw address, or a .skr name that is resolved HERE, compared with the address the merchant confirmed, and then bound into the locked request.
+  let recipient = s.address; let recipientName: string | null = null; let resolvedAt: number | null = null;
+  if (typeof b.recipientName === 'string' && b.recipientName.trim()) {
+    const r = await resolveName(env, b.recipientName);
+    if (r.status !== 'resolved') throw new HttpError(422, 'RECIPIENT_UNRESOLVED', r.reason);
+    if (typeof b.expectRecipient !== 'string' || b.expectRecipient !== r.address) throw new HttpError(409, 'RECIPIENT_CHANGED', `The name now resolves to ${r.address}. Review and confirm the address again.`);
+    recipient = r.address; recipientName = r.name; resolvedAt = Date.now();
+  } else if (b.recipient && isAddress(b.recipient)) recipient = b.recipient;
   if (mint !== 'SOL' && !isAddress(mint)) throw new HttpError(400, 'BAD_MINT', 'Invalid mint');
-  const units = reqUnits(b.units, 'units'); const ttl = Math.min(Math.max(Number(b.ttlSec ?? 900), 60), 86_400);
+  // Fiat-denominated request: the settlement amount is derived HERE from CoinGecko evidence (never trusted from the client) and must match what the merchant reviewed.
+  let units: string; let refCurrency: string | null = null; let refAmount: string | null = null; let fx: { rate: string; observedAt: number; source: string; note: string } | null = null;
+  if (b.fiat) {
+    const judge = network(env) !== 'mainnet';
+    if (judge ? mint !== 'SOL' : mint !== USDC_MAINNET) throw new HttpError(400, 'FIAT_NEEDS_SETTLEMENT_ASSET', judge ? 'Judge build settles fiat-denominated test requests in devnet SOL' : 'Fiat-denominated requests settle in USDC');
+    const q = lock ? null : await quote(env, c, b.fiat.currency, b.fiat.amount);
+    if (!lock && q && q.status !== 'ok') throw new HttpError(503, q.status === 'stale' ? 'RATE_STALE' : 'RATE_UNAVAILABLE', q.reason);
+    if (q && q.status === 'ok') {
+      if (typeof b.expectUnits !== 'string') throw new HttpError(400, 'EXPECT_UNITS_REQUIRED', 'Confirm the reviewed settlement amount (expectUnits)');
+      const got = BigInt(q.settlementUnits), exp = BigInt(b.expectUnits);
+      if (got !== exp && (got > exp ? got - exp : exp - got) * 1000n > exp * 5n) throw new HttpError(409, 'RATE_MOVED', 'The exchange rate moved since you reviewed it. Review the new settlement amount and confirm again.', undefined, { quote: q });
+      units = q.settlementUnits; refCurrency = q.currency; refAmount = q.fiatAmount; fx = { rate: q.rate, observedAt: q.rateObservedAt, source: q.source, note: q.note };
+    } else { units = reqUnits(b.units, 'units'); refCurrency = lock!.currency; refAmount = null; fx = { rate: lock!.rate, observedAt: lock!.observedAt, source: 'CoinGecko /simple/price (usd-coin)', note: lock!.note }; }
+  } else units = reqUnits(b.units, 'units');
+  const ttl = Math.min(Math.max(Number(b.ttlSec ?? 900), 60), 86_400);
   const facts = mint === 'SOL' ? { decimals: 9 } : await c.rpc.mintFacts(mint);
   if (!facts) throw new HttpError(422, 'MINT_NOT_FOUND', 'Mint not found on this network');
   const reference = bs58.encode(crypto.getRandomValues(new Uint8Array(32)));
   const id = rid(); const publicId = randomHex(12); const t = now();
-  await env.DB.prepare('INSERT INTO payment_requests (id,public_id,network,merchant,recipient,mint,decimals,units,reference,ref_currency,ref_amount,purpose,status,finality,expires_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, publicId, network(env), s.address, recipient, mint, facts.decimals, units, reference, b.refCurrency ?? null, b.refAmount ?? null, typeof b.purpose === 'string' ? b.purpose.slice(0, 120) : null, 'open', b.finality === 'finalized' ? 'finalized' : 'confirmed', t + ttl * 1000, t).run();
-  return { id, publicId, reference, expiresAt: t + ttl * 1000, link: `${network(env) === 'devnet' ? 'assay-judge' : 'assay'}://pay/${publicId}` };
+  await env.DB.prepare('INSERT INTO payment_requests (id,public_id,network,merchant,recipient,mint,decimals,units,reference,ref_currency,ref_amount,purpose,status,finality,expires_at,created_at,fx_rate,fx_source,fx_observed_at,fx_note,recipient_name,recipient_resolved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, publicId, network(env), s.address, recipient, mint, facts.decimals, units, reference, refCurrency, refAmount, typeof b.purpose === 'string' ? b.purpose.slice(0, 120) : null, 'open', b.finality === 'finalized' ? 'finalized' : 'confirmed', t + ttl * 1000, t, fx ? parseRate(fx.rate).toString() : null, fx?.source ?? null, fx?.observedAt ?? null, fx?.note ?? null, recipientName, resolvedAt).run();
+  return { id, publicId, reference, units, recipient, recipientName, expiresAt: t + ttl * 1000, fiat: refCurrency ? { currency: refCurrency, amount: refAmount, rate: fx?.rate, rateObservedAt: fx?.observedAt, note: fx?.note } : undefined, link: `${network(env) === 'devnet' ? 'assay-judge' : 'assay'}://pay/${publicId}` };
+}
+
+/** Original fiat denomination + the locked rate evidence. For shares of a split bill (no per-share fiat amount) the equivalent is derived from the locked rate. */
+export function fiatView(r: any) {
+  const eq = r.ref_amount ? r.ref_amount : r.fx_rate ? usdcUnitsToFiatText(BigInt(r.units), BigInt(r.fx_rate)) : null;
+  return { currency: r.ref_currency, amount: eq, exact: !!r.ref_amount, rate: r.fx_rate ? { fiatPerUsdc: formatScaled(BigInt(r.fx_rate), 18, 10), observedAt: r.fx_observed_at, source: r.fx_source } : undefined, note: r.fx_note ?? 'Reference only; settlement is in the mint above, not bank fiat.', settlesIn: 'on-chain token (not a bank deposit)' };
 }
 
 /** Public view: only what a payer needs. No merchant private data. */
 export async function publicRequest(env: Env, publicId: string) {
-  const r = await env.DB.prepare('SELECT public_id,network,recipient,mint,decimals,units,reference,ref_currency,ref_amount,purpose,status,expires_at FROM payment_requests WHERE public_id=? AND network=?').bind(publicId, network(env)).first<any>();
+  const r = await env.DB.prepare('SELECT public_id,network,recipient,mint,decimals,units,reference,ref_currency,ref_amount,purpose,status,expires_at,fx_rate,fx_source,fx_observed_at,fx_note,recipient_name FROM payment_requests WHERE public_id=? AND network=?').bind(publicId, network(env)).first<any>();
   if (!r) throw new HttpError(404, 'NOT_FOUND', 'Unknown payment request');
   const expired = r.expires_at < now() && r.status === 'open';
-  return { publicId: r.public_id, network: r.network, recipient: r.recipient, mint: r.mint, decimals: r.decimals, units: r.units, reference: r.reference, referenceAmount: r.ref_amount ? { currency: r.ref_currency, amount: r.ref_amount, note: 'Reference only; settlement is in the mint above, not bank fiat.' } : undefined, purpose: r.purpose, status: expired ? 'expired' : r.status, expiresAt: r.expires_at };
+  return { publicId: r.public_id, network: r.network, recipient: r.recipient, mint: r.mint, decimals: r.decimals, units: r.units, reference: r.reference, referenceAmount: r.ref_currency ? fiatView(r) : undefined, recipientName: r.recipient_name ?? undefined, purpose: r.purpose, status: expired ? 'expired' : r.status, expiresAt: r.expires_at };
 }
 
 /** Merchant status poll: locate signatures by unique reference, verify from chain data, never credit on client claims. */

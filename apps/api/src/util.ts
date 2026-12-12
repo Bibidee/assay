@@ -1,4 +1,4 @@
-export class HttpError extends Error { constructor(public status: number, public code: string, message: string, public next?: string) { super(message); } }
+export class HttpError extends Error { constructor(public status: number, public code: string, message: string, public next?: string | { quote?: unknown }, public detail?: unknown) { super(message); } }
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body, (_, v) => (typeof v === 'bigint' ? v.toString() : v)), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 export const now = () => Date.now();
 export const rid = () => crypto.randomUUID();

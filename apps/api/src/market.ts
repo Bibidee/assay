@@ -65,6 +65,20 @@ export async function rwaIssuerSolana(c: Cl, issuerId: string) {
   return { issuer: { id: r.issuer.id, name: r.issuer.name, marketCap: r.issuer.market_cap }, solanaTokens: tokens.slice(0, 200), count: tokens.length, attribution };
 }
 
+/** CoinGecko-classified tokenised real-world assets on Solana: mint -> issuer. Built from the issuer endpoints (verified mints only), cached 6 h in D1. Free tier: ~1 call per issuer per 6 h. */
+export async function rwaMintMap(env: Env, c: Cl): Promise<{ map: Record<string, { issuer: string; symbol: string }>; complete: boolean; builtAt: number } | null> {
+  const KEY = 'rwa:mintmap:v1';
+  try { const hit = await env.DB.prepare('SELECT v FROM kv_cache WHERE k=? AND expires_at>?').bind(KEY, Date.now()).first<{ v: string }>(); if (hit) return JSON.parse(hit.v); } catch { /* cache is an optimisation */ }
+  try {
+    const issuers = (await memo('rwa:i', 600_000, () => c.cg.rwaIssuers())).issuers as any[];
+    const map: Record<string, { issuer: string; symbol: string }> = {}; let complete = true;
+    await Promise.all(issuers.slice(0, 40).map(async (i) => { try { const r = await memo(`rwai:${i.id}`, 600_000, () => c.cg.rwaIssuer(i.id)); for (const t of rwaSolanaTokens(r.issuer)) map[t.mint] = { issuer: String(r.issuer.name ?? i.id), symbol: String(t.symbol ?? '') }; } catch { complete = false; } }));
+    const v = { map, complete, builtAt: Date.now() };
+    if (complete) await env.DB.prepare('INSERT INTO kv_cache (k,v,expires_at) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, expires_at=excluded.expires_at').bind(KEY, JSON.stringify(v), Date.now() + 6 * 3600_000).run().catch(() => {});
+    return v;
+  } catch { return null; }
+}
+
 /** Why the reference value is (not) available. Unknown is never presented as zero. */
 export function valuationOf(net: string, priced: boolean, emptyWallet: boolean): { state: 'priced' | 'empty' | 'no-market-devnet' | 'provider-unavailable'; reason: string } {
   if (net !== 'mainnet') return { state: 'no-market-devnet', reason: 'Devnet test assets have no market price, so no reference value is shown. Balances below are read directly from devnet.' };
@@ -82,8 +96,10 @@ export async function wallet(env: Env, c: Cl, address: string) {
   const usd = (units: string, dec: number, price: unknown) => { const pr = Number(price); return Number.isFinite(pr) && pr > 0 ? Number(((Number(units) / 10 ** dec) * pr).toFixed(2)) : null; };
   let stale = false;
   const holdings = toks.filter((t) => t.amount !== '0').map((t) => { const p = priced.get(t.mint); if (p?.balance_raw !== undefined && String(p.balance_raw) !== t.amount) stale = true; return { mint: t.mint, units: t.amount, decimals: t.decimals, tokenProgram: t.tokenProgram, symbol: p?.symbol, valueUsd: p ? usd(t.amount, t.decimals, p.price_usd) : null, priceUsd: p?.price_usd ?? null, valueStatus: p ? 'reference' : 'unquoted' }; });
+  const rwaMap = network(env) === 'mainnet' && holdings.length ? await rwaMintMap(env, c) : null;
+  const holdingsOut = holdings.map((h) => ({ ...h, rwa: rwaMap?.map[h.mint] ? { ...rwaMap.map[h.mint], note: 'CoinGecko-classified tokenised real-world asset. A token is not legal ownership of the underlying instrument.' } : null }));
   const solRow = priced.get('11111111111111111111111111111111'); const solValueUsd = solRow ? usd(sol.toString(), 9, solRow.price_usd) : null;
   const freshTotal = holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0) + (solValueUsd ?? 0);
-  return { address, network: network(env), solLamports: sol.toString(), holdings, referenceValueUsd: cg ? freshTotal.toFixed(2) : null, valuation: valuationOf(network(env), !!cg, sol === 0n && holdings.length === 0), solValueUsd, providerBalanceStale: stale, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
+  return { address, network: network(env), solLamports: sol.toString(), holdings: holdingsOut, rwaClassification: rwaMap ? { coverage: rwaMap.complete ? 'complete' : 'partial', basis: 'CoinGecko RWA issuer endpoints, verified Solana mints' } : { coverage: 'unavailable' }, referenceValueUsd: cg ? freshTotal.toFixed(2) : null, valuation: valuationOf(network(env), !!cg, sol === 0n && holdings.length === 0), solValueUsd, providerBalanceStale: stale, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
 }
 void evaluate; void ablate; void ({} as Intent);
