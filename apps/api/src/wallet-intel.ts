@@ -55,7 +55,8 @@ export function portfolioInsights(holdings: Holding[], reserveUsd: Map<string, n
 export async function activity(env: Env, c: Cl, address: string, page: number) {
   if (!isAddress(address)) throw new HttpError(400, 'BAD_ADDRESS', 'Invalid address');
   if (network(env) !== 'mainnet') return { address, network: network(env), status: 'not-applicable', note: 'CoinGecko indexes mainnet only. Devnet activity is shown from ASSAY receipts, never mixed with mainnet intelligence.', rows: [], attribution };
-  const [tr, tf] = await Promise.allSettled([memo(`wtr:${address}:${page}`, 60_000, () => c.cg.walletTrades(address, page)), memo(`wtf:${address}:${page}`, 60_000, () => c.cg.walletTransfers(address, page))]);
+  const within = <T,>(p: Promise<T>): Promise<T> => Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), 9_000))]);
+  const [tr, tf] = await Promise.allSettled([within(memo(`wtr:${address}:${page}`, 60_000, () => c.cg.walletTrades(address, page))), within(memo(`wtf:${address}:${page}`, 60_000, () => c.cg.walletTransfers(address, page)))]);
   const verified = new Map<string, { time: string; summary: string }>();
   const q = await env.DB.prepare(`SELECT r.signature, r.created_at, r.intent_id, r.request_id FROM tx_receipts r LEFT JOIN intents i ON i.id=r.intent_id AND i.address=? WHERE r.network=? AND (i.address IS NOT NULL OR r.request_id IN (SELECT id FROM payment_requests WHERE recipient=? AND network=?)) ORDER BY r.created_at DESC LIMIT 50`).bind(address, network(env), address, network(env)).all<{ signature: string; created_at: number; intent_id: string | null; request_id: string | null }>().then((r) => r.results).catch(() => []);
   for (const r of q) verified.set(r.signature, { time: new Date(r.created_at).toISOString(), summary: r.request_id ? 'Payment request settled (ASSAY-verified)' : 'ASSAY-reviewed transaction (chain-verified)' });
