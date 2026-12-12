@@ -34,3 +34,11 @@ Uninstall the old build first. In Phantom: Settings, Developer Settings, turn on
 2. Connect: with no wallet installed you should see install guidance; with Phantom and Cake Wallet installed, pick Phantom.
 3. Write down EXACTLY what Phantom shows about the app identity (is the red warning gone? what name/domain does it show?) and the Phantom version. Do not tap through a warning you do not trust.
 4. Home value: on devnet it must say "No market value", and SOL/Tokens must be real numbers (0 only if the wallet is truly empty).
+
+## v0.1.2 additions (physical device, owner to run)
+- [ ] Connect: one wallet prompt (sign-in payload shown with the ASSAY domain); wallets without combined sign-in fall back to two prompts; Cancel shows a recoverable message.
+- [ ] Token screen: chart ranges 1H/24H/7D/30D load; holders, developer and movement panels appear after the evidence; airplane mode shows "unavailable", not zero.
+- [ ] Wallet tab (mainnet build): observations, "Load recent activity", Seeker card (indicators only).
+- [ ] Scan tab: token-address QR opens inspection only; payment QR still opens the payment screen; unrelated QR is rejected.
+- [ ] Interrupted submission: force-stop the app after signing, reopen: the unresolved transaction is recovered, not discarded.
+- [ ] Phantom: record whether the identity warning still appears (it must not be suppressed).

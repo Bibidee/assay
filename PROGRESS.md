@@ -11,3 +11,5 @@ Open (owner-controlled): device verification (MWA, camera, TalkBack, push delive
 Final pass: wallet-guard-compatible signed-message acceptance with immutable core digest, re-simulation, identical-byte transient retries, persisted verified verdicts, strict Jupiter Lend validation and accounting, Earn full redemption, post-settlement refresh, opt-in portfolio widget, liquidity/24h-move alerts, bounded ATA memo. See docs/TRANSACTION_INTEGRITY.md.
 
 2026-12-12 acceptance pass: durable guards, simulation assertions, filtered receipts, recovery records, migration 0006, Workers and APKs redeployed/rebuilt. See RELEASE_STATUS.md.
+
+v0.1.2 (2026-12-12): financial hardening (atomic reservation, recovery), combined SIWS sign-in, CoinGecko token + wallet intelligence, token QR, Seeker indicators, docs and store drafts; see RELEASE_NOTES.md. Feature development frozen after this release.

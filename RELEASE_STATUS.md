@@ -62,3 +62,17 @@ Legend: **Verified** = automated or live evidence exists in this repo · **Impl*
 | Workers redeployed | judge `ae09d72a-932a-47f7-9192-a188c11fe5e7`, production `19a00276-28dd-4758-9aaa-f29a16220479` | live |
 | APKs 0.1.1 (2) | rebuilt, signatures/certs unchanged | `evidence/release/apk-verification.md` |
 
+
+## v0.1.2 refinement pass 2026-12-12
+| Area | Status | Environment of evidence |
+|---|---|---|
+| Atomic merchant reservation, recovery safety, legacy receipts | Implemented + regression tests | unit/DB tests (apps/api), Surfpool fork e2e re-run (e2e-api, e2e-rwa pass; e2e-extra passes with a USDT output mint, the JUP route failed fork simulation today: custom error 5464, unrelated route-state issue) |
+| Combined authorize + SIWS sign-in | Server verification tested; **not yet exercised with a real wallet** | unit tests; live challenge endpoint on both Workers |
+| Token holders / developer / movement / chart | Implemented; live endpoint verified against CoinGecko + Solana RPC | live production Worker (JUP: 20 holders, developer verified zero on-chain) |
+| Wallet activity + insights | Implemented; live adapters verified | unit tests; live CoinGecko adapter call; Worker returns not-applicable on devnet |
+| Token-address QR | Implemented; parser tested | unit tests; **camera not exercised** (no device) |
+| Seeker SGT / .skr | Implemented read-only; live check of a known SGT holder returned `held: true` | live production Worker |
+| SKR balance, staking/rewards | **Deferred / out of scope** | n/a |
+| Emulator acceptance | Partial (launch, Home, Explore tab, offline error) | `evidence/device/emulator-0.1.2/` |
+| Physical device | **Not verified** | n/a |
+| Full suite | 162 tests passing, typecheck, mobile tsc+eslint, secret scan clean | CI/local |
