@@ -388,7 +388,7 @@ export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
       if (verdict && !verdict.paid) deviation = `payment not verified: ${verdict.exception}`;
       // Fee evidence comes from the EXECUTED message (not from anything the client or wallet claims).
       let fees: { maxFeeLamports?: string; feeCapLamports?: string } = {};
-      if (chain) { try { const fa = feeAllowance(decodeMessage(chain.bytes, await tablesOf(c.rpc, chain.bytes).catch(() => []))); fees = { maxFeeLamports: (fa.base + fa.priority).toString(), feeCapLamports: fa.total.toString() }; } catch { /* fail closed below */ } }
+      if (chain) { try { const fa = feeAllowance(decodeMessage(chain.bytes, await tablesOf(c.rpc, chain.bytes).catch(() => []))); fees = { maxFeeLamports: (((fa.base + fa.priority) * 101n) / 100n + 1n).toString() /* 1% slack: runtimes round the default compute limit differently; the bound stays tight */, feeCapLamports: fa.total.toString() }; } catch { /* fail closed below */ } }
       deviation = deviation ?? verifyMovements(intent, { ...(env0.expectedEffects ?? {}), ...fees }, r, s.address, m);
     }
     const final = mismatched ? (a.state === 'reported' ? 'rejected' : a.state) : (FIN_RANK(a.state) > FIN_RANK(r.status) ? a.state : r.status);

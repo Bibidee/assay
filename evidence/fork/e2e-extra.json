@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-11T21:36:01.826Z",
+  "date": "2026-12-12T15:26:49.295Z",
   "api": "local workerd + local D1 (test env)",
   "fork": "surfpool 1.10.0 mainnet fork",
   "steps": [
@@ -17,7 +17,7 @@
     {
       "s": "latest revision submitted",
       "d": {
-        "signature": "2A892wJAKUm9RC8SHt3HWwHMZfr2JSYBeKWL13suLw2ewbcEyG2H8GAjn5j2MB8h4sDgUQ7MZ4pjFiB1X5CVkMpx",
+        "signature": "5X6NYqEpWuaneBkgUXRQzG3ZAWBLD5UsFu7QJAUwdK1cWcs5C23kvJfzGYQv8zKDLyMGm8dcdFQ7g1AEm13sPvHW",
         "state": "submitted",
         "duplicate": false
       }
@@ -43,7 +43,7 @@
     {
       "s": "direct SOL submit",
       "d": {
-        "signature": "55vxVMuSkhUV9BiVM8KvMvodT46sWGmkd1ye6GcexrfVJQHX3nVgRsVLu3GvJ2r12NxpqDErJ8u3d7uDZdgYFZJf",
+        "signature": "5PveZYDUmrDfC6VKJ2uKjCPDWuK8ZJ1eUjiEGSspPRD5K96DMmoWKVAzNqsJDVGU7q1BH5mxzxUiatdeGsbtNPUS",
         "state": "submitted",
         "duplicate": false
       }
@@ -52,7 +52,7 @@
       "s": "SOL request verified from chain",
       "d": {
         "status": "paid",
-        "signature": "55vxVMuSkhUV9BiVM8KvMvodT46sWGmkd1ye6GcexrfVJQHX3nVgRsVLu3GvJ2r12NxpqDErJ8u3d7uDZdgYFZJf",
+        "signature": "5PveZYDUmrDfC6VKJ2uKjCPDWuK8ZJ1eUjiEGSspPRD5K96DMmoWKVAzNqsJDVGU7q1BH5mxzxUiatdeGsbtNPUS",
         "finality": "finalized"
       }
     },
@@ -67,7 +67,7 @@
       "s": "direct USDC submit",
       "d": {
         "decision": "eligible",
-        "signature": "53NjHVedGgAMeqGcj5trxSLz3aTiG519pDNzQkV6Cu793sRPDUGDdB35Bjz7ZsTqaZKv23mVddroJBRKLk3imfpT",
+        "signature": "5Lu2Sx5MBBi8AoWcoTsLNLmEmMSYkfHrmeEkDiwvenpA4xi6UbTbRHFE5JTCtBaBH8HEYkwLtfqvLvZNrM1kjiVd",
         "state": "submitted",
         "duplicate": false
       }
@@ -76,7 +76,7 @@
       "s": "USDC request verified",
       "d": {
         "status": "paid",
-        "signature": "53NjHVedGgAMeqGcj5trxSLz3aTiG519pDNzQkV6Cu793sRPDUGDdB35Bjz7ZsTqaZKv23mVddroJBRKLk3imfpT",
+        "signature": "5Lu2Sx5MBBi8AoWcoTsLNLmEmMSYkfHrmeEkDiwvenpA4xi6UbTbRHFE5JTCtBaBH8HEYkwLtfqvLvZNrM1kjiVd",
         "finality": "finalized"
       }
     },
@@ -101,7 +101,7 @@
     {
       "s": "earn deposit submit",
       "d": {
-        "signature": "2mBL4FgM5NvU2AnbPbxAUUeYpAYaXVNyPhBVgtMvuA1mmwnZtZL7unQcq63zn9M91FbqCykd8uchmSszpeMWMA3d",
+        "signature": "5DTRAHkYQBxGphzrFzNwwaFd2RMGC7HX38XSELJebdASn9aboTDpM8PxeSXXX5UaWEw3qmvn4ZmJvUJFgMmoZaeX",
         "state": "submitted",
         "duplicate": false
       }
@@ -122,7 +122,7 @@
     {
       "s": "earn withdraw submit",
       "d": {
-        "signature": "5z59tr19BxCHeerWbByQBDYG4efBqwC7TMXWMdbox6rJnLxsmZrfh8Qz2YLUPy3Zv2AN18gnkQEZabwMuTUDHHAe",
+        "signature": "8fo6McPaqgmnJ4Wkb93SU6tWmqy5MN8xwTiVZjGVvxAqdCcXkBBGa6hTkQ9uMVe9F5DHY6AfdX9nbysa9Gk7bto",
         "state": "submitted",
         "duplicate": false
       }
@@ -138,13 +138,13 @@
       "s": "earn full redemption prepare",
       "d": {
         "prepared": true,
-        "shares": "5592704"
+        "shares": "5592342"
       }
     },
     {
       "s": "earn full redemption submit",
       "d": {
-        "signature": "331Yt6EGzAWXM6SQQnicMuzFccRGSRmsYvRXTPrkzDiBNHRCyB7KSR3yi3YuGDrczfTHkYVH1KyVDZjxohsjZXDu",
+        "signature": "5okjQoQZZKk71VCek2cjKyUdmBV4ZawgzTbW9WrWCmoDV9AfYFg6o5NDZhPFkko3nj4jx2huVBxhuojdKMsgeqHs",
         "state": "submitted",
         "duplicate": false
       }
@@ -175,7 +175,7 @@
     {
       "s": "share payment submit",
       "d": {
-        "signature": "c459XGzTEiKvkc5wzwSnFpvCMekpbNjH1BpkEUVrUpNW3BLX1c6EMoKbWqrBKQGigqescp6LnTgoeVDS7psxD6U",
+        "signature": "49qSvSKdsGgGxcodZHmdtTHmZ6inzyo1CfS6miogvGbLg4VhvJEJ3q9xcVvMXTyExnoTXH2kV4sqGZhFQ4jDwCfk",
         "state": "submitted",
         "duplicate": false
       }

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-11T21:36:21.925Z",
+  "date": "2026-12-12T15:28:29.025Z",
   "api": "local workerd + local D1 (test env)",
   "fork": "surfpool 1.10.0 mainnet fork",
   "steps": [
@@ -164,8 +164,7 @@
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
-          "ACTIVITY_LOW",
-          "QUOTE_GAP_HIGH"
+          "ACTIVITY_LOW"
         ],
         "gaps": []
       }
@@ -284,12 +283,9 @@
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
-          "QUOTE_MISSING",
           "CONCENTRATION_HIGH"
         ],
-        "gaps": [
-          "jupiter:no-route"
-        ]
+        "gaps": []
       }
     },
     {
@@ -368,15 +364,14 @@
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
-          "QUOTE_MISSING",
           "PRICE_UNAVAILABLE",
           "LIQUIDITY_UNAVAILABLE",
           "ACTIVITY_LOW",
-          "CONCENTRATION_HIGH"
+          "CONCENTRATION_HIGH",
+          "MARKET_EVIDENCE_REQUIRED"
         ],
         "gaps": [
-          "coingecko:no-price:MFerpBVGKZh2jXN7cbJdXRXQTp6j6pbSnSZrfWrondo",
-          "jupiter:no-route"
+          "coingecko:no-price:MFerpBVGKZh2jXN7cbJdXRXQTp6j6pbSnSZrfWrondo"
         ]
       }
     },
@@ -719,7 +714,7 @@
     {
       "s": "rwa submit",
       "d": {
-        "signature": "2Ap1Aev6XkvjZVxBQT72m22QSeyuZX4DoWRqnQBnJ9q8wt1o14UbzSuuaLxqxCf8f7EEXvNK6PMfmv55xEw3YCqa",
+        "signature": "2Sh3LBK2YtmNH9D1qR58NzG1X8JZcGTpgNiYCBtHftmcPq7CSBfvvgm4uaTNfqnLJZfCxzZrL9jqyXjYnLfU3Gi",
         "state": "submitted",
         "duplicate": false
       }
@@ -731,15 +726,15 @@
         "verified": true,
         "deltas": [
           {
-            "owner": "3jPiZFwyEMxsuM4C2o2TKJQxdkiY4s76t9KsqLh1uQQx",
+            "owner": "ESeVKBviT44CzWLm6nd97jeaj7b4J8FU2kEeVEG4VjBR",
             "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
             "delta": "-20000000",
             "decimals": 6
           },
           {
-            "owner": "3jPiZFwyEMxsuM4C2o2TKJQxdkiY4s76t9KsqLh1uQQx",
+            "owner": "ESeVKBviT44CzWLm6nd97jeaj7b4J8FU2kEeVEG4VjBR",
             "mint": "AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P",
-            "delta": "5396",
+            "delta": "5392",
             "decimals": 6
           }
         ]
