@@ -23,6 +23,7 @@ function firstSignature(b64: string): string | undefined {
   try { const bin = atob(b64); const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0)); return getBase58Decoder().decode(bytes.slice(1, 65)) } catch { return undefined }
 }
 
+const STATUS_LABEL: Record<string, string> = { submitted: 'Submitted, not yet on chain', processed: 'Processed, not yet confirmed', confirmed: 'Confirmed, verification pending', finalized: 'Finalized, verification pending', rejected: 'Not the transaction you reviewed' }
 export type Phase = 'idle' | 'evaluating' | 'evaluated' | 'preparing' | 'prepared' | 'signing' | 'submitting' | 'confirming' | 'done' | 'failed' | 'changed' | 'unconfirmed'
 
 /** One protected-action lifecycle: intent → evaluate → prepare (digest bound) → wallet sign → submit → chain reconciliation. */
@@ -231,7 +232,7 @@ export function FlowPanel({ flow }: { flow: ReturnType<typeof useProtectedFlow> 
       {result?.signature ? (
         <Card tone={verified ? 'ok' : undefined}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pill label={verified ? 'Verified on chain' : deviated ? 'Confirmed, NOT verified' : String(result.status ?? 'submitted')} tone={verified ? 'ok' : deviated ? 'bad' : 'warn'} dot />
+            <Pill label={verified ? 'Verified on chain' : deviated ? 'Confirmed, NOT verified' : STATUS_LABEL[String(result.status ?? 'submitted')] ?? String(result.status ?? 'submitted')} tone={verified ? 'ok' : deviated ? 'bad' : 'warn'} dot />
           </View>
           <Row k="Signature" v={short(result.signature, 8)} />
           {result.verdict ? <Row k="Payment check" v={result.verdict.paid ? 'Exact amount, recipient and reference matched' : String(result.verdict.exception ?? 'Not matched')} /> : null}
