@@ -17,3 +17,9 @@ export function explainWalletError(e: unknown, judge: boolean): string {
     return 'ASSAY could not reach its server. Check your connection and try again. No funds were affected.'
   return `Could not connect: ${raw || 'unknown error'}`
 }
+
+/** True when the person said no in the wallet: never retried through another path, never turned into a second prompt. */
+export function isUserDecline(e: unknown): boolean {
+  const m = String((e as any)?.message ?? e ?? '').toLowerCase()
+  return m.includes('declined') || m.includes('rejected') || m.includes('cancel') || m.includes('user denied') || m.includes('not_authorized')
+}

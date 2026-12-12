@@ -36,10 +36,10 @@ export async function verify(env: Env, p: { address: unknown; nonce: unknown; si
   if (!ok) throw new HttpError(401, 'BAD_SIGNATURE', 'Signature does not match the challenge for this wallet');
   const used = await env.DB.prepare('UPDATE auth_nonces SET consumed=1 WHERE nonce=? AND consumed=0').bind(p.nonce).run();
   if (!used.meta.changes) throw new HttpError(401, 'NONCE_REUSED', 'Challenge already used');
-  return issue(env, p.address);
+  return issue(env, p.address as string);
 }
 
-async function issue(env: Env, address: string) {
+export async function issue(env: Env, address: string) {
   const sid = rid(); const refresh = randomHex(32); const t = now();
   await env.DB.batch([
     env.DB.prepare('INSERT OR IGNORE INTO users (address,network,created_at) VALUES (?,?,?)').bind(address, network(env), t),
@@ -87,4 +87,48 @@ export async function rateLimit(env: Env, key: string, limit: number, windowMs =
   const t = now(); const w = Math.floor(t / windowMs) * windowMs;
   const r = await env.DB.prepare('INSERT INTO rate_limits (k,window_start,n) VALUES (?,?,1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN window_start=excluded.window_start THEN n+1 ELSE 1 END, window_start=excluded.window_start RETURNING n').bind(key, w).first<{ n: number }>();
   if ((r?.n ?? 0) > limit) throw new HttpError(429, 'RATE_LIMITED', 'Too many requests; retry shortly', 'wait');
+}
+
+// ---- Combined authorize + sign-in (Mobile Wallet Adapter `sign_in_payload`, Sign In With Solana) ----
+const SIWS_STATEMENT = 'Sign in to ASSAY. This authenticates your wallet only and cannot authorize any transaction.';
+const chainIdOf = (env: Env) => (network(env) === 'mainnet' ? 'mainnet' : network(env) === 'devnet' ? 'devnet' : 'localnet');
+
+/** Server-issued, single-use, address-less nonce (the wallet address is not known before the wallet answers). Bound to domain, network and expiry. */
+export async function siwsChallenge(env: Env, domain: string) {
+  const nonce = randomHex(16); const issued = now(); const expires = issued + CHALLENGE_TTL;
+  const payload = { domain, statement: SIWS_STATEMENT, uri: `https://${domain}`, version: '1', chainId: chainIdOf(env), nonce, issuedAt: new Date(issued).toISOString(), expirationTime: new Date(expires).toISOString() };
+  await env.DB.prepare('INSERT INTO auth_nonces (nonce,address,network,message,expires_at) VALUES (?,?,?,?,?)').bind(nonce, '*', network(env), JSON.stringify(payload), expires).run();
+  return { payload, expiresAt: expires };
+}
+
+/** Parses the SIWS message the wallet signed and returns its fields, or null if it is not exactly the SIWS layout. */
+export function parseSiws(text: string): { domain: string; address: string; statement: string; fields: Record<string, string> } | null {
+  const m = /^([^\n]+) wants you to sign in with your Solana account:\n([1-9A-HJ-NP-Za-km-z]{32,44})\n\n([^\n]*)\n\n((?:[A-Za-z ]+: [^\n]+\n?)+)$/.exec(text);
+  if (!m) return null;
+  const fields: Record<string, string> = {};
+  for (const line of m[4]!.split('\n')) { if (!line) continue; const i = line.indexOf(': '); const k = line.slice(0, i); if (k in fields) return null; fields[k] = line.slice(i + 2); }
+  return { domain: m[1]!, address: m[2]!, statement: m[3]!, fields };
+}
+
+/**
+ * Verifies the wallet's signature over the exact bytes it returned AND that those bytes say what ASSAY asked for: our domain, our statement, our
+ * nonce, this network's chain id, unexpired, and the signing address. Consumes the nonce atomically (replay is refused).
+ */
+export async function siwsVerify(env: Env, p: { address: unknown; nonce: unknown; signedMessage: unknown; signature: unknown }) {
+  if (!isAddress(p.address) || typeof p.nonce !== 'string' || typeof p.signedMessage !== 'string' || typeof p.signature !== 'string') throw new HttpError(400, 'BAD_FIELD', 'address, nonce, signedMessage, signature required');
+  const row = await env.DB.prepare('SELECT message, expires_at, consumed, address, network FROM auth_nonces WHERE nonce=?').bind(p.nonce).first<any>();
+  if (!row || row.address !== '*' || row.network !== network(env)) throw new HttpError(401, 'BAD_CHALLENGE', 'Unknown challenge');
+  if (row.expires_at < now()) throw new HttpError(401, 'CHALLENGE_EXPIRED', 'Challenge expired; request a new one');
+  const issued = JSON.parse(row.message) as { domain: string; statement: string; uri: string; version: string; chainId: string; nonce: string; issuedAt: string; expirationTime: string };
+  let msgBytes: Uint8Array, sigBytes: Uint8Array;
+  try { msgBytes = Uint8Array.from(atob(p.signedMessage), (c) => c.charCodeAt(0)); sigBytes = Uint8Array.from(atob(p.signature), (c) => c.charCodeAt(0)); } catch { throw new HttpError(400, 'BAD_SIGNATURE', 'Signed message and signature must be base64'); }
+  const parsed = parseSiws(new TextDecoder().decode(msgBytes));
+  const f = parsed?.fields ?? {};
+  const ok = !!parsed && parsed.domain === issued.domain && parsed.address === p.address && parsed.statement === issued.statement && f['URI'] === issued.uri && f['Version'] === issued.version && f['Chain ID'] === issued.chainId && f['Nonce'] === issued.nonce && f['Issued At'] === issued.issuedAt && f['Expiration Time'] === issued.expirationTime;
+  if (!ok) throw new HttpError(401, 'SIWS_MISMATCH', 'The signed sign-in message is not the one ASSAY issued (domain, nonce, network or address differ)');
+  const key = await crypto.subtle.importKey('raw', bs58.decode(p.address as string) as unknown as BufferSource, { name: 'Ed25519' }, false, ['verify']);
+  if (!(await crypto.subtle.verify('Ed25519', key, sigBytes as unknown as BufferSource, msgBytes as unknown as BufferSource))) throw new HttpError(401, 'BAD_SIGNATURE', 'Signature does not match the signed message for this wallet');
+  const used = await env.DB.prepare('UPDATE auth_nonces SET consumed=1 WHERE nonce=? AND consumed=0').bind(p.nonce).run();
+  if (!used.meta.changes) throw new HttpError(401, 'NONCE_REUSED', 'Challenge already used');
+  return issue(env, p.address as string);
 }

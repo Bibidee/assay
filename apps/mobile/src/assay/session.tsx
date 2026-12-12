@@ -1,4 +1,4 @@
-import { explainWalletError } from './walletErrors'
+import { explainWalletError, isUserDecline } from './walletErrors'
 import { IS_JUDGE } from './config'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
@@ -39,29 +39,46 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  /** One wallet interaction: authorize + Sign In With Solana. Server verifies the wallet's signature over the exact signed text, our domain, nonce and network. */
+  const combinedSignIn = useCallback(async () => {
+    const ch = await post('/v1/auth/siws-challenge', {})
+    const out = await wallet.signIn(ch.payload)
+    const addr = String(out.account.address)
+    const dec = getBase64Decoder()
+    return post('/v1/auth/siws-verify', { address: addr, nonce: ch.payload.nonce, signedMessage: dec.decode(out.signedMessage), signature: dec.decode(out.signature) }).then((v: any) => ({ v, addr }))
+  }, [wallet])
+
+  /** Fallback for wallets without sign-in support: authorize, then sign the server's address-bound challenge message. */
+  const legacySignIn = useCallback(async () => {
+    const account = wallet.account ?? (await wallet.connect())
+    const addr = String(account.address)
+    const ch = await post('/v1/auth/challenge', { address: addr })
+    const msgBytes = new TextEncoder().encode(ch.message)
+    const signed = await wallet.signMessage(msgBytes)
+    // MWA returns either the 64-byte signature or message||signature depending on wallet; accept both, reject anything else.
+    const sig = signed.length === 64 ? signed : signed.length === msgBytes.length + 64 ? signed.slice(msgBytes.length) : null
+    if (!sig) throw new Error('Wallet returned an unexpected signature format')
+    const v = await post('/v1/auth/verify', { address: addr, nonce: ch.nonce, signature: getBase64Decoder().decode(sig) })
+    return { v, addr }
+  }, [wallet])
+
   const signIn = useCallback(async () => {
     setError(null)
     setStatus('connecting')
     try {
-      const account = wallet.account ?? (await wallet.connect())
-      const addr = String(account.address)
-      const ch = await post('/v1/auth/challenge', { address: addr })
-      // The wallet shows this exact text. It authenticates only; it cannot move funds.
-      const msgBytes = new TextEncoder().encode(ch.message)
-      const signed = await wallet.signMessage(msgBytes)
-      // MWA returns either the 64-byte signature or message||signature depending on wallet; accept both, reject anything else.
-      const sig = signed.length === 64 ? signed : signed.length === msgBytes.length + 64 ? signed.slice(msgBytes.length) : null
-      if (!sig) throw new Error('Wallet returned an unexpected signature format')
-      const sigB64 = getBase64Decoder().decode(sig)
-      const v = await post('/v1/auth/verify', { address: addr, nonce: ch.nonce, signature: sigB64 })
-      await setTokens({ access: v.accessToken, refresh: v.refreshToken, address: addr })
-      setAddress(addr)
+      let r: { v: any; addr: string }
+      try { r = await combinedSignIn() } catch (e: any) {
+        if (isUserDecline(e)) throw e // the person said no: no second prompt
+        r = await legacySignIn() // wallet lacks sign-in support or rejected the format: compatibility path
+      }
+      await setTokens({ access: r.v.accessToken, refresh: r.v.refreshToken, address: r.addr })
+      setAddress(r.addr)
       setStatus('signed-in')
     } catch (e: any) {
       setError(explainWalletError(e, IS_JUDGE))
       setStatus('signed-out')
     }
-  }, [wallet])
+  }, [combinedSignIn, legacySignIn])
 
   const signOut = useCallback(async () => {
     try {

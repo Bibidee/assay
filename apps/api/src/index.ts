@@ -1,7 +1,7 @@
 import { assetLinks, iconResponse } from './identity.js';
 import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
-import { authenticate, challenge, logout, rateLimit, refresh, verify } from './auth.js';
+import { authenticate, challenge, logout, rateLimit, refresh, verify, siwsChallenge, siwsVerify } from './auth.js';
 import { clients, usageRecorder } from './services.js';
 import { HttpError, body, isAddress, json, now, rid } from './util.js';
 import * as market from './market.js';
@@ -65,6 +65,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
 
   // ---- auth ----
   if (m === 'POST' && p === '/v1/auth/challenge') { const b = await body(req); await rateLimit(env, `ch:${ip}`, 20); return json(await challenge(env, b.address, url.host)); }
+  if (m === 'POST' && p === '/v1/auth/siws-challenge') { await rateLimit(env, `ch:${ip}`, 20); return json(await siwsChallenge(env, url.host)); }
+  if (m === 'POST' && p === '/v1/auth/siws-verify') return json(await siwsVerify(env, await body(req)));
   if (m === 'POST' && p === '/v1/auth/verify') return json(await verify(env, await body(req)));
   if (m === 'POST' && p === '/v1/auth/refresh') return json(await refresh(env, (await body(req)).refreshToken));
   const s = await authenticate(env, req);
