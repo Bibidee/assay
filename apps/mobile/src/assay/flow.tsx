@@ -12,10 +12,10 @@ import { useColors } from './theme'
 import { Linking, View } from 'react-native'
 import { Text } from '@/assay/text'
 
-const INFLIGHT = 'assay.inflight.v1'
-type Inflight = { intentId: string; revision?: number; signature?: string; signed?: string; network: string }
-const saveInflight = (v: Inflight | null) => (v ? SecureStore.setItemAsync(INFLIGHT, JSON.stringify(v)) : SecureStore.deleteItemAsync(INFLIGHT)).catch(() => {})
-const loadInflight = async (): Promise<Inflight | null> => { try { const r = await SecureStore.getItemAsync(INFLIGHT); return r ? JSON.parse(r) : null } catch { return null } }
+import { clearIfTerminal, foreignUnresolved, loadInflight, NOTHING_SENT, saveInflight, stateFromStatus, updateInflight, type Inflight, type KV } from './inflight'
+import { useSession } from './session'
+const kv: KV = { get: (k) => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v), del: (k) => SecureStore.deleteItemAsync(k) }
+const NET = IS_JUDGE ? 'devnet' : 'mainnet'
 
 import { getBase58Decoder } from '@solana/codecs-strings'
 /** First signature of a serialized v0/legacy transaction (base64): 1-byte compact length then 64-byte signature. */
@@ -28,6 +28,9 @@ export type Phase = 'idle' | 'evaluating' | 'evaluated' | 'preparing' | 'prepare
 /** One protected-action lifecycle: intent → evaluate → prepare (digest bound) → wallet sign → submit → chain reconciliation. */
 export function useProtectedFlow() {
   const wallet = useMobileWallet()
+  const sess = useSession()
+  const address = sess.address ?? undefined
+  const rec = useRef<Inflight | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
   const [error, setError] = useState<string | null>(null)
   const [ev, setEv] = useState<any>(null)
@@ -37,7 +40,7 @@ export function useProtectedFlow() {
   const idem = useRef<string>('')
   const oneShot = useRef<{ path: string; body: any } | null>(null)
   const [changes, setChanges] = useState<string[]>([])
-  const signedRef = useRef<{ intentId: string; revision: number; signed: string } | null>(null)
+  const signedRef = useRef<{ intentId: string; revision: number; signed: string; address: string } | null>(null)
 
   const fail = (e: any) => {
     setError(String(e?.message ?? e))
@@ -93,14 +96,14 @@ export function useProtectedFlow() {
     for (let i = 0; i < tries; i++) {
       const st = await get(`/v1/transactions/${intentId}`).catch(() => null)
       if (st) setResult(st)
-      if (st && st.status === 'rejected') { await saveInflight(null); setError('The transaction on chain is not the one you reviewed, so it was not counted. Check your wallet history.'); setPhase('failed'); return }
-      if (st && ['confirmed', 'finalized'].includes(st.status)) {
-        await saveInflight(null)
-        // Confirmation alone is not success: the server's independent verification must pass.
-        if (st.deviation) { setError(`Confirmed on chain, but not verified: ${st.deviation}`); setPhase('failed'); settled(); return }
-        setPhase('done'); settled(); return
+      const next = stateFromStatus(st)
+      if (next && rec.current) {
+        rec.current = await updateInflight(kv, rec.current, { state: next }).catch(() => rec.current)
+        if (next === 'verified') { await clearIfTerminal(kv, rec.current); rec.current = null; setPhase('done'); settled(); return }
+        if (next === 'failed') { await clearIfTerminal(kv, rec.current); rec.current = null; setError('The transaction failed on chain. No funds moved except the network fee.'); setPhase('failed'); return }
+        if (next === 'exception') { setError(st?.status === 'rejected' ? 'The transaction on chain is not the one you reviewed, so it was not counted. It stays recorded on this device until you dismiss it.' : `Confirmed on chain, but NOT verified: ${st?.deviation ?? 'financial effects differ from what you approved'}. It stays recorded on this device until you dismiss it.`); setPhase('failed'); settled(); return }
+        if (next === 'unverified') { setError('Confirmed on chain; independent verification is still pending. Check status again shortly. Do not repeat the action.'); setPhase('unconfirmed'); return }
       }
-      if (st && st.status === 'failed') { await saveInflight(null); setError('The transaction failed on chain. No funds moved except the network fee.'); setPhase('failed'); return }
       await new Promise((r) => setTimeout(r, 2000))
     }
     setError('Not confirmed yet. The transaction may still land. Tap "Check status" before doing anything else; never sign the same action twice.')
@@ -110,15 +113,16 @@ export function useProtectedFlow() {
   const submitSigned = useCallback(async (intentId: string, revision: number, signed: string) => {
     setPhase('submitting')
     try {
-      const s = await post('/v1/transactions/submit', { intentId, revision, signedTransaction: signed })
-      await saveInflight({ intentId, revision, signature: s.signature, network: IS_JUDGE ? 'devnet' : 'mainnet' })
-      setResult({ signature: s.signature, status: s.state })
+      const r = await post('/v1/transactions/submit', { intentId, revision, signedTransaction: signed })
+      if (rec.current) rec.current = await updateInflight(kv, rec.current, { state: 'submitted', signature: r.signature }).catch(() => rec.current)
+      setResult({ signature: r.signature, status: r.state })
       signedRef.current = null
     } catch (e: any) {
-      // Network failure after signing: keep the signed bytes for an idempotent retry; the server never double-sends.
       const m = String(e?.message ?? e)
-      if (e?.code === 'SUBMIT_UNKNOWN' || /network|fetch|timeout|failed to/i.test(m)) { setError('Connection problem while sending. Your signed transaction is saved on this device; tap "Retry send" or "Check status". It cannot be sent twice.'); setPhase('unconfirmed'); return }
-      throw e
+      // Only a definitive "nothing was sent" server answer may drop the recovery record. Timeouts, network errors, 5xx and unexpected
+      // responses keep the signed bytes: the server is idempotent, so retrying the SAME bytes can never execute twice.
+      if (NOTHING_SENT.has(e?.code) && rec.current) { rec.current = await updateInflight(kv, rec.current, { state: 'failed' }).catch(() => rec.current); await clearIfTerminal(kv, rec.current); rec.current = null; signedRef.current = null; throw e }
+      setError('The outcome of sending is not known. Your signed transaction is saved on this device; tap "Check status / retry send". It cannot be sent twice.'); setPhase('unconfirmed'); return
     }
     await poll(intentId)
   }, [poll])
@@ -135,31 +139,47 @@ export function useProtectedFlow() {
       setError(/reject|declin|cancel/i.test(m) ? 'Signing was declined in your wallet. Nothing was sent.' : `Wallet error: ${m}. Nothing was sent.`)
       setPhase('prepared'); return
     }
-    signedRef.current = { intentId: ev.intent.id, revision: prep.revision, signed }
-    // Persist the signed bytes and signature BEFORE any network call, so a crash between broadcast and response is recoverable.
-    await saveInflight({ intentId: ev.intent.id, revision: prep.revision, signed, signature: firstSignature(signed), network: IS_JUDGE ? 'devnet' : 'mainnet' })
-    try { await submitSigned(ev.intent.id, prep.revision, signed) } catch (e: any) { setError(String(e?.message ?? e)); setPhase('failed'); await saveInflight(null) }
+    if (!address) { setError('Wallet session missing. Nothing was sent.'); setPhase('prepared'); return }
+    // Persist the signed bytes BEFORE any network call, bound to wallet + network + intent + revision. If this cannot be saved reliably, nothing is sent.
+    try { rec.current = await saveInflight(kv, { address, network: NET, intentId: ev.intent.id, revision: prep.revision, signed, signature: firstSignature(signed), state: 'signed' }) } catch (e: any) { setError(`Could not save recovery information on this device (${String(e?.message ?? e)}). Nothing was sent. Free some storage and try again.`); setPhase('prepared'); return }
+    signedRef.current = { intentId: ev.intent.id, revision: prep.revision, signed, address }
+    try { await submitSigned(ev.intent.id, prep.revision, signed) } catch (e: any) { setError(String(e?.message ?? e)); setPhase('failed') }
   }, [prep, ev, wallet, submitSigned])
 
   /** After a timeout / app restart: never re-prepare, never re-sign — only read the chain-verified status (or retry the same signed bytes). */
   const checkStatus = useCallback(async () => {
-    const s = signedRef.current
-    if (s) { setError(null); try { await submitSigned(s.intentId, s.revision, s.signed) } catch (e: any) { setError(String(e?.message ?? e)); setPhase('unconfirmed') } return }
-    const inf = await loadInflight(); const id = inf?.intentId ?? ev?.intent?.id
+    if (!address) return
+    const sr = signedRef.current
+    if (sr && sr.address === address) { setError(null); await submitSigned(sr.intentId, sr.revision, sr.signed).catch((e: any) => { setError(String(e?.message ?? e)); setPhase('unconfirmed') }); return }
+    const inf = rec.current ?? (await loadInflight(kv, NET, address)); const id = inf?.intentId ?? ev?.intent?.id
     if (!id) return
-    setError(null); await poll(id, 10)
-  }, [ev, poll, submitSigned])
+    rec.current = inf; setError(null); await poll(id, 10)
+  }, [ev, poll, submitSigned, address])
 
-  // App restart / return from background: resume an unfinished submission. Same signed bytes → server is idempotent (never a second send).
+  // App restart / return from background / wallet change: resume ONLY the record bound to the connected wallet and network. Same signed bytes → server is idempotent.
   useEffect(() => { (async () => {
-    const inf = await loadInflight(); if (!inf) return
+    if (!address) return
+    const other = await foreignUnresolved(kv, NET, address)
+    const inf = await loadInflight(kv, NET, address)
+    if (!inf) { if (other.length) setError(`An unfinished transaction from another wallet (${other[0]!.address.slice(0, 4)}…${other[0]!.address.slice(-4)}) is saved on this device. Reconnect that wallet to resolve it before repeating the action.`); return }
+    rec.current = inf
     setEv((v: any) => v ?? { intent: { id: inf.intentId }, decision: { status: 'eligible', reasons: [] }, resumed: true })
-    if (inf.signature) setResult({ signature: inf.signature, status: 'submitted' })
-    if (inf.signed && inf.revision !== undefined) { signedRef.current = { intentId: inf.intentId, revision: inf.revision, signed: inf.signed }; await submitSigned(inf.intentId, inf.revision, inf.signed).catch(() => setPhase('unconfirmed')); return }
+    if (inf.signature) setResult({ signature: inf.signature, status: inf.state })
+    if (inf.state === 'signed' && inf.signed) { signedRef.current = { intentId: inf.intentId, revision: inf.revision, signed: inf.signed, address }; await submitSigned(inf.intentId, inf.revision, inf.signed).catch(() => setPhase('unconfirmed')); return }
+    if (inf.state === 'exception') { setError(inf.note ?? 'A previous transaction was confirmed but did not match what you approved. Review it in your wallet history, then dismiss.'); setPhase('failed'); return }
     await poll(inf.intentId, 10).catch(() => {})
-  })() }, [poll, submitSigned])
+  })() }, [address, poll, submitSigned])
 
-  const reset = useCallback(() => { setPhase('idle'); setEv(null); setPrep(null); setResult(null); setError(null); setAck({}); setChanges([]); signedRef.current = null; oneShot.current = null; void saveInflight(null) }, [])
+  /** UI reset. Never discards an unresolved recovery record; an exception is dismissed only by the explicit "Start over" press. */
+  const reset = useCallback((explicit?: boolean) => {
+    const cur = rec.current
+    if (cur && (cur.state === 'signed' || cur.state === 'submitted' || cur.state === 'unverified')) return // unresolved: the screen keeps showing it until chain evidence resolves it
+    setPhase('idle'); setEv(null); setPrep(null); setResult(null); setError(null); setAck({}); setChanges([]); signedRef.current = null; oneShot.current = null
+    const r = rec.current
+    if (r && explicit === true && r.state === 'exception') void clearIfTerminal(kv, { ...r, state: 'failed' })
+    else if (r) void clearIfTerminal(kv, r)
+    if (!r || !(r.state === 'signed' || r.state === 'submitted' || r.state === 'unverified')) rec.current = null
+  }, [])
   return { phase, error, ev, prep, result, ack, setAck, softFails, allAcked, changes, start, startPrepared, prepare, signAndSubmit, checkStatus, reset }
 }
 
@@ -220,7 +240,7 @@ export function FlowPanel({ flow }: { flow: ReturnType<typeof useProtectedFlow> 
           {IS_JUDGE ? <T small muted>Devnet judge build: test assets only.</T> : null}
         </Card>
       ) : null}
-      {phase === 'done' || phase === 'failed' || phase === 'unconfirmed' ? <Btn kind="ghost" title="Start over" onPress={flow.reset} /> : null}
+      {phase === 'done' || phase === 'failed' ? <Btn kind="ghost" title={flow.result?.deviation || flow.error?.includes('NOT verified') ? 'Dismiss and start over' : 'Start over'} onPress={() => flow.reset(true)} /> : null}
     </View>
   )
 }
