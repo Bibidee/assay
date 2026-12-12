@@ -118,7 +118,7 @@ export async function publicReceipt(env: Env, signature: string) {
   let r = await env.DB.prepare('SELECT network,signature,slot,finality,settlement FROM public_receipts WHERE signature=? AND network=?').bind(signature, network(env)).first<any>();
   if (!r) r = await backfillLegacyReceipt(env, signature);
   if (!r) throw new HttpError(404, 'NOT_FOUND', 'No public receipt');
-  const pr = await env.DB.prepare("SELECT ref_currency,ref_amount,units,fx_rate,fx_source,fx_observed_at,fx_note FROM payment_requests WHERE network=? AND paid_signature=? AND status='paid'").bind(network(env), signature).first<any>().catch(() => null);
+  let pr: any = null; try { pr = await env.DB.prepare("SELECT ref_currency,ref_amount,units,fx_rate,fx_source,fx_observed_at,fx_note FROM payment_requests WHERE network=? AND paid_signature=? AND status='paid'").bind(network(env), signature).first<any>(); } catch { /* receipt still served without fiat context */ }
   return { fiat: pr?.ref_currency ? fiatView(pr) : undefined, network: r.network, signature: r.signature, slot: r.slot, finality: r.finality, deltas: JSON.parse(r.settlement), explorer: explorerUrl(r.network, r.signature), note: r.network === 'fork' ? 'Settled on a local fork (Surfpool). Not a mainnet transaction; no public explorer entry exists.' : 'Verified from chain data' };
 }
 
