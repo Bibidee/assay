@@ -17,3 +17,12 @@ Status: **not submitted, not approved.** Nothing here claims publication.
 
 ## Config to add once identity exists
 `config.yaml` for `@solana-mobile/dapp-store-cli` with publisher, app (android_package `app.assay.seeker`) and release blocks; `dapp-store validate` then `create release` then `submit` only after the owner authorizes.
+
+## Verification status (2026-12-12)
+The official docs host (docs.solanamobile.com) is not reachable from the build environment, so **current requirements, CLI version and asset sizes were NOT re-verified**; the sizes above come from earlier knowledge and must be checked against the official docs before submission (`@solana-mobile/dapp-store-cli`, `validate`).
+
+## Third-party publisher implications
+If anyone other than the owner publishes ASSAY: the publisher wallet controls the listing and release NFTs, so it controls updates; the APK must be signed by the app signing key and updates must carry the same certificate. Never hand over `release.keystore`, its passwords or publisher credentials; give a publisher only the signed APK and metadata. Prefer publishing from the owner's own wallet.
+
+## Publisher-controlled actions remaining
+Publisher wallet and funding, publisher account, real device screenshots, hosted privacy/terms URLs, support contact, `config.yaml` with owner identity, `validate`, `create release`, `submit`.

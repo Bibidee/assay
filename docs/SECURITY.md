@@ -19,3 +19,10 @@
 **Amounts**: BigInt/fixed-point end to end (shared engine on server and device). The mobile app has no floating-point money conversions (`assay/amount.ts`).
 
 **Secrets**: never in Git, APKs, logs or evidence; `scripts/secret-scan.mjs` runs in CI and over unpacked APKs before release. Release keystores are outside the repository; CI has no signing material.
+
+## Durable guards (2026-12-12)
+- Earn: one unresolved attempt per wallet+network, enforced by a unique index (`attempts`, migration 0006). Time never releases it; only chain evidence (failed status, confirmed/finalized result, or block height beyond the persisted blockhash lifetime) does. Confirmed-but-mismatched attempts are never retryable.
+- Merchant requests are rechecked atomically at submit (recipient, network, asset, amount, reference, expiry, status). Extra verified payments are recorded as `DUPLICATE_PAYMENT` exceptions; externally settled payments are preserved.
+- Simulations assert exact recipient settlement, min output, max input, share movements, fees, rent and protected pre-existing balances; missing evidence fails closed. Wallet-modified bytes get the same assertions before broadcast.
+- Public receipts come from a filtered `public_receipts` projection (recipient settlement only; no payer data).
+- Mobile: a recovery record bound to wallet, network, intent and revision is saved before any network call and cleared only on a terminal verified/failed result.

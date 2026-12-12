@@ -34,3 +34,6 @@ The TALLY repository (`Bibidee/tally`, reviewed at `dfc47dfed16e1809efe1f99f0e0a
 
 ## What this does not prove
 Fork and simulation results are not mainnet confirmations. No physical-wallet (Phantom/Solflare/Seed Vault) signing has been observed by this project, so acceptance of *real* wallet-added guards is validated against synthetic layouts built from the SDK, not captured traffic. Capture one real signed message during device testing (docs/DEVICE_TESTING.md) and add it as a fixture.
+
+## Update 2026-12-12
+Reconciliation now requires derived fee bounds (signature + priority fee from the executed message, 1% rounding slack), rejects owner token movements outside the reviewed mints, caps SOL debits, and requires an authoritative verified verdict for Activity, round-ups and summaries. Confirmation, finality and verification remain separate states. Simulation account state is decoded from base64 token layout when an RPC ignores jsonParsed.
