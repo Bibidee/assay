@@ -6,6 +6,7 @@ import { clients, usageRecorder } from './services.js';
 import { HttpError, body, isAddress, json, now, rid } from './util.js';
 import * as market from './market.js';
 import * as intel from './intel.js';
+import { seekerInfo } from './seeker.js';
 import * as wintel from './wallet-intel.js';
 import * as groups from './groups.js';
 import * as intents from './intents.js';
@@ -61,6 +62,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (m === 'GET' && p.startsWith('/v1/market/tokens/')) return done(json(await market.inspect(env, c, p.split('/')[4]!, url.searchParams.get('amount') ?? undefined)));
   if (m === 'GET' && p === '/v1/market/rwa') return done(json(await market.rwa(env, c)));
   if (m === 'GET' && p.startsWith('/v1/market/rwa/issuers/')) return done(json(await market.rwaIssuerSolana(c, decodeURIComponent(p.split('/')[5]!))));
+  if (m === 'GET' && p.startsWith('/v1/seeker/')) return done(json(await seekerInfo(env, p.split('/')[3]!)));
   if (m === 'GET' && p.startsWith('/v1/wallet/') && p.endsWith('/activity')) return done(json(await wintel.activity(env, c, p.split('/')[3]!, Math.min(Math.max(Number(url.searchParams.get('page') ?? 1) || 1, 1), 5))));
   if (m === 'GET' && p.startsWith('/v1/wallet/') && p.endsWith('/insights')) { const w: any = await market.wallet(env, c, p.split('/')[3]!); return done(json({ address: w.address, valuation: w.valuation, ...(await wintel.insights(env, c, w.holdings.map((h: any) => ({ mint: h.mint, valueUsd: h.valueUsd })), w.solValueUsd)) })); }
   if (m === 'GET' && p.startsWith('/v1/wallet/')) return done(json(await market.wallet(env, c, p.split('/')[3]!)));
