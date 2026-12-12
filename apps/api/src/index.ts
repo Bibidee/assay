@@ -5,6 +5,7 @@ import { authenticate, challenge, logout, rateLimit, refresh, verify, siwsChalle
 import { clients, usageRecorder } from './services.js';
 import { HttpError, body, isAddress, json, now, rid } from './util.js';
 import * as market from './market.js';
+import * as intel from './intel.js';
 import * as groups from './groups.js';
 import * as intents from './intents.js';
 import * as requests from './requests.js';
@@ -54,6 +55,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   // ---- public market reads ----
   if (m === 'GET' && p === '/v1/market/discover') return done(json(await market.discover(c, url.searchParams.get('kind') ?? 'trending', Math.min(Math.max(Number(url.searchParams.get('page') ?? 1), 1), 5))));
   if (m === 'GET' && p === '/v1/market/search') return done(json(await market.search(c, (url.searchParams.get('q') ?? '').trim())));
+  if (m === 'GET' && p.startsWith('/v1/market/intel/')) return done(json(await intel.intel(env, c, p.split('/')[4]!)));
+  if (m === 'GET' && p.startsWith('/v1/market/chart/')) return done(json(await intel.chart(env, c, p.split('/')[4]!, url.searchParams.get('range') ?? '24h')));
   if (m === 'GET' && p.startsWith('/v1/market/tokens/')) return done(json(await market.inspect(env, c, p.split('/')[4]!, url.searchParams.get('amount') ?? undefined)));
   if (m === 'GET' && p === '/v1/market/rwa') return done(json(await market.rwa(env, c)));
   if (m === 'GET' && p.startsWith('/v1/market/rwa/issuers/')) return done(json(await market.rwaIssuerSolana(c, decodeURIComponent(p.split('/')[5]!))));

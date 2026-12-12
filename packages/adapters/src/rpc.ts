@@ -43,6 +43,18 @@ export class Rpc {
     return { mint, tokenProgram: v.owner, decimals: info.decimals, mintAuthority: info.mintAuthority ?? null, freezeAuthority: info.freezeAuthority ?? null, extensions: ((info.extensions ?? []) as Obj[]).map((e) => e.extension as string), fetchedAtMs: this.now() };
   }
 
+  /** Independent holding of `owner` in `mint` as a percentage of supply, read straight from chain. null = could not be determined. */
+  async holdingPct(owner: string, mint: string): Promise<{ raw: bigint; supply: bigint; pct: number; decimals: number } | null> {
+    const [m, a] = await Promise.all([
+      this.call<{ value: Obj | null }>('getAccountInfo', [mint, { encoding: 'jsonParsed', commitment: 'confirmed' }]),
+      this.call<{ value: Obj[] }>('getTokenAccountsByOwner', [owner, { mint }, { encoding: 'jsonParsed', commitment: 'confirmed' }]),
+    ]);
+    const info = m.value?.data?.parsed?.info; if (m.value?.data?.parsed?.type !== 'mint' || info?.supply == null) return null;
+    const supply = BigInt(info.supply); if (supply <= 0n) return null;
+    let raw = 0n; for (const x of a.value ?? []) { const i = x.account?.data?.parsed?.info; if (i?.mint === mint && i?.owner === owner) raw += BigInt(i.tokenAmount.amount); }
+    return { raw, supply, pct: Number((raw * 10_000_000n) / supply) / 100_000, decimals: Number(info.decimals ?? 0) };
+  }
+
   async tokenBalances(owner: string): Promise<Array<{ mint: string; tokenProgram: string; account: string; amount: string; decimals: number }>> {
     const out: Array<{ mint: string; tokenProgram: string; account: string; amount: string; decimals: number }> = [];
     for (const program of ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb']) {

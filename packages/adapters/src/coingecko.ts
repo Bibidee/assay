@@ -84,6 +84,31 @@ export class CoinGecko {
     return { info, security, holders, meta };
   }
 
+  async topHoldersN(mint: string, count = 20) {
+    const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/tokens/${mint}/top_holders?holders=${Math.min(Math.max(count, 1), 50)}`);
+    const hs: Obj[] = data?.data?.attributes?.holders ?? [];
+    return { holders: hs.map((h) => ({ rank: Number(h.rank), address: String(h.address), pctBps: Math.round(Number(h.percentage) * 100), label: (h.label ?? null) as string | null, valueUsd: h.value != null ? Number(h.value) : null })), sourceTime: data?.data?.attributes?.last_updated_at as string | undefined, meta };
+  }
+  /** Provider-reported developer attribution from the token info endpoint (absent when CoinGecko has none). */
+  async tokenDeveloper(mint: string) {
+    const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/tokens/${mint}/info`);
+    const a = data?.data?.attributes ?? {};
+    return { developerAddress: (a.developer_address ?? null) as string | null, developerPct: a.developer_holding_percentage != null && a.developer_holding_percentage !== '' ? Number(a.developer_holding_percentage) : null, meta };
+  }
+  async tokenTrades(mint: string) {
+    const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/tokens/${mint}/trades`);
+    return { trades: normalizeTrades(data), meta };
+  }
+  async walletTrades(address: string, page = 1) {
+    const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/wallets/${address}/trades?page=${page}`);
+    return { trades: normalizeTrades(data), meta };
+  }
+  async walletTransfers(address: string, page = 1) {
+    const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/wallets/${address}/transfers?page=${page}`);
+    const rows: Obj[] = data?.data ?? [];
+    return { transfers: rows.map((r) => r.attributes ?? {}).filter((a) => a.tx_hash).map((a) => ({ txHash: String(a.tx_hash), direction: String(a.direction), tokenAddress: String(a.token_address), amount: String(a.amount ?? ''), blockTime: String(a.block_timestamp ?? ''), usd: a.volume_in_usd != null ? Number(a.volume_in_usd) : null })), meta };
+  }
+
   async topHolders(mint: string): Promise<{ holders?: HolderObservation; list: Array<{ rank: number; address: string; pctBps: number; label: string | null }>; meta: CallMeta }> {
     const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/tokens/${mint}/top_holders`);
     const hs: Obj[] = data?.data?.attributes?.holders ?? [];
@@ -93,8 +118,8 @@ export class CoinGecko {
     return { list, meta, holders: { kind: 'holders', mint, source: 'coingecko', endpoint: '/onchain/networks/solana/tokens/{address}/top_holders', sourceTime: data?.data?.attributes?.last_updated_at, fetchedAtMs: meta.fetchedAtMs, expiresAtMs: meta.fetchedAtMs + (this.cfg.holderTtlMs ?? 900_000), coverage: list.length >= 10 ? 'full' : 'partial', top10PctBps: top10, topHolderPctBps: list[0]!.pctBps } };
   }
 
-  async ohlcv(pool: string, timeframe: 'day' | 'hour' | 'minute', limit = 100) {
-    const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/pools/${pool}/ohlcv/${timeframe}?limit=${limit}`);
+  async ohlcv(pool: string, timeframe: 'day' | 'hour' | 'minute', limit = 100, aggregate = 1) {
+    const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/pools/${pool}/ohlcv/${timeframe}?limit=${limit}&aggregate=${aggregate}&currency=usd`);
     const rows: number[][] = data?.data?.attributes?.ohlcv_list ?? [];
     return { candles: rows.map(([t, o, h, l, c, v]) => ({ t: t!, o: o!, h: h!, l: l!, c: c!, v: v! })).sort((a, b) => a.t - b.t), meta };
   }
@@ -176,3 +201,15 @@ export function rwaSolanaTokens(issuer: Obj): Array<{ coingeckoId: string; symbo
 }
 
 export { E18 };
+
+export interface TradeRow { txHash: string; kind: string; poolAddress: string | null; blockTime: string; fromToken: string; toToken: string; fromAmount: string; toAmount: string; volumeUsd: number | null; txFrom: string | null }
+export function normalizeTrades(data: any): TradeRow[] {
+  const rows: any[] = Array.isArray(data?.data) ? data.data : [];
+  const out: TradeRow[] = [];
+  for (const r of rows) {
+    const a = r?.attributes; if (!a || typeof a.tx_hash !== 'string' || typeof a.block_timestamp !== 'string') continue; // malformed rows are dropped, never guessed
+    const v = a.volume_in_usd != null ? Number(a.volume_in_usd) : NaN;
+    out.push({ txHash: a.tx_hash, kind: String(a.kind ?? ''), poolAddress: a.pool_address ?? null, blockTime: a.block_timestamp, fromToken: String(a.from_token_address ?? ''), toToken: String(a.to_token_address ?? ''), fromAmount: String(a.from_token_amount ?? ''), toAmount: String(a.to_token_amount ?? ''), volumeUsd: Number.isFinite(v) ? v : null, txFrom: a.tx_from_address ?? null });
+  }
+  return out;
+}
