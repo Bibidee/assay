@@ -23,10 +23,16 @@ const classes: Record<string, (i: number) => Promise<unknown>> = {
   wallet_insights: () => j('GET', `/v1/wallet/${kp.publicKey.toBase58()}/insights`),
   wallet_activity: () => j('GET', `/v1/wallet/${kp.publicKey.toBase58()}/activity`),
   seeker_indicators: () => j('GET', `/v1/seeker/${kp.publicKey.toBase58()}`),
+  fx_quote: (i) => j('GET', `/v1/fx/quote?currency=${['NGN', 'USD', 'EUR', 'GBP', 'KES'][i % 5]}&amount=${100 + i}`),
+  skr_resolve: (i) => j('GET', `/v1/seeker/resolve?name=${['beeman', 'a-unregistered-test', 'seeker'][i % 3]}.skr`),
+  request_fiat_create: async (i) => { const q = await j('GET', '/v1/fx/quote?currency=KES&amount=500'); return j('POST', '/v1/requests', { mint: 'SOL', fiat: { currency: 'KES', amount: '500' }, expectUnits: q.b.settlementUnits, ttlSec: 60 }, tok); },
+  judge_test_request: () => j('POST', '/v1/judge/test-request', { sol: 0.01 }, tok),
   policies: () => j('GET', '/v1/policies', undefined, tok),
 };
 const out: any[] = [];
+const only = process.env.CLASSES?.split(',');
 for (const [name, fn] of Object.entries(classes)) {
+  if (only && !only.includes(name)) continue;
   const wait = 60 - (new Date().getUTCSeconds()) + 2; await new Promise((r) => setTimeout(r, wait * 1000));
   const start = new Date(); const lat: number[] = []; let ok = 0;
   for (let i = 0; i < N; i++) { const t = performance.now(); const r: any = await fn(i); lat.push(performance.now() - t); if (!r || r.s < 500) ok++; }
