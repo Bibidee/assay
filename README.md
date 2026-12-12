@@ -7,6 +7,35 @@ reviewable record, the **ASSAY Decision Envelope**, before your wallet is asked 
 
 Built for the CoinGecko × Superteam Long Tail "Seeker Mobile Apps" track. No custody, no custom on-chain program, no runtime AI: your keys stay in your wallet (Mobile Wallet Adapter / Seed Vault).
 
+## Submission summary (CoinGecko × Superteam Long Tail "Seeker Mobile Apps")
+**Template provenance.** The app shell started from Solana Mobile's `templates/mobile/expo-kit-wallet`, pinned at upstream commit
+[`44efac78c3391a896c84e4521917995bc7f057cf`](https://github.com/solana-mobile/templates/tree/44efac78c3391a896c84e4521917995bc7f057cf/mobile/expo-kit-wallet).
+It was **copied directly** into `apps/mobile` rather than scaffolded with `npx solana-mobile@latest create`, because the scaffolding CLI downloads its template from
+`api.github.com`, which the build sandbox's network policy blocked (HTTP 403). Local edits to the template are listed in [docs/PROVENANCE.md](docs/PROVENANCE.md).
+
+**How CoinGecko drives ASSAY.** CoinGecko is the independent evidence behind every decision, not a price ticker. Prices, pool liquidity, volume, buy/sell counts, holder
+concentration, security fields and RWA issuer mappings feed the deterministic decision engine; the ablation in `evidence/coingecko/` shows the decision changes for 12 of 30
+real mints without it. v0.1.2 adds, on the token inspection screen: top-20 holders with recognised-pool adjustment, CoinGecko-attributed developer exposure verified against Solana RPC,
+recent developer sales from CoinGecko trade data, deterministic movement context, an OHLCV price chart, and, on the wallet screen, CoinGecko wallet trades/transfers kept separate from
+ASSAY-verified activity. All of it carries provenance and freshness; unknown is never shown as zero or safe. Attribution: "Data provided by CoinGecko".
+
+**How Solana Mobile and native capabilities are used.** Mobile Wallet Adapter (authorize + Sign-In-With-Solana in one wallet interaction, with a fallback), the user's wallet/Seed Vault for
+all signing (no custody), Seeker Genesis Token and primary `.skr` name indicators via the official `@solana-mobile/skr-genesis-token` and `@solana-mobile/skr-domain` libraries (on-chain wallet facts;
+not proof of a physical Seeker), camera QR scanning (payment requests and token-address QR codes), NFC payment tags, push alerts, and a home-screen widget.
+
+**Setup.** `cp .env.example` is a template of placeholders only (never commit real values). Local API: put provider keys in `apps/api/.dev.vars`, then `npm ci && npm run typecheck && npx vitest run`.
+Mobile: `cd apps/mobile && npm ci --legacy-peer-deps && npx expo prebuild -p android && cd android && ./gradlew assembleRelease` (JDK 17, Android SDK 35+, see [docs/PROVENANCE.md](docs/PROVENANCE.md)).
+
+**Try it free (judge APK, devnet).** Install `assay-judge-0.1.2.apk`, set your wallet to **devnet**, fund it with free devnet SOL from the official Solana devnet faucet
+(the owner should confirm the current faucet URL; it could not be verified from the build environment), connect, inspect any token (real CoinGecko data), create and pay a SOL request. Details: [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md).
+
+**Releases.** Nothing is published yet. Release links will appear at https://github.com/Bibidee/assay/releases once the owner publishes `v0.1.2`; until then the signed APK hashes below are the
+only release claim. dApp Store assets and configuration are prepared in [docs/DAPP_STORE.md](docs/DAPP_STORE.md); publication is an owner action and is **not** claimed.
+
+**Reproducible evidence.** Tests: `npx vitest run`. Fork end-to-end: see "Develop". CoinGecko ablation: `evidence/coingecko/`. Reference review: [docs/NETROVERT_REVIEW.md](docs/NETROVERT_REVIEW.md).
+Evidence is labelled by environment (unit / Surfpool fork / devnet / mainnet simulation / emulator / physical device) in [EVIDENCE.md](EVIDENCE.md). No genuine device screenshots are included yet; the UI previews in
+`evidence/ui-preview` are fixtures, not device captures.
+
 ## What it does
 | Flow | How it is protected |
 |---|---|

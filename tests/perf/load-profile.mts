@@ -18,6 +18,11 @@ const classes: Record<string, (i: number) => Promise<unknown>> = {
   inspect_token: (i) => j('GET', `/v1/market/tokens/${mints[i % mints.length]}`),
   wallet_view: () => j('GET', `/v1/wallet/${kp.publicKey.toBase58()}`),
   intent_swap_evaluate: (i) => j('POST', '/v1/intents', { operation: 'swap', inputMint: USDC, outputMint: mints[i % mints.length], amountUnits: '25000000' }, tok),
+  market_intel: (i) => j('GET', `/v1/market/intel/${mints[i % mints.length]}`),
+  market_chart: (i) => j('GET', `/v1/market/chart/${mints[i % mints.length]}?range=${['1h', '24h', '7d', '30d'][i % 4]}`),
+  wallet_insights: () => j('GET', `/v1/wallet/${kp.publicKey.toBase58()}/insights`),
+  wallet_activity: () => j('GET', `/v1/wallet/${kp.publicKey.toBase58()}/activity`),
+  seeker_indicators: () => j('GET', `/v1/seeker/${kp.publicKey.toBase58()}`),
   policies: () => j('GET', '/v1/policies', undefined, tok),
 };
 const out: any[] = [];
