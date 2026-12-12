@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import Svg, { Polyline, Line } from 'react-native-svg'
 import { get } from '@/assay/api'
-import { Card, Notice, Pill, SectionTitle, Segmented, Skeleton, T, short } from '@/assay/ui'
+import { Btn, Card, Notice, Pill, SectionTitle, Segmented, Skeleton, T, short } from '@/assay/ui'
 import { useColors } from '@/assay/theme'
 
 type Range = '1h' | '24h' | '7d' | '30d'
@@ -125,6 +125,76 @@ export function TokenIntel({ mint }: { mint: string }) {
         </>
       ) : null}
       {d.gaps?.length ? <T small muted>Not loaded: {d.gaps.join(', ')}. Shown as unknown, never as zero.</T> : null}
+    </>
+  )
+}
+
+const CAT: Record<string, { label: string; tone: 'ok' | 'muted' }> = {
+  'assay-verified': { label: 'ASSAY-verified', tone: 'ok' },
+  'indexed-swap': { label: 'Indexed swap', tone: 'muted' },
+  'indexed-transfer': { label: 'Indexed transfer', tone: 'muted' },
+}
+const SOL = 'So11111111111111111111111111111111111111112'
+
+/** Portfolio observations + paginated activity. Lazy: nothing loads until the wallet screen has rendered; activity loads on request. */
+export function WalletIntel({ address, onToken }: { address: string; onToken: (mint: string) => void }) {
+  const [ins, setIns] = useState<any>(null)
+  const [act, setAct] = useState<{ rows: any[]; page: number; status: string; note?: string; gaps?: string[] } | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    get(`/v1/wallet/${address}/insights`).then((x) => live && setIns(x)).catch(() => live && setIns({ status: 'unavailable' }))
+    return () => { live = false }
+  }, [address])
+  const load = async (page: number) => {
+    setBusy(true)
+    try {
+      const r = await get(`/v1/wallet/${address}/activity?page=${page}`)
+      setAct((p) => ({ rows: page === 1 ? r.rows : [...(p?.rows ?? []), ...r.rows], page, status: r.status, note: r.note, gaps: r.gaps }))
+    } catch {
+      setAct((p) => ({ rows: p?.rows ?? [], page, status: 'unavailable', note: 'Activity could not be loaded.' }))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <SectionTitle>Observations</SectionTitle>
+      <Card>
+        {!ins ? <Skeleton h={14} /> : ins.status === 'ok' ? (
+          <>
+            <T bold>{ins.complete ? `Known market value $${Number(ins.totalKnownUsd).toLocaleString()}` : `At least $${Number(ins.totalKnownUsd).toLocaleString()} (lower bound)`}</T>
+            <T small muted>{ins.pricedCount} priced holding(s){ins.unpricedCount ? `, ${ins.unpricedCount} without a CoinGecko price (not counted as zero)` : ''}.</T>
+            {ins.insights.length ? ins.insights.map((i: any) => (
+              <View key={i.id + (i.mint ?? '')} style={{ paddingVertical: 2, gap: 1 }}>
+                <T small>{i.text}</T>
+                <T small muted>{i.basis}</T>
+                {i.mint && i.mint !== SOL ? <Btn title="Inspect token" kind="ghost" small onPress={() => onToken(i.mint)} /> : null}
+              </View>
+            )) : <T small muted>No concentration or liquidity observations from the available data.</T>}
+          </>
+        ) : <T small muted>{ins.note ?? 'Observations are unavailable right now.'}</T>}
+      </Card>
+      <SectionTitle>Activity</SectionTitle>
+      <Card>
+        {!act ? <Btn title="Load recent activity" kind="secondary" onPress={() => load(1)} busy={busy} /> : (
+          <>
+            {act.rows.length === 0 ? <T small muted>{act.status === 'unavailable' ? 'Activity is unavailable right now.' : 'No indexed activity found.'}</T> : null}
+            {act.rows.map((r) => (
+              <View key={r.signature} style={{ paddingVertical: 3, gap: 1 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <T small bold>{r.summary}</T>
+                  <Pill label={CAT[r.category]?.label ?? r.category} tone={CAT[r.category]?.tone ?? 'muted'} />
+                </View>
+                <T small muted>{short(r.signature, 6)} · {ago(r.time)}{r.usd != null ? ` · ~$${Number(r.usd).toFixed(2)}` : ''}</T>
+              </View>
+            ))}
+            {act.gaps?.length ? <T small muted>Not loaded: {act.gaps.join(', ')}.</T> : null}
+            <T small muted>{act.note}</T>
+            {act.page < 5 && act.status !== 'unavailable' ? <Btn title="Load more" kind="ghost" small onPress={() => load(act.page + 1)} busy={busy} /> : null}
+          </>
+        )}
+      </Card>
     </>
   )
 }
