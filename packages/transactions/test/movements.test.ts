@@ -65,3 +65,14 @@ describe('regression: actual asset movements, not confirmation alone', () => {
     expect(vm(i, eff, rec([d(USDC, -10_000_000n)], {}), U)).toContain('could not be determined');
   });
 });
+
+import { readState } from '../src/simulate.js';
+describe('readState tolerates RPCs that ignore jsonParsed', () => {
+  it('decodes the SPL token amount from base64 account data', async () => {
+    const raw = new Uint8Array(165); let v = 123456789n; for (let i = 64; i < 72; i++) { raw[i] = Number(v & 0xffn); v >>= 8n; }
+    const b64 = btoa(String.fromCharCode(...raw));
+    const rpc = { call: async () => ({ value: [{ lamports: 2039280, owner: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', data: [b64, 'base64'] }] }) } as any;
+    const s = await readState(rpc, [{ label: 'a', address: 'x' }]);
+    expect(s.a!.tokenAmount).toBe(123456789n);
+  });
+});

@@ -2,6 +2,18 @@ import { Rpc } from '@assay/adapters';
 
 type Obj = Record<string, any>;
 
+/** Some RPCs ignore jsonParsed for simulated accounts and return base64. Decode the canonical SPL token account layout (amount at 64..72) so evidence is never silently dropped. */
+function tokenAmountOf(a: Obj): bigint | undefined {
+  const info = a.data?.parsed?.info;
+  if (info?.tokenAmount?.amount != null) return BigInt(info.tokenAmount.amount);
+  const d = a.data;
+  if (Array.isArray(d) && typeof d[0] === 'string' && d[1] === 'base64' && (a.owner === 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' || a.owner === 'TokenzQdBNbLqP5VEhdkAS6EUFBbwNW5fvrn5uu3rWw') && a.space !== 0) {
+    const raw = Uint8Array.from(atob(d[0]), (c) => c.charCodeAt(0));
+    if (raw.length >= 165) { let v = 0n; for (let i = 71; i >= 64; i--) v = (v << 8n) | BigInt(raw[i]!); return v; }
+  }
+  return undefined;
+}
+
 export interface AccountWatch { label: string; address: string }
 export interface SimResult { ok: boolean; err: unknown; logs: string[]; unitsConsumed: number; accounts: Record<string, { lamports: bigint; tokenAmount?: bigint; owner?: string; mint?: string }>; }
 
@@ -14,7 +26,7 @@ export async function simulate(rpc: Rpc, wireBase64: string, watch: AccountWatch
     if (!a) return;
     const parsed = a.data?.parsed;
     const info = parsed?.info;
-    accounts[watch[i]!.label] = { lamports: BigInt(a.lamports), tokenAmount: info?.tokenAmount?.amount != null ? BigInt(info.tokenAmount.amount) : undefined, owner: info?.owner, mint: info?.mint };
+    accounts[watch[i]!.label] = { lamports: BigInt(a.lamports), tokenAmount: tokenAmountOf(a), owner: info?.owner, mint: info?.mint };
   });
   return { ok: v.err == null, err: v.err, logs: v.logs ?? [], unitsConsumed: v.unitsConsumed ?? 0, accounts };
 }
@@ -26,7 +38,7 @@ export async function readState(rpc: Rpc, watch: AccountWatch[]): Promise<SimRes
   r.value.forEach((a, i) => {
     if (!a) return;
     const info = a.data?.parsed?.info;
-    out[watch[i]!.label] = { lamports: BigInt(a.lamports), tokenAmount: info?.tokenAmount?.amount != null ? BigInt(info.tokenAmount.amount) : undefined, owner: info?.owner, mint: info?.mint };
+    out[watch[i]!.label] = { lamports: BigInt(a.lamports), tokenAmount: tokenAmountOf(a), owner: info?.owner, mint: info?.mint };
   });
   return out;
 }
