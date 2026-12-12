@@ -3,6 +3,7 @@
 Status: **not submitted, not approved.** Nothing here claims publication.
 
 ## Ready
+- v0.1.2 draft assets in `store/`: `listing.md` (descriptions), `assets/icon-512.png`, `assets/banner-1200x600.png` (generated from the app icon; the owner may replace), `config.template.yaml` (identity fields are placeholders; layout unverified because the official docs host is blocked here). No screenshots: genuine device captures are an owner action.
 - Signed production APK pipeline (`apps/mobile/plugins/withReleaseSigning.js`, keystore outside Git), package `app.assay.seeker`.
 - Privacy policy (docs/PRIVACY.md) and terms (docs/TERMS.md): drafts needing owner legal name/contact; must be hosted at public URLs.
 - No custom on-chain program; no custody; no analytics SDK.
