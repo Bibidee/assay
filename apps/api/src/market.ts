@@ -65,6 +65,13 @@ export async function rwaIssuerSolana(c: Cl, issuerId: string) {
   return { issuer: { id: r.issuer.id, name: r.issuer.name, marketCap: r.issuer.market_cap }, solanaTokens: tokens.slice(0, 200), count: tokens.length, attribution };
 }
 
+/** Why the reference value is (not) available. Unknown is never presented as zero. */
+export function valuationOf(net: string, priced: boolean, emptyWallet: boolean): { state: 'priced' | 'empty' | 'no-market-devnet' | 'provider-unavailable'; reason: string } {
+  if (net !== 'mainnet') return { state: 'no-market-devnet', reason: 'Devnet test assets have no market price, so no reference value is shown. Balances below are read directly from devnet.' };
+  if (!priced) return { state: 'provider-unavailable', reason: 'CoinGecko pricing could not be reached just now. Balances are still read from the chain; try again shortly.' };
+  if (emptyWallet) return { state: 'empty', reason: 'This wallet holds no SOL or tokens on mainnet.' };
+  return { state: 'priced', reason: 'CoinGecko reference market value.' };
+}
 export async function wallet(env: Env, c: Cl, address: string) {
   if (!isAddress(address)) throw new HttpError(400, 'BAD_ADDRESS', 'Invalid address');
   await c.rpc.assertChain();
@@ -77,6 +84,6 @@ export async function wallet(env: Env, c: Cl, address: string) {
   const holdings = toks.filter((t) => t.amount !== '0').map((t) => { const p = priced.get(t.mint); if (p?.balance_raw !== undefined && String(p.balance_raw) !== t.amount) stale = true; return { mint: t.mint, units: t.amount, decimals: t.decimals, tokenProgram: t.tokenProgram, symbol: p?.symbol, valueUsd: p ? usd(t.amount, t.decimals, p.price_usd) : null, priceUsd: p?.price_usd ?? null, valueStatus: p ? 'reference' : 'unquoted' }; });
   const solRow = priced.get('11111111111111111111111111111111'); const solValueUsd = solRow ? usd(sol.toString(), 9, solRow.price_usd) : null;
   const freshTotal = holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0) + (solValueUsd ?? 0);
-  return { address, network: network(env), solLamports: sol.toString(), holdings, referenceValueUsd: cg ? freshTotal.toFixed(2) : null, solValueUsd, providerBalanceStale: stale, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
+  return { address, network: network(env), solLamports: sol.toString(), holdings, referenceValueUsd: cg ? freshTotal.toFixed(2) : null, valuation: valuationOf(network(env), !!cg, sol === 0n && holdings.length === 0), solValueUsd, providerBalanceStale: stale, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
 }
 void evaluate; void ablate; void ({} as Intent);

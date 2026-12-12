@@ -6,6 +6,11 @@ import { useAssayFonts } from '@/assay/fonts'
 import { ShareHandler } from '@/assay/share'
 import { wirePushListeners } from '@/assay/push'
 import { useEffect } from 'react'
+import { installCrashGuard } from '@/assay/crashguard'
+
+installCrashGuard()
+
+export { AssayErrorBoundary as ErrorBoundary } from '@/assay/errorview'
 
 function Inner() {
   const c = useColors()

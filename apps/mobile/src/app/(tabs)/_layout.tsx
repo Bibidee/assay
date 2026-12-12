@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
+import { router } from 'expo-router'
 import { Tabs } from 'expo-router/js-tabs'
 import { Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -14,7 +15,7 @@ const ICONS: Record<string, [any, any]> = {
 }
 
 /** Docked tab bar: hairline top rule, gold marker over the active tab, Scan as a raised violet block. */
-function PillBar({ state, descriptors, navigation }: any) {
+function PillBar({ state, descriptors, emitter, navigateToTab }: any) {
   const c = useColors()
   const insets = useSafeAreaInsets()
   return (
@@ -24,8 +25,17 @@ function PillBar({ state, descriptors, navigation }: any) {
         const title = descriptors[route.key].options.title ?? route.name
         const [on, off] = ICONS[route.name] ?? ['ellipse', 'ellipse-outline']
         const press = () => {
-          const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-          if (!focused && !e.defaultPrevented) navigation.navigate(route.name)
+          // expo-router 58 hands a custom tabBar {state, descriptors, emitter, navigateToTab, insets}; there is NO `navigation` prop.
+          // (Using `navigation.emit` threw "Cannot read property 'emit' of undefined" and closed the app.) Never throw from a press.
+          try {
+            const e = emitter?.emit?.({ type: 'tabPress', target: route.key, canPreventDefault: true })
+            if (!focused && !e?.defaultPrevented) {
+              if (typeof navigateToTab === 'function') navigateToTab(route.key)
+              else router.navigate(route.name === 'index' ? '/' : (`/${route.name}` as any))
+            }
+          } catch {
+            if (!focused) router.navigate(route.name === 'index' ? '/' : (`/${route.name}` as any))
+          }
         }
         if (route.name === 'scan')
           return (
@@ -47,6 +57,8 @@ function PillBar({ state, descriptors, navigation }: any) {
     </View>
   )
 }
+
+export { AssayErrorBoundary as ErrorBoundary } from '@/assay/errorview'
 
 export default function TabsLayout() {
   const c = useColors()

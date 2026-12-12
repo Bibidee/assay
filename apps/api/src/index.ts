@@ -1,3 +1,4 @@
+import { assetLinks, iconResponse } from './identity.js';
 import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import { authenticate, challenge, logout, rateLimit, refresh, verify } from './auth.js';
@@ -39,6 +40,8 @@ export default {
 async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
   const p = url.pathname.replace(/\/+$/, ''); const m = req.method;
   const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
+  if (m === 'GET' && p === '/.well-known/assetlinks.json') return new Response(JSON.stringify(assetLinks()), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } });
+  if (m === 'GET' && (p === '/icon.png' || p === '/favicon.ico')) return iconResponse();
   if (p === '/v1/health') {
     const day = new Date().toISOString().slice(0, 10);
     const usage = (await env.DB.prepare('SELECT provider,calls,errors FROM provider_usage WHERE day=?').bind(day).all()).results;
@@ -61,7 +64,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (m === 'GET' && p.startsWith('/v1/receipts/')) return json(await requests.publicReceipt(env, p.split('/')[3]!));
 
   // ---- auth ----
-  if (m === 'POST' && p === '/v1/auth/challenge') { const b = await body(req); await rateLimit(env, `ch:${ip}`, 20); return json(await challenge(env, b.address)); }
+  if (m === 'POST' && p === '/v1/auth/challenge') { const b = await body(req); await rateLimit(env, `ch:${ip}`, 20); return json(await challenge(env, b.address, url.host)); }
   if (m === 'POST' && p === '/v1/auth/verify') return json(await verify(env, await body(req)));
   if (m === 'POST' && p === '/v1/auth/refresh') return json(await refresh(env, (await body(req)).refreshToken));
   const s = await authenticate(env, req);

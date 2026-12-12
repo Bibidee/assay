@@ -16,7 +16,7 @@ async function signToken(env: Env, s: Session): Promise<string> {
   return `${p}.${b64url(sig)}`;
 }
 
-export async function challenge(env: Env, address: unknown, origin = 'assay.app') {
+export async function challenge(env: Env, address: unknown, origin = 'assay-api.assay-seeker.workers.dev') {
   if (!isAddress(address)) throw new HttpError(400, 'BAD_ADDRESS', 'Invalid Solana address');
   const nonce = randomHex(16); const issued = now(); const expires = issued + CHALLENGE_TTL;
   const message = `ASSAY sign-in\nDomain: ${origin}\nAddress: ${address}\nNetwork: ${network(env)}\nPurpose: authenticate to ASSAY. This does not authorize any transaction.\nNonce: ${nonce}\nIssued: ${new Date(issued).toISOString()}\nExpires: ${new Date(expires).toISOString()}`;

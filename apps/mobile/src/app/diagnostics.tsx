@@ -1,3 +1,4 @@
+import { lastJsError } from '@/assay/crashguard'
 import { useEffect, useState } from 'react'
 import { get } from '@/assay/api'
 import { APP_ENV, API_BASE, CLUSTER } from '@/assay/config'
@@ -24,6 +25,7 @@ export default function Diagnostics() {
         <Row k="Network" v={CLUSTER} />
         <Row k="API" v={API_BASE || 'not configured'} />
         <Row k="Session" v={s.status} />
+        <Row k="Last contained JS error" v={lastJsError()?.message ?? 'none'} />
       </Card>
       <SectionTitle>Backend</SectionTitle>
       {!h && !err ? <Loading /> : null}

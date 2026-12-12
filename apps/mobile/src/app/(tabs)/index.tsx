@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { get } from '@/assay/api'
 import { Geo, Hatch } from '@/assay/art'
 import { useSession } from '@/assay/session'
-import { ActionTile, Attribution, Avatar, Btn, Card, Chevron, Empty, ErrorNote, FadeIn, Hero, HRow, Icon, ListRow, Loading, MiniTile, Pill, Promo, Screen, SectionTitle, Steps, T, fmtUsd, short } from '@/assay/ui'
+import { ActionTile, Attribution, Avatar, Btn, Card, Chevron, Empty, ErrorNote, FadeIn, Hero, HRow, Icon, ListRow, Loading, MiniTile, Notice, Pill, Promo, Screen, SectionTitle, Steps, T, fmtUsd, short } from '@/assay/ui'
 import { IS_JUDGE } from '@/assay/config'
 import { space, useColors } from '@/assay/theme'
 import { formatScaled } from '@assay/decision'
@@ -44,7 +44,7 @@ export default function Home() {
     try {
       const [w, a] = await Promise.all([get(`/v1/wallet/${s.address}`), get('/v1/alerts/inbox').catch(() => ({ alerts: [] }))])
       setData(w); setInbox(a.alerts ?? [])
-      void syncWidget(w?.referenceValueUsd ? Number(w.referenceValueUsd) : null)
+      void syncWidget(w?.referenceValueUsd != null ? Number(w.referenceValueUsd) : null)
     } catch (e: any) { setErr(e.message) }
   }, [s.address])
   const tick = useRefreshTick()
@@ -79,6 +79,7 @@ export default function Home() {
             </View>
           ))}
         </View>
+        {IS_JUDGE ? <Notice tone="warn">Devnet build. Before connecting, open Phantom, then Settings, then Developer Settings, turn on Testnet Mode and select Solana Devnet. Phantom or Solflare is required; install one from the Play Store if you have none.</Notice> : <Notice>A Solana wallet such as Phantom or Solflare is required. Install one from the Play Store if you have none.</Notice>}
         <ErrorNote message={s.error} />
         <Btn title="Connect wallet" icon={<Ionicons name="wallet" size={20} color="#fff" />} onPress={s.signIn} busy={s.status === 'connecting'} />
         <T small muted style={{ textAlign: 'center' }}>You'll sign one message to sign in. It cannot move funds.</T>
@@ -86,7 +87,8 @@ export default function Home() {
       </Screen>
     )
 
-  const value = data?.referenceValueUsd ? Number(data.referenceValueUsd) : null
+  const value = data?.referenceValueUsd != null ? Number(data.referenceValueUsd) : null
+  const vstate = data?.valuation?.state
   const cw = W * 0.8
   return (
     <Screen large>
@@ -114,8 +116,8 @@ export default function Home() {
                 <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={17} color="#D6CEFF" />
               </Pressable>
             </View>
-            <Text style={{ color: '#FFFFFF', fontSize: 56, fontWeight: '700', letterSpacing: -2.2, marginTop: 2 }}>{hide ? '••••••' : value != null ? fmtUsd(value) : 'Unavailable'}</Text>
-            <Text style={{ color: '#D6CEFF', fontSize: 12, lineHeight: 17, maxWidth: '80%' }}>{data.valueNote}</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 56, fontWeight: '700', letterSpacing: -2.2, marginTop: 2 }}>{hide ? '••••••' : value != null ? fmtUsd(value) : vstate === 'no-market-devnet' ? 'No market value' : 'Unavailable'}</Text>
+            <Text style={{ color: '#D6CEFF', fontSize: 12, lineHeight: 17, maxWidth: '80%' }}>{data.valuation?.reason ?? data.valueNote}</Text>
             <View style={{ flexDirection: 'row', marginTop: space.lg, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: space.md }}>
               <HeroStat label="SOL" value={hide ? '••' : fmtUnits(data.solLamports, 9, 3)} />
               <HeroStat label="Tokens" value={String(data.holdings?.length ?? 0)} divider />

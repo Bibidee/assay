@@ -1,3 +1,5 @@
+import { explainWalletError } from './walletErrors'
+import { IS_JUDGE } from './config'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { getBase64Decoder } from '@solana/kit'
@@ -56,7 +58,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAddress(addr)
       setStatus('signed-in')
     } catch (e: any) {
-      setError(String(e?.message ?? e))
+      setError(explainWalletError(e, IS_JUDGE))
       setStatus('signed-out')
     }
   }, [wallet])
