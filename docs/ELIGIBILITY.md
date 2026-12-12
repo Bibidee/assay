@@ -6,3 +6,6 @@
 - **CoinGecko plan**: key reports plan "Other", 500 requests/min, 500,000 monthly credits. Analyst access is promotional and ends 31 December; coverage degrades after that (see OPERATIONS.md).
 - **Regional access**: no VPN or region spoofing was used or is supported.
 - **Submission window**: target 14 Dec, buffer 15 Dec; verify the listing for the exact cutoff.
+
+## Official listing review (2026-12-12)
+The listing at https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data/ could **not** be retrieved: `superteam.fun` does not resolve from the build environment (DNS failure; host not on the network allowlist). Its deadline, deliverables, judging criteria and rules are therefore **unverified by the builder**. The owner must read the listing and confirm: exact deadline, required deliverables (repository, APK, demo, screenshots), template/CoinGecko/Solana Mobile requirements and dApp Store requirements. README and store assets were prepared against the brief's description of those requirements only.
