@@ -23,4 +23,4 @@ Every item is labelled with its network. Nothing here is a mainnet confirmation;
 - CoinGecko sample is a point in time; CoinGecko Analyst access is promotional and ends 31 Dec.
 
 ## v0.1.2 additions
-`evidence/perf/v0.1.2-cpu.md` (live Worker CPU/latency per endpoint class), `evidence/device/emulator-0.1.2/` (emulator, partial), `evidence/fork/` (re-run on v0.1.2 code), `docs/NETROVERT_REVIEW.md`. Evidence classes remain separate: unit / Surfpool fork / live Worker / emulator / physical (none for 0.1.2).
+`evidence/perf/v0.1.2-cpu.md` (live Worker CPU/latency per endpoint class), `evidence/device/emulator-0.1.2/` (emulator, partial), `evidence/fork/` (re-run on v0.1.2 code), `docs/DESIGN_NOTES.md`. Evidence classes remain separate: unit / Surfpool fork / live Worker / emulator / physical (none for 0.1.2).

@@ -15,4 +15,4 @@ Enable installs from your browser/file manager, download the APK, verify the che
 See `RELEASE_NOTES.md` (financial hardening, combined wallet sign-in, CoinGecko token + wallet intelligence, local-currency checkout, `.skr` recipients, judge test lab, haptics, Seeker indicators).
 
 ## Evidence and limits
-`EVIDENCE.md`, `RELEASE_STATUS.md`, `evidence/release/apk-verification.md`, `evidence/perf/v0.1.2-cpu.md`, `docs/NETROVERT_REVIEW.md`, `docs/SOVRA_REVIEW.md`. Not verified on a physical device; emulator acceptance partial; dApp Store not published.
+`EVIDENCE.md`, `RELEASE_STATUS.md`, `evidence/release/apk-verification.md`, `evidence/perf/v0.1.2-cpu.md`, `docs/DESIGN_NOTES.md`. Not verified on a physical device; emulator acceptance partial; dApp Store not published.

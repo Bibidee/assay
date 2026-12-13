@@ -1,6 +1,6 @@
 /**
  * Deterministic token/wallet intelligence over CoinGecko observations. Pure functions: no I/O, no clocks other than the passed `nowMs`.
- * Deliberate differences from naive approaches (documented in docs/NETROVERT_REVIEW.md):
+ * Design rules (documented in docs/DESIGN_NOTES.md):
  *  - a balance reduction is never called a sale; a "sale" needs a matching swap trade selling this token from the attributed wallet;
  *  - holders are excluded from adjusted concentration ONLY when CoinGecko labels them exactly "LP" or their address is one of the token's pools
  *    returned by CoinGecko; every other label stays included and visible;

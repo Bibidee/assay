@@ -23,7 +23,7 @@ ASSAY-verified activity. All of it carries provenance and freshness; unknown is 
 all signing (no custody), Seeker Genesis Token and primary `.skr` name indicators via the official `@solana-mobile/skr-genesis-token` and `@solana-mobile/skr-domain` libraries (on-chain wallet facts;
 not proof of a physical Seeker), camera QR scanning (payment requests and token-address QR codes), NFC payment tags, push alerts, and a home-screen widget.
 
-**Local-currency checkout.** Merchants can price in NGN, USD, EUR, GBP, KES or USDC. The server converts with CoinGecko's USDC rate in fixed-point arithmetic, the merchant reviews rate / observation time / settlement amount, and the amount and rate evidence are locked in the request. A moved rate is refused, never silently repriced. Payers and receipts show the original fiat amount and the real settlement asset; USDC settlement is a token payment, not a bank deposit. Details: [docs/SOVRA_REVIEW.md](docs/SOVRA_REVIEW.md).
+**Local-currency checkout.** Merchants can price in NGN, USD, EUR, GBP, KES or USDC. The server converts with CoinGecko's USDC rate in fixed-point arithmetic, the merchant reviews rate / observation time / settlement amount, and the amount and rate evidence are locked in the request. A moved rate is refused, never silently repriced. Payers and receipts show the original fiat amount and the real settlement asset; USDC settlement is a token payment, not a bank deposit. Details: [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md).
 
 **One-phone judge test.** In the judge APK, Merchant → *Judge test lab* → create a devnet test request (throw-away recipient, test SOL) → *Open it as the payer* → inspect the Decision Envelope → approve in your wallet → watch independent verification. Nothing is paid without wallet approval.
 
@@ -36,7 +36,7 @@ Mobile: `cd apps/mobile && npm ci --legacy-peer-deps && npx expo prebuild -p and
 **Releases.** Nothing is published yet. Release links will appear at https://github.com/Bibidee/assay/releases once the owner publishes `v0.1.2`; until then the signed APK hashes below are the
 only release claim. dApp Store assets and configuration are prepared in [docs/DAPP_STORE.md](docs/DAPP_STORE.md); publication is an owner action and is **not** claimed.
 
-**Reproducible evidence.** Tests: `npx vitest run`. Fork end-to-end: see "Develop". CoinGecko ablation: `evidence/coingecko/`. Reference review: [docs/NETROVERT_REVIEW.md](docs/NETROVERT_REVIEW.md).
+**Reproducible evidence.** Tests: `npx vitest run`. Fork end-to-end: see "Develop". CoinGecko ablation: `evidence/coingecko/`. Design notes: [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md).
 Evidence is labelled by environment (unit / Surfpool fork / devnet / mainnet simulation / emulator / physical device) in [EVIDENCE.md](EVIDENCE.md). No genuine device screenshots are included yet; the UI previews in
 `evidence/ui-preview` are fixtures, not device captures.
 

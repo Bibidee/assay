@@ -24,7 +24,8 @@ export async function createGroup(env: Env, c: Cl, s: Session, b: any) {
     if (q.status !== 'ok') throw new HttpError(503, q.status === 'stale' ? 'RATE_STALE' : 'RATE_UNAVAILABLE', q.reason);
     if (typeof b.expectUnits !== 'string') throw new HttpError(400, 'EXPECT_UNITS_REQUIRED', 'Confirm the reviewed settlement total (expectUnits)');
     const got = BigInt(q.settlementUnits), exp = BigInt(b.expectUnits);
-    if (got !== exp && (got > exp ? got - exp : exp - got) * 1000n > exp * 5n) throw new HttpError(409, 'RATE_MOVED', 'The exchange rate moved since you reviewed it. Review the new total and confirm again.', undefined, { quote: q });
+    // Strict equality: any difference from the reviewed total requires fresh approval.
+    if (got !== exp) throw new HttpError(409, 'RATE_MOVED', 'The exchange rate moved since you reviewed it. Review the new total and confirm again.', undefined, { quote: q });
     totalText = q.settlementUnits; lock = { rate: q.rate, observedAt: q.rateObservedAt, note: q.note, currency: q.currency }; fiatCur = q.currency; fiatAmt = q.fiatAmount;
   }
   mint = reqStr(mint, 'mint'); const total = BigInt(reqUnits(totalText, 'totalUnits'));

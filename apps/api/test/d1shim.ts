@@ -13,7 +13,7 @@ export function makeDb() {
     bind(...a: unknown[]) { this.a = a; return this; }
     run() { const r = db.prepare(this.sql).run(...this.a); return { meta: { changes: Number(r.changes) }, success: true }; }
     first() { return db.prepare(this.sql).get(...this.a) ?? null; }
-    all() { return { results: db.prepare(this.sql).all(...this.a) }; }
+    all() { return Promise.resolve({ results: db.prepare(this.sql).all(...this.a) }); }
   }
   const DB = {
     prepare: (sql: string) => new Stmt(sql),

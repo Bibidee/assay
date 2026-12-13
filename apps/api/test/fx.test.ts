@@ -57,6 +57,16 @@ describe('locked fiat request', () => {
     _clearMemoForTests();
     await expect(createRequest(env, cl({ NGN: '1200' }), s, { mint: USDC, fiat: { currency: 'NGN', amount: '5000' }, expectUnits: reviewed })).rejects.toMatchObject({ code: 'RATE_MOVED' });
   });
+  it('any difference from the reviewed amount, however small, requires fresh approval (no tolerance)', async () => {
+    const { env, s } = mk();
+    const reviewed = BigInt(((await quote(env, cl(rates), 'NGN', '5000')) as any).settlementUnits);
+    for (const delta of [1n, -1n]) {
+      _clearMemoForTests();
+      await expect(createRequest(env, cl(rates), s, { mint: USDC, fiat: { currency: 'NGN', amount: '5000' }, expectUnits: (reviewed + delta).toString() })).rejects.toMatchObject({ code: 'RATE_MOVED', status: 409 });
+    }
+    _clearMemoForTests();
+    await expect(createRequest(env, cl(rates), s, { mint: USDC, fiat: { currency: 'NGN', amount: '5000' }, expectUnits: reviewed.toString() })).resolves.toBeTruthy();
+  });
   it('stale or unavailable rate blocks creation; client-supplied units cannot override the server conversion', async () => {
     const { env, s } = mk();
     await expect(createRequest(env, cl(rates, NOW - 900_000), s, { mint: USDC, fiat: { currency: 'NGN', amount: '5000' }, expectUnits: '1' })).rejects.toMatchObject({ code: 'RATE_STALE' });
@@ -80,6 +90,12 @@ describe('locked fiat request', () => {
 });
 
 describe('fiat bill split reconciles exactly', () => {
+  it('a one-unit difference from the reviewed total is refused with RATE_MOVED', async () => {
+    const { env, s } = mk(); const c = cl({ NGN: '1368.248992378713' });
+    const q: any = await quote(env, c, 'NGN', '10000.01');
+    _clearMemoForTests();
+    await expect(createGroup(env, c, s, { title: 'Dinner', fiat: { currency: 'NGN', amount: '10000.01' }, expectUnits: (BigInt(q.settlementUnits) + 1n).toString(), members: [{ label: 'A' }, { label: 'B' }] })).rejects.toMatchObject({ code: 'RATE_MOVED' });
+  });
   it('shares sum to the locked total; each share carries the locked rate; derived equivalents shown', async () => {
     const { env, s, raw } = mk(); const c = cl({ NGN: '1368.248992378713' });
     const q: any = await quote(env, c, 'NGN', '10000.01');

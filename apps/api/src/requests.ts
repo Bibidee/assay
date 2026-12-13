@@ -35,7 +35,8 @@ export async function createRequest(env: Env, c: Cl, s: Session, b: any, lock?: 
     if (q && q.status === 'ok') {
       if (typeof b.expectUnits !== 'string') throw new HttpError(400, 'EXPECT_UNITS_REQUIRED', 'Confirm the reviewed settlement amount (expectUnits)');
       const got = BigInt(q.settlementUnits), exp = BigInt(b.expectUnits);
-      if (got !== exp && (got > exp ? got - exp : exp - got) * 1000n > exp * 5n) throw new HttpError(409, 'RATE_MOVED', 'The exchange rate moved since you reviewed it. Review the new settlement amount and confirm again.', undefined, { quote: q });
+      // Strict equality: any difference from the reviewed amount requires fresh merchant approval.
+      if (got !== exp) throw new HttpError(409, 'RATE_MOVED', 'The exchange rate moved since you reviewed it. Review the new settlement amount and confirm again.', undefined, { quote: q });
       units = q.settlementUnits; refCurrency = q.currency; refAmount = q.fiatAmount; fx = { rate: q.rate, observedAt: q.rateObservedAt, source: q.source, note: q.note };
     } else { units = reqUnits(b.units, 'units'); refCurrency = lock!.currency; refAmount = null; fx = { rate: lock!.rate, observedAt: lock!.observedAt, source: 'CoinGecko /simple/price (usd-coin)', note: lock!.note }; }
   } else units = reqUnits(b.units, 'units');

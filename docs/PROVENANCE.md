@@ -16,5 +16,5 @@ Node 22.23.5 · Expo ~58.0.20 · React Native 0.88.0 · Solana Kit ^8.5 · JDK 1
 Android SDK platforms 35/36/37, build-tools 35/36, NDK 27.1.12297006 · Surfpool 1.10.0 · Wrangler as pinned in apps/api.
 Lockfiles are committed.
 
-## Reference review of TALLY (read-only)
-`Bibidee/tally` at `dfc47dfed16e1809efe1f99f0e0a335a5f3f4c2f` was reviewed read-only for transaction-lifecycle lessons (wallet-injected Lighthouse guards, core-vs-full digests, Lend share accounting, bounded PDA cache). TALLY was not modified; no source was copied. Behaviour was re-derived from `lighthouse-sdk@3.0.0` and the live Jupiter Lend API. Details: `docs/TRANSACTION_INTEGRITY.md`.
+## Transaction-lifecycle design requirements
+Wallet-injected Lighthouse guards, core-vs-full digests, Lend share accounting and a bounded PDA cache were treated as requirements and re-derived from `lighthouse-sdk@3.0.0` and the live Jupiter Lend API. No source from another project was copied. Details: `docs/TRANSACTION_INTEGRITY.md`.

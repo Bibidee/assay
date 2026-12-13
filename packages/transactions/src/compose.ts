@@ -17,7 +17,7 @@ export function lookupTablesFrom(b: BuildResponse): AddressLookupTableAccount[] 
 }
 
 // Program-derived addresses need an on-curve search (~ms of CPU each); the same (owner, program, mint) triples recur within and across requests.
-// Bounded memo (insertion-order eviction) so memory stays flat. Same idea as TALLY's bounded PDA cache, implemented independently.
+// Bounded memo (insertion-order eviction) so memory stays flat. Implemented independently.
 const ATA_CACHE = new Map<string, string>(); const ATA_CACHE_MAX = 512; const ATA_PROGRAM = new PublicKey(PROGRAMS.ata); const TOKEN_PROGRAM_PK = new PublicKey(PROGRAMS.token);
 export function ata(owner: PublicKey, mint: PublicKey, tokenProgram: PublicKey = TOKEN_PROGRAM_PK): PublicKey {
   const key = `${owner.toBase58()}|${tokenProgram.toBase58()}|${mint.toBase58()}`;

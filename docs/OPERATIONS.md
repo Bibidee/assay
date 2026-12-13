@@ -15,7 +15,7 @@ npx wrangler secret put COINGECKO_API_KEY --env production   # repeat per secret
 npx wrangler d1 migrations apply assay-prod --remote --env production
 npx wrangler deploy --env production
 ```
-Inspect the target database before applying migrations. The existing `tally` D1 database must never be touched.
+Inspect the target database before applying migrations. Only ASSAY's own D1 databases (`assay-prod`, `assay-judge`) may be migrated; never apply migrations to any other database.
 
 ## Budget and quotas
 CoinGecko: 500 req/min, 500k credits/month; calls are coalesced (30–300 s caches) and recorded per day in `provider_usage` (shown in /v1/health).

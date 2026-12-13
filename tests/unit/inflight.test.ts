@@ -59,7 +59,13 @@ describe('recovery: overwrite and retry-error safety (v0.1.2)', () => {
   });
   it('only the server-authoritative "no attempt exists" proves nothing was sent', async () => {
     expect(await mayDiscardAfterError('EXPIRED', { state: 'signed' }, async () => 'no-attempt')).toBe(true);
-    expect(await mayDiscardAfterError('MESSAGE_CHANGED', { state: 'signed' }, async () => 'unknown')).toBe(true);
+    for (const code of ['MESSAGE_CHANGED', 'BLOCKHASH_CHANGED', 'MESSAGE_REJECTED', 'RESIMULATION_FAILED', 'SIMULATED_EFFECTS_REJECTED', 'NO_EFFECT_BOUNDS', 'BAD_SIGNATURE', 'NOT_SIGNED']) {
+      // A pre-broadcast rejection of a retry never discards a previously attempted signed transaction on its own.
+      expect(await mayDiscardAfterError(code, { state: 'signed' }, async () => 'unknown')).toBe(false);
+      expect(await mayDiscardAfterError(code, { state: 'signed' }, async () => 'attempt')).toBe(false);
+      expect(await mayDiscardAfterError(code, { state: 'signed' }, async () => { throw new Error('net') })).toBe(false);
+      expect(await mayDiscardAfterError(code, { state: 'signed' }, async () => 'no-attempt')).toBe(true);
+    }
     expect(await mayDiscardAfterError('MESSAGE_CHANGED', { state: 'submitted' }, async () => 'no-attempt')).toBe(false);
     expect(await mayDiscardAfterError('INTERNAL', { state: 'signed' }, async () => 'no-attempt')).toBe(false);
     expect(await mayDiscardAfterError('EXPIRED', { state: 'signed' }, async () => { throw new Error('net') })).toBe(false);

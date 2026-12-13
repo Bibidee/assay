@@ -71,8 +71,6 @@ export function stateFromStatus(st: { status?: string; verified?: boolean; devia
   return 'submitted'
 }
 
-/** Codes proving the server stopped BEFORE reserving/broadcasting. Safe to drop only while the record was never acknowledged as submitted. */
-export const PRE_BROADCAST = new Set(['MESSAGE_CHANGED', 'BLOCKHASH_CHANGED', 'MESSAGE_REJECTED', 'RESIMULATION_FAILED', 'SIMULATED_EFFECTS_REJECTED', 'NO_EFFECT_BOUNDS', 'BAD_SIGNATURE', 'NOT_SIGNED'])
 /**
  * After a submit/retry error: may the signed record be discarded? Expired/superseded/not-open/in-use answers are AMBIGUOUS: they are exactly what the
  * server says when OUR OWN earlier submission already landed (intent consumed, request paid, reference in use). They never discard on their own;
@@ -80,7 +78,8 @@ export const PRE_BROADCAST = new Set(['MESSAGE_CHANGED', 'BLOCKHASH_CHANGED', 'M
  */
 export async function mayDiscardAfterError(code: string | undefined, rec: Pick<Inflight, 'state'>, probe: () => Promise<'no-attempt' | 'attempt' | 'unknown'>): Promise<boolean> {
   if (!code) return false
-  if (PRE_BROADCAST.has(code)) return rec.state === 'signed'
+  // A pre-broadcast rejection of a RETRY says nothing about an EARLIER attempt that may already have been broadcast: only the probe decides.
+  if (rec.state !== 'signed') return false // acknowledged-as-submitted records are never dropped by an error code
   if (NOTHING_SENT.has(code)) return (await probe().catch(() => 'unknown' as const)) === 'no-attempt'
   return false
 }
