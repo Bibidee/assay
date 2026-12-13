@@ -94,6 +94,6 @@ Market data: [CoinGecko](https://www.coingecko.com/). Licence: MIT. Privacy: [do
 
 ## Downloads
 APK links appear on the GitHub Releases page (`https://github.com/Bibidee/assay/releases`) after the owner publishes `v0.1.2` (see `docs/OWNER_BLOCKERS.md`). Verify with `sha256sum -c SHA256SUMS`:
-- `assay-0.1.2.apk` (mainnet) `78463e196894ded55128350a1c31049d8bc9e9ca293c33a3b689efe4a6fc4c0e`
-- `assay-judge-0.1.2.apk` (devnet) `f97d6932de31619cbc9b680d3d9ee1a0f7918575b0c18dc16411405495284266`
+- `assay-0.1.2.apk` (mainnet) `055ea223a796c7f88148afd2c0b576fecee104fb04cd722d5a345cc9f061e5af`
+- `assay-judge-0.1.2.apk` (devnet) `4654d43fdb4378604e31d589779c08add9280d69f3c1bd8d4ab9ba4ee3df94db`
 Judge guide: `docs/JUDGE_GUIDE.md`. Device checklists: `docs/DEVICE_CHECKLISTS.md`.

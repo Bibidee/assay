@@ -4,8 +4,8 @@ Know before you sign. Native Android financial OS for Solana Seeker, powered by 
 ## Assets to attach
 | File | SHA-256 |
 |---|---|
-| `assay-0.1.2.apk` (mainnet, `app.assay.seeker`) | `78463e196894ded55128350a1c31049d8bc9e9ca293c33a3b689efe4a6fc4c0e` |
-| `assay-judge-0.1.2.apk` (devnet test build, `app.assay.seeker.judge`) | `f97d6932de31619cbc9b680d3d9ee1a0f7918575b0c18dc16411405495284266` |
+| `assay-0.1.2.apk` (mainnet, `app.assay.seeker`) | `055ea223a796c7f88148afd2c0b576fecee104fb04cd722d5a345cc9f061e5af` |
+| `assay-judge-0.1.2.apk` (devnet test build, `app.assay.seeker.judge`) | `4654d43fdb4378604e31d589779c08add9280d69f3c1bd8d4ab9ba4ee3df94db` |
 | `SHA256SUMS` | verify with `sha256sum -c SHA256SUMS` |
 
 ## Install
