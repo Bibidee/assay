@@ -37,3 +37,10 @@ Engineering decisions behind the v0.1.2 refinement: what each does, where it liv
 
 ## Verified endpoints
 `/onchain/networks/solana/tokens/{mint}/info`, `/tokens/{mint}/top_holders`, `/tokens/{mint}/trades`, `/wallets/{address}/trades`, `/wallets/{address}/transfers`, `/pools/{pool}/ohlcv/{day|hour|minute}` returned the documented shapes. The wallet PnL and balances calls keep the `/onchain/wallets/{addr}/pnl|balances?networks=solana` form.
+
+## v0.1.3 notes
+- **Cost model:** the reviewed maximum SOL debit = principal + signature fee + priority fee + rent of created accounts + a 100,000-lamport wallet allowance. The same bound drives simulation checks; reconciliation rejects an executed priority fee above reviewed + allowance.
+- **Checks:** the decision exposes 16 catalogue checks with pass/fail/unknown/n-a and counts; unknown is never safe.
+- **Asset metadata:** one batched CoinGecko call per up to 30 mints, cached in-isolate; clients batch for 40 ms.
+- **Watch diagnostics:** `kv_cache cron:last` records the last scheduled run; rules carry last evaluation and error; test push is separate from evaluation.
+- **Network isolation:** other-build links are refused client-side; unknown requests are 404 per network.

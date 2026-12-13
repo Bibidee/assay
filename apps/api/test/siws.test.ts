@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { makeDb } from './d1shim.js';
 import { parseSiws, siwsChallenge, siwsVerify } from '../src/auth.js';
 
-const mkEnv = () => { const { DB } = makeDb(); return { DB, APP_ENV: 'judge', NETWORK: 'devnet', SESSION_SIGNING_SECRET: 'test-secret-test-secret-test-secret' } as any; };
+const mkEnv = () => { const { DB, raw } = makeDb(); return { __raw: raw, DB, APP_ENV: 'judge', NETWORK: 'devnet', SESSION_SIGNING_SECRET: 'test-secret-test-secret-test-secret' } as any; };
 const wallet = () => { const { publicKey, privateKey } = generateKeyPairSync('ed25519'); const raw = publicKey.export({ format: 'der', type: 'spki' }).subarray(-32); return { address: bs58.encode(raw), sign: (m: Uint8Array) => Buffer.from(sign(null, Buffer.from(m), privateKey)).toString('base64') }; };
 /** The Sign In With Solana message layout every compliant wallet produces from the payload. */
 const siwsText = (p: any, address: string) => `${p.domain} wants you to sign in with your Solana account:\n${address}\n\n${p.statement}\n\nURI: ${p.uri}\nVersion: ${p.version}\nChain ID: ${p.chainId}\nNonce: ${p.nonce}\nIssued At: ${p.issuedAt}\nExpiration Time: ${p.expirationTime}`;
@@ -47,5 +47,17 @@ describe('combined authorize + sign-in (SIWS)', () => {
   it('parseSiws only accepts the SIWS layout', () => {
     expect(parseSiws('hello')).toBeNull();
     const w = wallet(); expect(parseSiws(siwsText({ domain: 'a.b', statement: 's', uri: 'https://a.b', version: '1', chainId: 'devnet', nonce: 'n', issuedAt: 'i', expirationTime: 'e' }, w.address))?.address).toBe(w.address);
+  });
+  it('tolerates only the three legitimate wallet re-serialisations (URI slash, timestamp precision, CAIP-2 chain prefix) and records field diagnostics on a mismatch', async () => {
+    const env = mkEnv(); const w = wallet();
+    const attempt = async (mutate: (p: any) => any) => { const { payload } = await siwsChallenge(env, DOMAIN); const p = mutate(payload); const text = siwsText(p, w.address); return siwsVerify(env, { address: w.address, nonce: payload.nonce, signedMessage: b64(text), signature: w.sign(new TextEncoder().encode(text)) }); };
+    await expect(attempt((p) => ({ ...p, uri: p.uri + '/' }))).resolves.toBeTruthy();
+    await expect(attempt((p) => ({ ...p, issuedAt: p.issuedAt.replace(/\.\d+Z$/, 'Z'), expirationTime: p.expirationTime.replace(/\.\d+Z$/, 'Z') }))).resolves.toBeTruthy();
+    await expect(attempt((p) => ({ ...p, chainId: 'solana:' + p.chainId }))).resolves.toBeTruthy();
+    // never tolerated
+    await expect(attempt((p) => ({ ...p, chainId: 'solana:mainnet' }))).rejects.toMatchObject({ code: 'SIWS_MISMATCH' });
+    await expect(attempt((p) => ({ ...p, issuedAt: new Date(Date.parse(p.issuedAt) + 60_000).toISOString() }))).rejects.toMatchObject({ code: 'SIWS_MISMATCH', detail: { fields: ['issuedAt'] } });
+    await expect(attempt((p) => ({ ...p, uri: 'https://evil.example' }))).rejects.toMatchObject({ code: 'SIWS_MISMATCH' });
+    expect(env.__raw.prepare("SELECT count(*) c FROM exceptions WHERE reason='SIWS_MISMATCH'").get().c).toBeGreaterThanOrEqual(3);
   });
 });

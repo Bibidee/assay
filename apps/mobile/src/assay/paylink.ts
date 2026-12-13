@@ -19,3 +19,12 @@ export function parseScanTarget(raw: string, judge: boolean): ScanTarget | null 
   const m = t.match(new RegExp(`^${scheme}://token/([1-9A-HJ-NP-Za-km-z]{32,44})/?$`)) ?? t.match(/^solana:([1-9A-HJ-NP-Za-km-z]{32,44})$/) ?? (B58.test(t) ? [t, t] : null)
   return m ? { kind: 'token', mint: m[1]! } : null
 }
+
+/** A link that belongs to the OTHER installed ASSAY build. Both builds can be installed together; a link must never be silently reinterpreted by the wrong one. */
+export function otherNetworkOf(raw: string, judge: boolean): 'mainnet' | 'devnet' | null {
+  const t = raw.trim().toLowerCase()
+  if (!judge && t.startsWith('assay-judge://')) return 'devnet'
+  if (judge && /^assay:\/\//.test(t)) return 'mainnet'
+  return null
+}
+export const wrongNetworkMessage = (n: 'mainnet' | 'devnet') => `That link is for ${n === 'devnet' ? 'the devnet test build (assay-judge)' : 'the mainnet build (assay)'}. This build works on ${n === 'devnet' ? 'mainnet' : 'devnet'} only, so nothing was opened. Open the link in the matching ASSAY app.`

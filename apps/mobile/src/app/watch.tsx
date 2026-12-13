@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { alertsEnabled, disableAlerts, enableAlerts } from '@/assay/push'
 import { get, post } from '@/assay/api'
+import { AssetIcon } from '@/assay/assets'
 import { useSession } from '@/assay/session'
 import { Btn, Card, Empty, ErrorNote, Icon, Input, ListRow, Notice, Screen, Segmented, SectionTitle, short, T } from '@/assay/ui'
 import { space } from '@/assay/theme'
@@ -13,6 +14,8 @@ const METRICS: [string, string][] = [['price_usd', 'Price'], ['liquidity_usd', '
 export default function Watch() {
   const s = useSession()
   const [rules, setRules] = useState<any[]>([])
+  const [meta, setMeta] = useState<any>(null)
+  const [pushMsg, setPushMsg] = useState<string | null>(null)
   const [inbox, setInbox] = useState<any[]>([])
   const [mint, setMint] = useState('')
   const [metric, setMetric] = useState('price_usd')
@@ -23,9 +26,15 @@ export default function Watch() {
   useEffect(() => { void alertsEnabled().then(setPush) }, [])
   const togglePush = async () => { setErr(null); if (push) { await disableAlerts(); setPush(false); return } const r = await enableAlerts().catch((e) => ({ ok: false, reason: String(e?.message ?? e) })); if (r.ok) setPush(true); else setErr(r.reason ?? 'Could not enable alerts') }
   const load = useCallback(async () => {
-    try { const [r, i] = await Promise.all([get('/v1/watch/rules'), get('/v1/alerts/inbox')]); setRules(r.rules ?? []); setInbox(i.alerts ?? []) } catch (e: any) { setErr(e.message) }
+    try { const [r, i] = await Promise.all([get('/v1/watch/rules'), get('/v1/alerts/inbox')]); setRules(r.rules ?? []); setMeta({ cron: r.cron, pushDevices: r.pushDevices, every: r.scheduleMinutes }); setInbox(i.alerts ?? []) } catch (e: any) { setErr(e.message) }
   }, [])
   useEffect(() => { if (s.status === 'signed-in') void load() }, [s.status, load])
+  const testPush = async () => {
+    setPushMsg(null)
+    try { const r = await post('/v1/alerts/test-push', {}); setPushMsg(r.result === 'FCM_NOT_CONFIGURED' ? 'This build has no push delivery configured.' : r.devices === 0 ? 'No registered device found for this wallet. Turn on push alerts first.' : `Sent ${r.sent} of ${r.devices} test message(s). Result per device: ${JSON.stringify(r.result)}`) } catch (e: any) { setPushMsg(e.message) }
+  }
+  const val = (metric: string, v?: string | null) => (v ? fmtThreshold(metric, v) : '—')
+  const when = (ms?: number | null) => (ms ? new Date(ms).toLocaleString() : 'never')
   const add = async () => {
     setErr(null)
     try { await post('/v1/watch/rules', { mint: mint.trim(), metric, direction: dir, threshold: metric === 'pct_move' ? String(Math.round(Number(thr) * 100)) : thr }); setMint(''); setThr(''); await load() } catch (e: any) { setErr(e.message) }
@@ -38,6 +47,9 @@ export default function Watch() {
         <T bold>Push alerts</T>
         <T small muted>Optional. ASSAY registers this device with Firebase Cloud Messaging only after you turn this on, and sends no balances or amounts. You can turn it off at any time.</T>
         <Btn kind={push ? 'secondary' : 'primary'} small title={push ? 'Turn off push alerts' : 'Turn on push alerts'} onPress={togglePush} />
+        <T small muted>{`Registered devices for this wallet: ${meta?.pushDevices ?? 0}. Scheduled check: every ${meta?.every ?? '10–15'} minutes${meta?.cron ? `; last run ${when(meta.cron.at)} (${meta.cron.evaluated} rule(s) checked, ${meta.cron.fired} fired${meta.cron.error ? `, error: ${meta.cron.error}` : ''})` : '; no run recorded yet'}.`}</T>
+        <Btn kind="secondary" small title="Send a test notification" onPress={testPush} disabled={!push} />
+        {pushMsg ? <T small muted>{pushMsg}</T> : null}
       </Card>
       <SectionTitle>New rule</SectionTitle>
       <Card>
@@ -50,11 +62,14 @@ export default function Watch() {
       </Card>
       <SectionTitle>Rules</SectionTitle>
       <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-        {rules.length === 0 ? <Empty title="No rules" body="Add one above." /> : rules.map((r, i) => <ListRow key={r.id} left={<Icon name="eye" />} title={`${short(r.mint, 5)} · ${METRICS.find(([k]) => k === r.metric)?.[1] ?? r.metric}`} subtitle={`${r.direction === 'above' ? 'Goes above' : 'Drops below'} ${fmtThreshold(r.metric, r.threshold)}`} last={i === rules.length - 1} />)}
+        {rules.length === 0 ? <Empty title="No rules" body="Add one above." /> : rules.map((r, i) => (
+          <ListRow key={r.id} left={<AssetIcon mint={r.mint} />} title={`${short(r.mint, 5)} · ${METRICS.find(([k]) => k === r.metric)?.[1] ?? r.metric}`}
+            subtitle={`${r.direction === 'above' ? 'Goes above' : 'Drops below'} ${fmtThreshold(r.metric, r.threshold)} · latest ${val(r.metric, r.last_value)} · checked ${when(r.lastEvaluatedAt)}\n${r.statusText}${r.lastError ? ` (${r.lastError})` : ''}`} last={i === rules.length - 1} />
+        ))}
       </Card>
       <SectionTitle>Inbox</SectionTitle>
       <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-        {inbox.length === 0 ? <Empty title="No alerts" body="Crossings show up here." /> : inbox.map((a, i) => <ListRow key={a.id} left={<Icon name="notifications" tone="warn" />} title={short(a.mint, 5)} subtitle={`${a.value} · was ${a.prev_value ?? '—'}`} last={i === inbox.length - 1} />)}
+        {inbox.length === 0 ? <Empty title="No alerts" body="Crossings show up here." /> : inbox.map((a, i) => <ListRow key={a.id} left={<Icon name="notifications" tone="warn" />} title={short(a.mint, 5)} subtitle={`${fmtThreshold(a.metric ?? 'price_usd', a.value)} · was ${a.prev_value ? fmtThreshold(a.metric ?? 'price_usd', a.prev_value) : '—'} · ${when(a.observed_at)}\nPush: ${a.push ?? 'not attempted'}`} last={i === inbox.length - 1} />)}
       </Card>
     </Screen>
   )

@@ -23,3 +23,12 @@ export function isUserDecline(e: unknown): boolean {
   const m = String((e as any)?.message ?? e ?? '').toLowerCase()
   return m.includes('declined') || m.includes('rejected') || m.includes('cancel') || m.includes('user denied') || m.includes('not_authorized')
 }
+
+/** True only for conditions where retrying through the two-step flow can help. */
+export function mayFallBack(e: any): boolean {
+  if (isUserDecline(e)) return false
+  if (typeof e?.code === 'string' && typeof e?.status === 'number') return e.code === 'SIWS_MISMATCH' // the wallet signed a differently formatted message; the server refused it before issuing a session
+  const m = String(e?.message ?? e ?? '').toLowerCase()
+  const code = e?.code
+  return code === -32601 || m.includes('method not found') || m.includes('sign in result not retrieved') || m.includes('sign_in') && m.includes('not supported') || m.includes('does not support')
+}

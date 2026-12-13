@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react'
+import { get } from './api'
+import { Avatar } from './ui'
+
+export interface AssetMeta { mint: string; symbol: string | null; name: string | null; decimals: number | null; imageUrl: string | null; source: 'coingecko' | 'native' | 'unavailable' }
+
+/**
+ * Process-wide asset metadata cache keyed by EXACT mint (never symbol). Lookups made in the same tick are batched into one request
+ * (GET /v1/assets/meta, <=30 mints), so a list of 40 rows costs one or two requests, not 40.
+ */
+const cache = new Map<string, AssetMeta>()
+const pending = new Set<string>()
+const inflight = new Set<string>()
+const listeners = new Set<() => void>()
+let timer: ReturnType<typeof setTimeout> | null = null
+
+async function flush() {
+  timer = null
+  const batch = [...pending].slice(0, 30)
+  batch.forEach((m) => { pending.delete(m); inflight.add(m) })
+  try {
+    const r = await get<{ assets: Record<string, AssetMeta> }>(`/v1/assets/meta?mints=${batch.join(',')}`)
+    for (const m of batch) cache.set(m, r.assets[m] ?? { mint: m, symbol: null, name: null, decimals: null, imageUrl: null, source: 'unavailable' })
+  } catch {
+    /* leave unresolved: initials fallback; retried on the next mount */
+  } finally {
+    batch.forEach((m) => inflight.delete(m))
+    listeners.forEach((l) => l())
+    if (pending.size) schedule()
+  }
+}
+function schedule() { if (!timer) timer = setTimeout(flush, 40) }
+export function requestAssets(mints: Array<string | null | undefined>) {
+  for (const m of mints) if (m && !cache.has(m) && !inflight.has(m) && !pending.has(m)) pending.add(m)
+  if (pending.size) schedule()
+}
+export const assetOf = (mint?: string | null) => (mint ? cache.get(mint) : undefined)
+
+/** Subscribes the component to the cache and requests any mint it has not seen. */
+export function useAssets(mints: Array<string | null | undefined>): (mint?: string | null) => AssetMeta | undefined {
+  const [, bump] = useState(0)
+  const key = mints.filter(Boolean).join(',')
+  useEffect(() => {
+    const l = () => bump((n) => n + 1)
+    listeners.add(l)
+    requestAssets(key ? key.split(',') : [])
+    return () => { listeners.delete(l) }
+  }, [key])
+  return assetOf
+}
+
+/** Icon for an asset identified by mint; initials until/unless a genuine image is available. */
+export function AssetIcon({ mint, symbol, uri, size = 40 }: { mint?: string | null; symbol?: string | null; uri?: string | null; size?: number }) {
+  const look = useAssets([mint])
+  const m = look(mint)
+  return <Avatar uri={uri ?? m?.imageUrl ?? null} label={symbol ?? m?.symbol ?? undefined} size={size} />
+}

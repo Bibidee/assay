@@ -6,7 +6,7 @@ import { radius, space, type, useColors } from './theme'
 
 const WORD: Record<string, string> = { eligible: 'Looks sound', review: 'Look closer', blocked: 'Blocked', unknown: 'Not enough evidence' }
 const SUB: Record<string, string> = {
-  eligible: 'Every check passed against independent evidence.',
+  eligible: 'Every applicable check passed against independent evidence.',
   review: 'Some checks fell outside your policy. You decide.',
   blocked: 'A safety rule failed. ASSAY will not build this transaction.',
   unknown: 'Evidence is missing. Missing is never treated as safe.',
@@ -18,9 +18,12 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
   const s: string = decision.status
   const col = s === 'eligible' ? '#5FE8BC' : s === 'review' ? '#FFD066' : s === 'blocked' ? '#FF8FA0' : c.onHeroMuted
   const reasons: any[] = decision.reasons ?? []
-  const pass = reasons.filter((r) => r.outcome === 'pass').length
-  const fail = reasons.filter((r) => r.outcome === 'fail').length
-  const unk = reasons.filter((r) => r.outcome === 'unknown').length
+  // Real check counts when the server supplied the checklist; otherwise count reasons without letting a generic OK stand for an assessment.
+  const cs = decision.checkSummary
+  const pass = cs ? cs.pass : reasons.filter((r) => r.outcome === 'pass' && r.code !== 'OK').length
+  const fail = cs ? cs.fail : reasons.filter((r) => r.outcome === 'fail').length
+  const unk = cs ? cs.unknown : reasons.filter((r) => r.outcome === 'unknown').length
+  const na = cs ? cs.na : 0
   const wo: string | null = ablation?.withoutCoinGecko?.status ?? null
   return (
     <Hero>
@@ -35,7 +38,8 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
       <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
         <Tally n={pass} label="passed" color={c.ok} />
         <Tally n={fail} label="failed" color={fail ? '#FFD066' : c.onHeroMuted} />
-        <Tally n={unk} label="unknown" color={c.onHeroMuted} />
+        <Tally n={unk} label="unknown" color={unk ? '#FFD066' : c.onHeroMuted} />
+        {cs ? <Tally n={na} label="n/a" color={c.onHeroMuted} /> : null}
       </View>
       {wo ? (
         <View style={{ marginTop: space.sm, backgroundColor: 'rgba(245,240,230,0.06)', borderRadius: radius.md, padding: space.md, gap: 4 }}>
@@ -109,6 +113,7 @@ export function ReasonList({ reasons, ack, onAck, canAck }: { reasons: any[]; ac
                 <Pill label={r.kind === 'hard' ? 'safety rule' : r.kind === 'soft' ? 'your policy' : 'info'} tone="muted" />
               </View>
               <T small muted>{r.message}</T>
+              {r.observed || r.threshold ? <T small muted>{[r.observed ? `Observed ${r.observed}` : null, r.threshold ? `limit ${r.threshold}` : null].filter(Boolean).join(' · ')}</T> : null}
               {needsAck ? (
                 <Ack on={!!ack[r.code]} onChange={(v) => onAck(r.code, v)} />
               ) : null}
@@ -130,5 +135,23 @@ function Ack({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) 
       </View>
       <T small bold color={c.warn}>I understand and accept this risk</T>
     </Pressable>
+  )
+}
+
+/** Every check that was performed, grouped by outcome, so "passed" is never a single generic line. */
+export function CheckList({ checks }: { checks?: any[] }) {
+  const c = useColors()
+  if (!checks?.length) return null
+  const mark = (o: string) => (o === 'pass' ? '✓' : o === 'fail' ? '✕' : o === 'unknown' ? '?' : '–')
+  const col = (o: string) => (o === 'pass' ? c.ok : o === 'fail' ? c.bad : o === 'unknown' ? c.warn : c.faint)
+  return (
+    <View style={{ gap: 6 }}>
+      {checks.map((k) => (
+        <View key={k.id} style={{ flexDirection: 'row', gap: space.sm }}>
+          <Text style={{ color: col(k.outcome), width: 16, fontWeight: '900' }}>{mark(k.outcome)}</Text>
+          <T small muted style={{ flex: 1 }}>{k.label} · {k.kind === 'hard' ? 'safety rule' : 'your policy'}{k.outcome === 'na' ? ' · not applicable here' : k.outcome === 'unknown' ? ' · unknown (not counted as safe)' : ''}</T>
+        </View>
+      ))}
+    </View>
   )
 }

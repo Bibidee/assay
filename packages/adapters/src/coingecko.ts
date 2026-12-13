@@ -84,6 +84,14 @@ export class CoinGecko {
     return { info, security, holders, meta };
   }
 
+  /** Batched metadata for up to 30 mints in one call (exact addresses, never symbols). */
+  async tokensMulti(mints: string[]) {
+    const list = [...new Set(mints)].slice(0, 30);
+    const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/tokens/multi/${list.join(',')}`);
+    const rows: Obj[] = data?.data ?? [];
+    return { tokens: rows.map((r) => r.attributes ?? {}).filter((a) => a.address).map((a) => ({ mint: String(a.address), symbol: String(a.symbol ?? ''), name: String(a.name ?? ''), decimals: a.decimals != null ? Number(a.decimals) : null, imageUrl: (a.image_url ?? a.image?.small ?? null) as string | null })), meta };
+  }
+
   async topHoldersN(mint: string, count = 20) {
     const { data, meta } = await this.get<Obj>(`/onchain/networks/${SOL}/tokens/${mint}/top_holders?holders=${Math.min(Math.max(count, 1), 50)}`);
     const hs: Obj[] = data?.data?.attributes?.holders ?? [];

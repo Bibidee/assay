@@ -26,7 +26,7 @@ export const deepLink = (net: string, mint: string) => `${net === 'devnet' ? 'as
  * FCM HTTP v1 delivery with a redacted payload (no balances, no amounts). Idempotent per (alert, device): the delivery row is claimed
  * before sending, so a repeated cron run cannot notify twice. Permanently invalid tokens are revoked; transient errors release the claim once.
  */
-export async function sendAlertPush(env: Env, deps: PushDeps, address: string, net: string, alertId: string, mint: string) {
+export async function sendAlertPush(env: Env, deps: PushDeps, address: string, net: string, alertId: string, mint: string, kind: 'alert' | 'test' = 'alert') {
   if (!env.FCM_PROJECT_ID) return { sent: 0, skipped: 'FCM_NOT_CONFIGURED' as const };
   const devs = (await env.DB.prepare('SELECT id, fcm_token FROM devices WHERE address=? AND network=? AND revoked=0 AND consent=1').bind(address, net).all<{ id: string; fcm_token: string }>()).results;
   let sent = 0; const out: Record<string, string> = {};
@@ -35,7 +35,7 @@ export async function sendAlertPush(env: Env, deps: PushDeps, address: string, n
     if (!claim.meta.changes) { out[d.id] = 'duplicate'; continue; }
     let status = 'failed'; let detail = '';
     for (let attempt = 0; attempt < 2; attempt++) {
-      const r = await deps.fetch(`https://fcm.googleapis.com/v1/projects/${env.FCM_PROJECT_ID}/messages:send`, { method: 'POST', headers: { authorization: `Bearer ${await deps.token()}`, 'content-type': 'application/json' }, body: JSON.stringify({ message: { token: d.fcm_token, notification: { title: 'ASSAY alert', body: 'A watched asset crossed your threshold. Open to review.' }, data: { deeplink: deepLink(net, mint), alertId }, android: { priority: 'HIGH', collapse_key: alertId, notification: { tag: alertId, channel_id: 'alerts' } } } }) }).catch(() => null);
+      const r = await deps.fetch(`https://fcm.googleapis.com/v1/projects/${env.FCM_PROJECT_ID}/messages:send`, { method: 'POST', headers: { authorization: `Bearer ${await deps.token()}`, 'content-type': 'application/json' }, body: JSON.stringify({ message: { token: d.fcm_token, notification: kind === 'test' ? { title: 'ASSAY test notification', body: 'Push delivery works. This is a test, not a price alert.' } : { title: 'ASSAY alert', body: 'A watched asset crossed your threshold. Open to review.' }, data: { deeplink: deepLink(net, mint), alertId }, android: { priority: 'HIGH', collapse_key: alertId, notification: { tag: alertId, channel_id: 'alerts' } } } }) }).catch(() => null);
       if (r?.ok) { status = 'sent'; sent++; break; }
       const body = r ? ((await r.json().catch(() => ({}))) as any) : {}; detail = `${r?.status ?? 'network'} ${body?.error?.status ?? ''}`.trim();
       if (r && (r.status === 404 || body?.error?.status === 'UNREGISTERED' || body?.error?.status === 'INVALID_ARGUMENT')) { await env.DB.prepare('UPDATE devices SET revoked=1 WHERE id=?').bind(d.id).run(); status = 'revoked'; break; }

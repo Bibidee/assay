@@ -20,7 +20,7 @@ export function Screen({ children, title, subtitle, right, scroll = true, large 
   const c = useColors()
   const insets = useSafeAreaInsets()
   const body = (
-    <View style={{ paddingHorizontal: space.lg, paddingTop: large ? insets.top + space.md : space.md, paddingBottom: large ? 120 : space.xxl, gap: space.lg }}>
+    <View style={{ paddingHorizontal: space.lg, paddingTop: large ? insets.top + space.md : space.md, paddingBottom: (large ? 120 : space.xxl) + insets.bottom, gap: space.lg }}>
       {title ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md }}>
           <View style={{ flex: 1, gap: 2 }}>
@@ -143,9 +143,11 @@ export function Segmented<K extends string>({ value, options, onChange }: { valu
 /** Token image from CoinGecko with an initials fallback (never a blank gap). */
 export function Avatar({ uri, label, size = 40 }: { uri?: string | null; label?: string; size?: number }) {
   const c = useColors()
-  const [bad, setBad] = useState(false)
+  // Remember WHICH url failed: a new url (e.g. metadata arriving after a failed first load) is tried again.
+  const [badUri, setBadUri] = useState<string | null>(null)
+  const bad = !!uri && badUri === uri
   const initials = (label ?? '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'
-  if (uri && !bad) return <Image accessibilityIgnoresInvertColors source={{ uri }} onError={() => setBad(true)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bgAlt }} />
+  if (uri && !bad) return <Image accessibilityIgnoresInvertColors source={{ uri }} onError={() => setBadUri(uri ?? null)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bgAlt }} />
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: c.accent, fontWeight: '800', fontSize: size * 0.38 }}>{initials}</Text>

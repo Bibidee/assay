@@ -1,7 +1,8 @@
 import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { ablate, authorized, DEFAULT_HARD, DEFAULT_SOFT, digestOf, evaluate, evaluated, parseScaled, prepared, propose, sha256Hex as sha256HexPure, TOKEN_PROGRAM, USDC_MAINNET, WSOL_MINT, type Intent, type Quote, type SoftPolicy } from '@assay/decision';
-import { coreDigest, feeAllowance, matchSigned, type SignedMatch, ata, composeAtomicPay, composeDirectSol, composeDirectSpl, composeEarn, decodeMessage, DEFAULT_ALLOWED_PROGRAMS, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, planAnyTokenPay, reconcile, readState, verifyMovements, simulate, swapParts, validateMessage, verifyPayment, compile, type Expectations } from '@assay/transactions';
+import { explainSimulation } from './simerr.js';
+import { coreDigest, costBreakdown, WALLET_PRIORITY_HEADROOM_LAMPORTS, feeAllowance, matchSigned, type SignedMatch, ata, composeAtomicPay, composeDirectSol, composeDirectSpl, composeEarn, decodeMessage, DEFAULT_ALLOWED_PROGRAMS, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, planAnyTokenPay, reconcile, readState, verifyMovements, simulate, swapParts, validateMessage, verifyPayment, compile, type Expectations } from '@assay/transactions';
 import type { Env } from './env.js';
 import { packExp, tablesOf, unpackExp } from './expect.js';
 import { simulateWithAssertions, type SimSpec } from './simcheck.js';
@@ -148,9 +149,10 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   const violations = validateMessage(decoded, exp);
   if (violations.length) { await audit(env, 'prepare.rejected', { id, violations }); throw new HttpError(422, 'MESSAGE_REJECTED', `Prepared message failed safety validation: ${violations.map((v) => v.code).join(', ')}`); }
   const sim = await simulateWithAssertions(rpc, compiled.wireBase64, decoded, spec);
-  if (sim.err) throw new HttpError(422, 'SIMULATION_FAILED', `Simulation of the exact message failed: ${JSON.stringify(sim.err)}`, 'check-balance');
+  if (sim.err) { const f = explainSimulation(sim.err, (i) => decoded.instructions[i]?.program); throw new HttpError(422, 'SIMULATION_FAILED', f.message, f.userFixable ? 'check-balance' : 'retry', { category: f.category, exact: f.exact }); }
   if (!sim.ok) { await audit(env, 'prepare.effects_rejected', { id, violations: sim.violations }); throw new HttpError(422, 'SIMULATED_EFFECTS_REJECTED', `The simulated financial effects are outside what you would approve: ${sim.violations.join('; ').slice(0, 220)}. Nothing was prepared.`, 'review-latest'); }
-  const effects = { maxSolDebitLamports: (exp.maxSystemTransferLamports + 10_000_000n).toString(), settlement: exp.settlement ? { recipient: exp.settlement.recipient, mint: exp.settlement.mint, units: exp.settlement.units.toString() } : undefined, directSol: exp.directSol ? { recipient: exp.directSol.recipient, lamports: exp.directSol.lamports.toString() } : undefined, maxInUnits: ev.quote?.inAmount, minOutUnits: ev.quote?.minOutAmount, unitsConsumed: sim.unitsConsumed, simSpec: spec, instructions: decoded.instructions.map((i) => i.kind) };
+  const costs = costBreakdown(decoded, BigInt(spec.sol.maxDebitExFees)); // the same bound the simulation enforced above
+  const effects = { maxSolDebitLamports: costs.maxTotalLamports, costs, settlement: exp.settlement ? { recipient: exp.settlement.recipient, mint: exp.settlement.mint, units: exp.settlement.units.toString() } : undefined, directSol: exp.directSol ? { recipient: exp.directSol.recipient, lamports: exp.directSol.lamports.toString() } : undefined, maxInUnits: ev.quote?.inAmount, minOutUnits: ev.quote?.minOutAmount, unitsConsumed: sim.unitsConsumed, simSpec: spec, instructions: decoded.instructions.map((i) => i.kind) };
   const envl = prepared(ev.envelopeObj, compiled.messageDigest, effects);
   const expiresAt = Math.min(ev.quote?.expiresAtMs ?? Infinity, t + 55_000);
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, rev.revision, rev.network, s.address, intent.operation, row.body, JSON.stringify({ ...ev.out, envelope: envl, expectedEffects: effects, policySnapshot: rePolicy, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight }), envl.envelopeDigest, compiled.messageDigest, expiresAt === Infinity ? null : expiresAt, 'prepared', t).run();
@@ -398,6 +400,8 @@ export async function statusOf(env: Env, c: Cl, s: Session, id: string) {
       // Fee evidence comes from the EXECUTED message (not from anything the client or wallet claims).
       let fees: { maxFeeLamports?: string; feeCapLamports?: string } = {};
       if (chain) { try { const fa = feeAllowance(decodeMessage(chain.bytes, await tablesOf(c.rpc, chain.bytes).catch(() => []))); fees = { maxFeeLamports: (((fa.base + fa.priority) * 101n) / 100n + 1n).toString() /* 1% slack: runtimes round the default compute limit differently; the bound stays tight */, feeCapLamports: fa.total.toString() }; } catch { /* fail closed below */ } }
+      const reviewedPriority = (env0.expectedEffects as { costs?: { priorityFeeLamports?: string } } | undefined)?.costs?.priorityFeeLamports;
+      if (chain && reviewedPriority !== undefined) { try { const ex = feeAllowance(decodeMessage(chain.bytes, await tablesOf(c.rpc, chain.bytes).catch(() => []))); if (ex.priority > BigInt(reviewedPriority) + WALLET_PRIORITY_HEADROOM_LAMPORTS) deviation = deviation ?? `priority fee ${ex.priority} exceeds the reviewed ${reviewedPriority} plus the ${WALLET_PRIORITY_HEADROOM_LAMPORTS} wallet allowance`; } catch { /* verifyMovements fails closed without fee evidence */ } }
       deviation = deviation ?? verifyMovements(intent, { ...(env0.expectedEffects ?? {}), ...fees }, r, s.address, m);
     }
     const final = mismatched ? (a.state === 'reported' ? 'rejected' : a.state) : (FIN_RANK(a.state) > FIN_RANK(r.status) ? a.state : r.status);

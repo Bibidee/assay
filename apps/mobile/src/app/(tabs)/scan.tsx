@@ -7,7 +7,7 @@ import { Btn, Card, ErrorNote, Icon, Input, Notice, Screen, T } from '@/assay/ui
 import { radius, space, useColors } from '@/assay/theme'
 import { IS_JUDGE } from '@/assay/config'
 import { haptic } from '@/assay/haptic'
-import { parsePayTarget, parseScanTarget } from '@/assay/paylink'
+import { otherNetworkOf, parsePayTarget, parseScanTarget, wrongNetworkMessage } from '@/assay/paylink'
 import { nfcAvailable, readPaymentTag } from '@/assay/nfc'
 
 export { parsePayTarget }
@@ -23,6 +23,8 @@ export default function Scan() {
   const tapTag = async () => { setErr(null); try { const u = await readPaymentTag(); if (!u) setErr('No ASSAY payment link found on that tag.'); else go(u) } catch { setErr('Could not read the tag. Nothing was opened.') } }
   const go = (raw: string) => {
     const tg = parseScanTarget(raw, IS_JUDGE)
+    const other = otherNetworkOf(raw, IS_JUDGE)
+    if (other) { setErr(wrongNetworkMessage(other)); haptic.warn(); return }
     if (!tg) { setErr('That is not an ASSAY payment request or a token address. Nothing was opened.'); return }
     setErr(null); setDone(true); haptic.scanned()
     // A token code opens read-only CoinGecko inspection first; nothing is ever started from a scan.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AssetIcon } from './assets'
 import { View } from 'react-native'
 import Svg, { Polyline, Line } from 'react-native-svg'
 import { get } from '@/assay/api'
@@ -204,12 +205,15 @@ export function WalletIntel({ address, onToken }: { address: string; onToken: (m
           <>
             {act.rows.length === 0 ? <T small muted>{act.status === 'unavailable' ? 'Activity is unavailable right now.' : 'No indexed activity found.'}</T> : null}
             {act.rows.map((r) => (
-              <View key={r.signature} style={{ paddingVertical: 3, gap: 1 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <T small bold>{r.summary}</T>
-                  <Pill label={CAT[r.category]?.label ?? r.category} tone={CAT[r.category]?.tone ?? 'muted'} />
+              <View key={r.signature} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
+                {r.mint ? <AssetIcon mint={r.mint} size={28} /> : null}
+                <View style={{ flex: 1, gap: 1 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <T small bold>{r.summary}</T>
+                    <Pill label={CAT[r.category]?.label ?? r.category} tone={CAT[r.category]?.tone ?? 'muted'} />
+                  </View>
+                  <T small muted>{short(r.signature, 6)} · {ago(r.time)}{r.usd != null ? ` · ~$${Number(r.usd).toFixed(2)}` : ''}</T>
                 </View>
-                <T small muted>{short(r.signature, 6)} · {ago(r.time)}{r.usd != null ? ` · ~$${Number(r.usd).toFixed(2)}` : ''}</T>
               </View>
             ))}
             {act.gaps?.length ? <T small muted>Not loaded: {act.gaps.join(', ')}.</T> : null}

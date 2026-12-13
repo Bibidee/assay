@@ -29,7 +29,7 @@ export function classifyHolders(holders: Holder[], poolAddresses: Set<string>): 
   // If fewer than 10 non-pool holders are listed the adjusted figure covers only the listed holders: say so.
   const coverage: 'full' | 'partial' = top10.length === 10 ? 'full' : 'partial';
   void complete;
-  return { rows, rawTop10Bps: raw, adjustedTop10Bps: top10.reduce((a, h) => a + h.pctBps, 0), excluded, coverage, note: excluded.length ? `${excluded.length} pool address(es) shown separately; only reliably identified pools are excluded.` : 'No reliably identified pool among the listed holders; the adjusted figure equals the raw figure.' };
+  return { rows, rawTop10Bps: raw, adjustedTop10Bps: top10.reduce((a, h) => a + h.pctBps, 0), excluded, coverage, note: excluded.length ? `${excluded.length} pool address(es) shown separately; only reliably identified pools are excluded. Method: raw = combined share of total supply held by the 10 largest listed holders; adjusted = the same measure over the 10 largest listed holders that are not identified pools (pool balances stay in the supply denominator, and the figure covers only the holders CoinGecko lists).` : 'No reliably identified pool among the listed holders; the adjusted figure equals the raw figure.' };
 }
 
 export type DevHolding =

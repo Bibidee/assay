@@ -11,6 +11,15 @@ describe('holder classification', () => {
     expect(r.rows.find((x) => x.address === 'C')!.includedInAdjusted).toBe(true); // "lp pool wallet" is not exactly "LP"
     expect(r.rows.find((x) => x.address === 'B')!.class).toBe('unidentified'); expect(r.adjustedTop10Bps).toBe(2400); expect(r.coverage).toBe('partial');
   });
+  it('adjusted concentration: sums shares of total supply over the 10 largest non-pool holders; out-of-order input is ranked; coverage is partial when fewer than 10 remain', () => {
+    const hs = [H(12, 'K', 100), H(1, 'POOL', 4000, 'LP'), ...Array.from({ length: 10 }, (_, i) => H(i + 2, 'A' + i, 300))];
+    const r = classifyHolders(hs, new Set());
+    expect(r.rawTop10Bps).toBe(4000 + 9 * 300); // ranks 1-10 only
+    expect(r.adjustedTop10Bps).toBe(10 * 300); // pool set aside, next ten non-pool holders by rank (ranks 2-11)
+    expect(r.coverage).toBe('full'); expect(r.note).toMatch(/denominator/);
+    const few = classifyHolders([H(1, 'POOL', 4000, 'LP'), H(2, 'A', 300)], new Set());
+    expect(few.adjustedTop10Bps).toBe(300); expect(few.coverage).toBe('partial');
+  });
   it('no rows = no data, never zero', () => { const r = classifyHolders([], new Set()); expect(r.rawTop10Bps).toBeNull(); expect(r.coverage).toBe('none'); });
 });
 describe('developer holding', () => {

@@ -203,6 +203,9 @@ export interface Decision {
   evaluatedAtMs: number;
   /** true when the user may proceed only after explicit acknowledgement */
   needsAcknowledgement: boolean;
+  /** Full checklist (pass/fail/unknown/not-applicable) and its counts; reasons remain the source of truth. */
+  checks?: import('./checks.js').Check[];
+  checkSummary?: import('./checks.js').CheckSummary;
 }
 
 export interface EvidenceSet {

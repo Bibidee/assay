@@ -8,3 +8,4 @@ export * from './envelope.js';
 export * from './ablation.js';
 export * from './alerts.js';
 export * from './roundup.js';
+export * from './checks.js';

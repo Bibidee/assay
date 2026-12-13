@@ -1,6 +1,7 @@
 import { E18, parseScaled, parseUnits, ratioBps, valueOf } from './fixed.js';
 import { payPremium, quoteGapBps } from './pay.js';
 import { DEFAULT_HARD } from './defaults.js';
+import { buildChecks } from './checks.js';
 import type { Decision, EvidenceSet, HardInvariants, Intent, LiquidityObservation, Observation, PriceObservation, Quote, Reason, SoftPolicy, Status } from './types.js';
 import { TOKEN_2022_PROGRAM, USDC_MAINNET, WSOL_MINT } from './types.js';
 
@@ -139,7 +140,9 @@ export function evaluate(inp: EvaluateInput): Decision {
     }
   }
 
-  return finalize(reasons, premium, gap, nowMs, inp.acknowledged ?? [], policy);
+  const d = finalize(reasons, premium, gap, nowMs, inp.acknowledged ?? [], policy);
+  const { checks, summary } = buildChecks(intent, d.reasons.filter((r) => !(r.code === 'OK' && r.kind === 'info')));
+  return { ...d, checks, checkSummary: summary };
 }
 
 function finalize(reasons: Reason[], premium: Decision['premium'], gap: number | undefined, nowMs: number, acked: string[], policy: SoftPolicy): Decision {

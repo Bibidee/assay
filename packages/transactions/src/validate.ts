@@ -119,7 +119,7 @@ export const ATA_RENT_ALLOWANCE = 2_100_000n; // token account rent (Token-2022 
  * Upper bound on lamports the user may spend on top of the authorized transfer amount, derived from the message itself:
  * signature fee + priority fee (price x limit) + rent for every associated token account the message creates.
  */
-export function feeAllowance(m: DecodedMessage): { total: bigint; base: bigint; priority: bigint; rent: bigint; ataCreates: number } {
+export function feeAllowance(m: DecodedMessage): { total: bigint; base: bigint; priority: bigint; rent: bigint; ataCreates: number; computeUnitLimit: bigint } {
   let price = 0n, limit: bigint | undefined, ataCreates = 0, nonBuiltin = 0n;
   for (const ix of m.instructions) {
     if (ix.kind === 'ata.createIdempotent' || ix.kind === 'ata.create') ataCreates++;
@@ -132,5 +132,16 @@ export function feeAllowance(m: DecodedMessage): { total: bigint; base: bigint; 
   }
   if (limit === undefined) limit = nonBuiltin * 200_000n > 1_400_000n ? 1_400_000n : nonBuiltin * 200_000n;
   const priority = (price * limit + 999_999n) / 1_000_000n; const rent = BigInt(ataCreates) * ATA_RENT_ALLOWANCE;
-  return { total: SIGNATURE_FEE_LAMPORTS * BigInt(m.requiredSignatures) + priority + rent, base: SIGNATURE_FEE_LAMPORTS * BigInt(m.requiredSignatures), priority, rent, ataCreates };
+  return { total: SIGNATURE_FEE_LAMPORTS * BigInt(m.requiredSignatures) + priority + rent, base: SIGNATURE_FEE_LAMPORTS * BigInt(m.requiredSignatures), priority, rent, ataCreates, computeUnitLimit: limit };
+}
+
+/**
+ * The SOL a reviewed transaction can take from the payer, itemised. `maxTotalLamports` equals the bound that simulation and post-execution
+ * reconciliation enforce (principal + signature fees + priority fee + rent of accounts the message creates), so what is displayed is what is enforced.
+ */
+/** Most a wallet may add as priority fee on top of the reviewed message before the executed result is rejected (a wallet may adjust fees; observed: 375 lamports). */
+export const WALLET_PRIORITY_HEADROOM_LAMPORTS = 100_000n;
+export function costBreakdown(m: DecodedMessage, solPrincipalLamports: bigint): { principalLamports: string; networkFeeLamports: string; priorityFeeLamports: string; walletHeadroomLamports: string; accountCreationLamports: string; accountsCreated: number; maxTotalLamports: string } {
+  const a = feeAllowance(m);
+  return { principalLamports: solPrincipalLamports.toString(), networkFeeLamports: a.base.toString(), priorityFeeLamports: a.priority.toString(), walletHeadroomLamports: WALLET_PRIORITY_HEADROOM_LAMPORTS.toString(), accountCreationLamports: a.rent.toString(), accountsCreated: a.ataCreates, maxTotalLamports: (solPrincipalLamports + a.total + WALLET_PRIORITY_HEADROOM_LAMPORTS).toString() };
 }

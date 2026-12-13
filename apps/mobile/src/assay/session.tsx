@@ -1,6 +1,6 @@
-import { explainWalletError, isUserDecline } from './walletErrors'
+import { explainWalletError, isUserDecline, mayFallBack } from './walletErrors'
 import { IS_JUDGE } from './config'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useRef, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { getBase64Decoder } from '@solana/kit'
 import { api, loadTokens, post, setExpiryHandler, setTokens } from './api'
@@ -62,14 +62,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return { v, addr }
   }, [wallet])
 
+  const inFlight = useRef(false)
   const signIn = useCallback(async () => {
+    // Single flight: a second tap, re-render or screen mount can never start a parallel wallet authorization.
+    if (inFlight.current) return
+    inFlight.current = true
     setError(null)
     setStatus('connecting')
     try {
       let r: { v: any; addr: string }
       try { r = await combinedSignIn() } catch (e: any) {
-        if (isUserDecline(e)) throw e // the person said no: no second prompt
-        r = await legacySignIn() // wallet lacks sign-in support or rejected the format: compatibility path
+        // The compatibility path (a second wallet round-trip) is only for "this wallet cannot do sign-in" or "this wallet formats the SIWS text differently".
+        // A decline, a wallet timeout, a network/server failure or a bad signature is reported once and never restarts authentication.
+        if (!mayFallBack(e)) throw e
+        r = await legacySignIn()
       }
       await setTokens({ access: r.v.accessToken, refresh: r.v.refreshToken, address: r.addr })
       setAddress(r.addr)
@@ -77,6 +83,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch (e: any) {
       setError(explainWalletError(e, IS_JUDGE))
       setStatus('signed-out')
+    } finally {
+      inFlight.current = false
     }
   }, [combinedSignIn, legacySignIn])
 

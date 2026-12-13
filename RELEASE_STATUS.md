@@ -81,3 +81,6 @@ Legend: **Verified** = automated or live evidence exists in this repo · **Impl*
 | Judge one-phone test lab | Implemented; fork e2e pays a throw-away recipient from one wallet and verifies from chain | fork; not yet on a device |
 | Haptics, RWA labels in wallet, pay-with-token list | Implemented; UI not exercised on a device | type-check/lint only |
 | Shake-to-scan | **Deferred** (battery/accidental-activation risk) | n/a |
+
+## v0.1.3 corrective release 2026-12-13
+See `RELEASE_NOTES.md`. Workers redeployed (judge `1c0fdd7f-63c0-42b6-a9f9-fa8dc2ed34ee`, production `bcceb679-d667-4b9f-8fe2-2f1ac5c13890`); migration 0008 applied to both databases. Not verified: 0.1.3 on a physical device, push delivery, Phantom acceptance, dApp Store. Development is frozen.

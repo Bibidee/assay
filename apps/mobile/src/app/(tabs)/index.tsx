@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
+import { AssetIcon } from '@/assay/assets'
 import { fmtUnits } from '../../assay/amount'
 import { useCallback, useEffect, useState } from 'react'
 import { useRefreshTick } from '../../assay/refresh'
 import { syncWidget } from '../../assay/widget'
+import { VALUE_LABEL, describeValue } from '../../assay/valuation'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { Text } from '@/assay/text'
 import { router } from 'expo-router'
@@ -44,7 +46,7 @@ export default function Home() {
     try {
       const [w, a] = await Promise.all([get(`/v1/wallet/${s.address}`), get('/v1/alerts/inbox').catch(() => ({ alerts: [] }))])
       setData(w); setInbox(a.alerts ?? [])
-      void syncWidget(w?.referenceValueUsd != null ? Number(w.referenceValueUsd) : null)
+      void syncWidget(w?.referenceValueUsd != null ? Number(w.referenceValueUsd) : null, w?.valuation?.state === 'partial')
     } catch (e: any) { setErr(e.message) }
   }, [s.address])
   const tick = useRefreshTick()
@@ -89,6 +91,7 @@ export default function Home() {
 
   const value = data?.referenceValueUsd != null ? Number(data.referenceValueUsd) : null
   const vstate = data?.valuation?.state
+  const vdesc = describeValue({ value, state: vstate, unpricedCount: data?.valuation?.unpricedCount }, fmtUsd)
   const cw = W * 0.8
   return (
     <Screen large>
@@ -111,13 +114,13 @@ export default function Home() {
         <FadeIn>
           <Hero>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text style={{ color: '#F2B63C', fontSize: 12, fontWeight: '800', letterSpacing: 2.5 }}>REFERENCE VALUE</Text>
+              <Text style={{ color: '#F2B63C', fontSize: 12, fontWeight: '800', letterSpacing: 2.5 }}>{VALUE_LABEL.toUpperCase()}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={hide ? 'Show balance' : 'Hide balance'} onPress={() => setHide(!hide)} hitSlop={12}>
                 <Ionicons name={hide ? 'eye-off-outline' : 'eye-outline'} size={17} color="#D6CEFF" />
               </Pressable>
             </View>
-            <Text style={{ color: '#FFFFFF', fontSize: 56, fontWeight: '700', letterSpacing: -2.2, marginTop: 2 }}>{hide ? '••••••' : value != null ? fmtUsd(value) : vstate === 'no-market-devnet' ? 'No market value' : 'Unavailable'}</Text>
-            <Text style={{ color: '#D6CEFF', fontSize: 12, lineHeight: 17, maxWidth: '80%' }}>{data.valuation?.reason ?? data.valueNote}</Text>
+            <Text style={{ color: '#FFFFFF', fontSize: 56, fontWeight: '700', letterSpacing: -2.2, marginTop: 2 }}>{hide ? '••••••' : vdesc.text}</Text>
+            <Text style={{ color: '#D6CEFF', fontSize: 12, lineHeight: 17, maxWidth: '80%' }}>{vdesc.note}</Text>
             <View style={{ flexDirection: 'row', marginTop: space.lg, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: space.md }}>
               <HeroStat label="SOL" value={hide ? '••' : fmtUnits(data.solLamports, 9, 3)} />
               <HeroStat label="Tokens" value={String(data.holdings?.length ?? 0)} divider />
@@ -164,7 +167,7 @@ export default function Home() {
               return (
                 <Pressable key={p.address} accessibilityRole="button" accessibilityLabel={p.name} onPress={() => p.baseMint && router.push(`/token/${p.baseMint}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: c.border, opacity: pressed ? 0.7 : 1 })}>
                   <Text style={{ color: c.faint, fontSize: 22, fontWeight: '700', width: 28, fontStyle: 'italic' }}>{i + 1}</Text>
-                  <Avatar uri={p.imageUrl} label={sym} size={40} />
+                  <AssetIcon mint={p.baseMint} uri={p.imageUrl} symbol={sym} size={40} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: c.text, fontSize: 17, fontWeight: '800' }}>{sym}</Text>
                     <T small muted>{p.dex ?? 'DEX'}</T>
@@ -188,7 +191,7 @@ export default function Home() {
       <SectionTitle action={inbox.length ? <Text onPress={() => router.push('/watch')} style={{ color: c.accent, fontWeight: '800', fontSize: 13, marginBottom: 4 }}>See all</Text> : undefined}>Alerts</SectionTitle>
       <Card padded={false}>
         {inbox.length === 0 ? <Empty title="No alerts yet" body="Create a price or liquidity rule and ASSAY will tell you when it crosses." action={<Btn small kind="ghost" title="Create a rule" onPress={() => router.push('/watch')} />} /> : inbox.slice(0, 4).map((a, i, arr) => (
-          <ListRow key={a.id} left={<Icon name="notifications" tone="warn" />} title={short(a.mint, 5)} subtitle={`${a.value} · was ${a.prev_value ?? '—'}`} right={<Chevron />} onPress={() => router.push(`/token/${a.mint}`)} last={i === arr.length - 1} />
+          <ListRow key={a.id} left={<AssetIcon mint={a.mint} />} title={short(a.mint, 5)} subtitle={`${a.value} · was ${a.prev_value ?? '—'}`} right={<Chevron />} onPress={() => router.push(`/token/${a.mint}`)} last={i === arr.length - 1} />
         ))}
       </Card>
       <Attribution />

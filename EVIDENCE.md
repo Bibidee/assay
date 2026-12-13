@@ -22,5 +22,13 @@ Every item is labelled with its network. Nothing here is a mainnet confirmation;
 - No installed-device screenshots or video exist (no emulator/device available).
 - CoinGecko sample is a point in time; CoinGecko Analyst access is promotional and ends 31 Dec.
 
+## v0.1.3 evidence classes
+- Physical-device observations: made by the owner on 13 Dec with the 0.1.2 APKs (sign-in prompts, 0.010005375 SOL devnet payment, Earn refusal, swap simulation failure, token inspection, RWA, watch rules). Not repeated for 0.1.3.
+- Public devnet transactions: the owner's devnet payment only.
+- Mainnet evaluations: decisions and quotes; never completed transactions. Unpaid merchant requests are not payments.
+- Private-fork execution: `evidence/fork/`; never a mainnet confirmation.
+- Automated tests: 201 passing (30 files), typecheck, lint, secret scan.
+- Remote database inspection on 13 Dec supports the auth and watch root-cause findings in `RELEASE_NOTES.md`.
+
 ## v0.1.2 additions
 `evidence/perf/v0.1.2-cpu.md` (live Worker CPU/latency per endpoint class), `evidence/device/emulator-0.1.2/` (emulator, partial), `evidence/fork/` (re-run on v0.1.2 code), `docs/DESIGN_NOTES.md`. Evidence classes remain separate: unit / Surfpool fork / live Worker / emulator / physical (none for 0.1.2).

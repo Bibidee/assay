@@ -8,7 +8,7 @@ module.exports = {
     name: judge ? 'ASSAY Judge (devnet)' : 'ASSAY',
     slug: 'assay-seeker',
     scheme: judge ? 'assay-judge' : 'assay',
-    version: '0.1.2',
+    version: '0.1.3',
     orientation: 'portrait',
     userInterfaceStyle: 'automatic',
     icon: './assets/images/icon.png',
@@ -16,7 +16,8 @@ module.exports = {
       // Firebase client config is supplied at build time (never committed): GOOGLE_SERVICES_JSON=/path/google-services.json
       ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
       package: judge ? 'app.assay.seeker.judge' : 'app.assay.seeker',
-      versionCode: 3,
+      versionCode: 4,
+      softwareKeyboardLayoutMode: 'resize',
       adaptiveIcon: {
         backgroundColor: '#142539',
         backgroundImage: './assets/images/android-icon-background.png',

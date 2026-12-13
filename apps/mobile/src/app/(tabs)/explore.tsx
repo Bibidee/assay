@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AssetIcon } from '@/assay/assets'
 import { View } from 'react-native'
 import { Text } from '@/assay/text'
 import { router } from 'expo-router'
@@ -38,11 +39,11 @@ export default function Explore() {
         <Card padded={false} style={{ paddingHorizontal: space.lg }}>
           {cands.length > 1 ? <View style={{ paddingTop: space.md }}><Notice tone="warn">Several tokens share this name. Check the mint address before you continue.</Notice></View> : null}
           {cands.length === 0 ? <Empty title="No match" body="Try the full mint address." /> : cands.map((x, i) => (
-            <ListRow key={x.mint ?? x.address} left={<Avatar uri={x.imageUrl} label={x.symbol} />} title={`${x.symbol ?? '?'} · ${x.name ?? ''}`} subtitle={short(x.mint ?? x.address, 8)} right={<Chevron />} onPress={() => router.push(`/token/${x.mint ?? x.address}`)} last={i === cands.length - 1} />
+            <ListRow key={x.mint ?? x.address} left={<AssetIcon mint={x.mint ?? x.address} uri={x.imageUrl} symbol={x.symbol} />} title={`${x.symbol ?? '?'} · ${x.name ?? ''}`} subtitle={short(x.mint ?? x.address, 8)} right={<Chevron />} onPress={() => router.push(`/token/${x.mint ?? x.address}`)} last={i === cands.length - 1} />
           ))}
         </Card>
       ) : null}
-      <Segmented value={kind} onChange={setKind} options={[['trending', 'Trending'], ['new', 'New'], ['established', 'Established']]} />
+      <Segmented value={kind} onChange={setKind} options={[['trending', 'Trending'], ['new', 'New'], ['established', 'Top pools']]} />
       {meta ? <Text style={[type.caption, { color: c.faint }]}>Ranked by: {meta.rankingBasis}</Text> : null}
       <ErrorNote message={err} />
       {!pools && !err ? <Loading /> : null}
@@ -51,7 +52,7 @@ export default function Explore() {
           {pools.map((p, i) => {
             const up = (p.change24hBps ?? 0) >= 0
             return (
-              <ListRow key={p.address} left={<Avatar uri={p.imageUrl} label={String(p.name).split(' / ')[0]} />} title={p.name} subtitle={`${p.dex ?? 'DEX'} · Reserve ${usd(p.reserveUsdE18)}\n24h volume ${usd(p.volume24hUsdE18)}`}
+              <ListRow key={p.address} left={<AssetIcon mint={p.baseMint} uri={p.imageUrl} symbol={String(p.name).split(' / ')[0]} />} title={p.name} subtitle={`${p.dex ?? 'DEX'} · pool ${short(p.address, 4)} · Reserve ${usd(p.reserveUsdE18)}\n24h volume ${usd(p.volume24hUsdE18)}`}
                 right={p.change24hBps != null ? <Pill label={`${up ? '+' : ''}${(p.change24hBps / 100).toFixed(1)}%`} tone={up ? 'ok' : 'bad'} /> : <Chevron />} onPress={() => p.baseMint && router.push(`/token/${p.baseMint}`)} last={i === pools.length - 1} />
             )
           })}

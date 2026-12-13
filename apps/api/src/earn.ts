@@ -2,7 +2,8 @@ import { PublicKey } from '@solana/web3.js';
 import { DEFAULT_SOFT, evaluated, prepared, propose, evaluate, DEFAULT_HARD, type Intent } from '@assay/decision';
 import { composeEarn, createAtaIdempotent, decodeMessage, EARN_ALLOWED_PROGRAMS, lookupTablesFrom, simulate, validateMessage, PROGRAMS } from '@assay/transactions';
 import type { Expectations, EarnEffects } from '@assay/transactions';
-import { coreDigest } from '@assay/transactions';
+import { coreDigest, costBreakdown } from '@assay/transactions';
+import { explainSimulation } from './simerr.js';
 import { packExp } from './expect.js';
 import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
@@ -78,13 +79,14 @@ export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
     : [{ label: 'userAsset', min: '1' }, { label: 'userShare', exact: (-BigInt(shares!)).toString() }];
   const spec: SimSpec = { watch, tokens, sol: { label: 'userSol', maxDebitExFees: '0', minGain: '0' } };
   const sim = await simulateWithAssertions(c.rpc, compiled.wireBase64, dec, spec);
-  if (sim.err) throw new HttpError(422, 'SIMULATION_FAILED', `Simulation failed: ${JSON.stringify(sim.err)}`);
+  if (sim.err) { const f = explainSimulation(sim.err, (i) => dec.instructions[i]?.program); throw new HttpError(422, 'SIMULATION_FAILED', f.message, f.userFixable ? 'check-balance' : 'retry', { category: f.category, exact: f.exact }); }
   if (!sim.ok) throw new HttpError(422, 'SIMULATED_EFFECTS_REJECTED', `The simulated financial effects are outside what you would approve: ${sim.violations.join('; ').slice(0, 220)}. Nothing was prepared.`);
   // Reviewed exchange-rate band (assets per share x1e9): market rate at review +-2%; unavailable market data means the band cannot be set, so refuse.
   if (perShare <= 0n) throw new HttpError(422, 'RATE_UNAVAILABLE', 'The protocol exchange rate is unavailable; nothing was prepared.');
   const centre = (perShare * 1_000_000_000n) / unit;
   const earn: EarnEffects = { action, shareMint: mk.address, shares, rateLo: ((centre * 98n) / 100n).toString(), rateHi: ((centre * 102n) / 100n + 1n).toString() };
-  const effects = { earn, op, asset, amount, simSpec: spec };
+  const costs = costBreakdown(dec, 0n);
+  const effects = { earn, op, asset, amount, simSpec: spec, maxSolDebitLamports: costs.maxTotalLamports, costs };
   const envl = prepared(evaluated(propose(intent, policy), evidence, undefined, decision, acknowledged), compiled.messageDigest, effects);
   const expiresAt = now() + 55_000;
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, 1, network(env), s.address, op, JSON.stringify(b), JSON.stringify({ intent, envelope: envl, decision, expectedEffects: effects, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight }), envl.envelopeDigest, compiled.messageDigest, expiresAt, 'prepared', now()).run();

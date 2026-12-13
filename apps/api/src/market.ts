@@ -4,13 +4,14 @@ import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import { clients, gatherEvidence, memo } from './services.js';
 import { HttpError, isAddress } from './util.js';
+import { assetMeta, safeImageUrl } from './assets.js';
 
 type Cl = ReturnType<typeof clients>;
 const attribution = 'Data provided by CoinGecko';
 
 export async function discover(c: Cl, kind: string, page: number) {
   const r = await memo(`disc:${kind}:${page}`, 30_000, () => (kind === 'new' ? c.cg.newPools(page) : kind === 'established' ? c.cg.topPools(page) : c.cg.trendingPools('1h', page)));
-  return { kind, page, scope: 'Solana pools (CoinGecko onchain)', fetchedAtMs: r.meta.fetchedAtMs, rankingBasis: kind === 'new' ? 'pool_created_at (most recent first, provider order)' : kind === 'established' ? 'provider default: pools by liquidity/volume' : 'provider trending_pools metric (1h)', pools: r.pools, attribution };
+  return { kind, page, scope: 'Solana pools (CoinGecko onchain)', fetchedAtMs: r.meta.fetchedAtMs, rankingBasis: kind === 'new' ? 'pool_created_at (most recent first, provider order)' : kind === 'established' ? 'CoinGecko default pool ranking (liquidity/volume); a ranking, not an assessment that a token is established or safe' : 'provider trending_pools metric (1h)', pools: r.pools, attribution };
 }
 
 export async function search(c: Cl, q: string) {
@@ -41,6 +42,17 @@ export async function inspect(env: Env, c: Cl, mint: string, amountUnits?: strin
     hold?.top10PctBps !== undefined ? dim('concentration', hold.top10PctBps <= DEFAULT_SOFT.maxTop10HolderBps ? 'pass' : 'fail', `Top-10 holders: ${(hold.top10PctBps / 100).toFixed(1)}%. Concentration is not fraud and known pools/escrow may be included.`, { metric: 'top10_pct_bps', observedAtMs: hold.fetchedAtMs }) : dim('concentration', 'unknown', 'Holder data unavailable.'),
     sec ? dim('security', sec.mintAuthorityPresent || sec.freezeAuthorityPresent ? 'fail' : 'pass', `Provider: mint authority ${sec.mintAuthorityPresent === undefined ? 'unknown' : sec.mintAuthorityPresent ? 'present' : 'none'}, freeze authority ${sec.freezeAuthorityPresent === undefined ? 'unknown' : sec.freezeAuthorityPresent ? 'present' : 'none'}. Absence of flags is not safety.`, { gtScore: sec.gtScore, gtVerified: sec.gtVerified, observedAtMs: sec.fetchedAtMs }) : dim('security', 'unknown', 'No provider security data.'),
   ];
+  // Which rule family each observation belongs to, and the threshold it is judged against (policy values are the defaults; the user's own policy applies at evaluation).
+  const usd0 = (e18: string) => `$${formatScaled(BigInt(e18), 18, 0)}`;
+  const rule: Record<string, { kind: 'safety' | 'policy'; threshold: string }> = {
+    identity: { kind: 'safety', threshold: 'Mint must verify on-chain; blocked Token-2022 extensions fail and cannot be overridden' },
+    liquidity: { kind: 'policy', threshold: `Reported pool reserve at least ${usd0(DEFAULT_SOFT.minReserveUsdE18)}` },
+    activity: { kind: 'policy', threshold: `24h volume at least ${usd0(DEFAULT_SOFT.minVolume24hUsdE18)}` },
+    concentration: { kind: 'policy', threshold: `Top-10 holders at most ${(DEFAULT_SOFT.maxTop10HolderBps / 100).toFixed(0)}% of supply (provider figure, pools not set aside here)` },
+    security: { kind: 'policy', threshold: 'No mint or freeze authority unless you allow it in Policy' },
+  };
+  for (const d of dims as any[]) Object.assign(d, rule[d.name]);
+  const summary = { pass: dims.filter((d) => d.outcome === 'pass').length, fail: dims.filter((d) => d.outcome === 'fail').length, unknown: dims.filter((d) => d.outcome === 'unknown').length, total: dims.length };
   // Size ladder (measured quotes only, capped) when amount given and swaps available.
   let ladder: any[] | undefined;
   if (amountUnits && flagOn(env, 'SWAP') && f) {
@@ -50,7 +62,7 @@ export async function inspect(env: Env, c: Cl, mint: string, amountUnits?: strin
       try { const q = await c.jup.order({ inputMint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', outputMint: mint, amount: amt }); ladder.push({ multiple: Number(mult), inUnits: amt, outUnits: q.quote.outAmount, priceImpactBps: q.quote.priceImpactBps, route: q.quote.route, fetchedAtMs: q.quote.fetchedAtMs }); } catch { ladder.push({ multiple: Number(mult), unavailable: true }); }
     }
   }
-  return { mint, network: network(env), name: info?.info?.name, symbol: info?.info?.symbol, imageUrl: info?.info?.imageUrl, priceUsdE18: px?.priceE18, priceFetchedAtMs: px?.fetchedAtMs, pools: pools?.pools.slice(0, 5), dimensions: dims, sizeLadderUsdcIn: ladder, gaps, disclaimer: 'Starting point for due diligence; not investment advice. Eligibility describes policy at observation time, not a prediction.', attribution };
+  return { mint, network: network(env), name: info?.info?.name, symbol: info?.info?.symbol, imageUrl: info?.info?.imageUrl, priceUsdE18: px?.priceE18, priceFetchedAtMs: px?.fetchedAtMs, pools: pools?.pools.slice(0, 5), dimensions: dims, evidenceSummary: summary, sizeLadderUsdcIn: ladder, gaps, disclaimer: 'Starting point for due diligence; not investment advice. Eligibility describes policy at observation time, not a prediction.', attribution };
 }
 
 export async function rwa(env: Env, c: Cl) {
@@ -59,10 +71,28 @@ export async function rwa(env: Env, c: Cl) {
   return { enabled: true, assets: markets.assets.slice(0, 100), issuers: issuers.issuers, note: 'A token is not direct ownership of the underlying instrument. Mapping is by verified Solana mint from the issuer endpoint.', attribution };
 }
 
-export async function rwaIssuerSolana(c: Cl, issuerId: string) {
-  const r = await memo(`rwai:${issuerId}`, 600_000, () => c.cg.rwaIssuer(issuerId));
-  const tokens = rwaSolanaTokens(r.issuer);
-  return { issuer: { id: r.issuer.id, name: r.issuer.name, marketCap: r.issuer.market_cap }, solanaTokens: tokens.slice(0, 200), count: tokens.length, attribution };
+/** Human-readable symbol: the on-chain/CoinGecko token symbol when known, else the provider symbol upper-cased (the issuer endpoint lists them lowercase). */
+export function displaySymbol(metaSymbol: string | null | undefined, providerSymbol: string | null | undefined): string {
+  const m = (metaSymbol ?? '').trim(); if (m) return m;
+  return String(providerSymbol ?? '').trim().toUpperCase();
+}
+
+export async function rwaIssuerSolana(env: Env, c: Cl, issuerId: string) {
+  const r = await memo(`rwai:${issuerId}`, 600_000, () => c.cg.rwaIssuer(issuerId)).catch((e) => { throw /404|not.?found/i.test(String(e?.message ?? e)) || e?.status === 404 ? new HttpError(404, 'ISSUER_NOT_FOUND', 'No such issuer in CoinGecko\'s RWA directory') : e; });
+  if (!r.issuer?.id) throw new HttpError(404, 'ISSUER_NOT_FOUND', 'No such issuer in CoinGecko\'s RWA directory');
+  const tokens = rwaSolanaTokens(r.issuer).slice(0, 60);
+  const mints = tokens.map((t) => t.mint);
+  const metas: Record<string, any> = {};
+  for (let i = 0; i < mints.length; i += 30) Object.assign(metas, (await assetMeta(env, c, mints.slice(i, i + 30)).catch(() => ({ assets: {} as Record<string, any> }))).assets);
+  const px = mints.length ? await memo(`rwapx:${issuerId}`, 60_000, () => c.cg.tokenPrices(mints)).catch(() => null) : null;
+  const price = new Map((px?.prices ?? []).map((p) => [p.mint, p]));
+  const solanaTokens = tokens.map((t) => { const m = metas[t.mint]; const p = price.get(t.mint); return {
+    mint: t.mint, symbol: displaySymbol(m?.symbol, t.symbol), name: m?.name || t.name, instrumentName: t.name, providerSymbol: t.symbol, coingeckoId: t.coingeckoId, decimals: m?.decimals ?? null, imageUrl: m?.imageUrl ?? null,
+    priceUsdE18: p?.priceE18 ?? null, change24hBps: p?.change24hBps ?? null, priceObservedAtMs: p?.fetchedAtMs ?? null };
+  });
+  const iss: any = r.issuer;
+  return { issuer: { id: iss.id, name: iss.name, imageUrl: safeImageUrl(iss.image), marketCap: iss.market_cap, volume24h: iss.volume_24h ?? null, updatedAt: iss.updated_at ?? null }, solanaTokens, count: tokens.length,
+    note: 'Each row is a token issued by this issuer; it is not the issuer itself and not direct ownership of any underlying company or instrument. Trading eligibility is decided per token by ASSAY safety rules and is not weakened for any asset.', attribution };
 }
 
 /** CoinGecko-classified tokenised real-world assets on Solana: mint -> issuer. Built from the issuer endpoints (verified mints only), cached 6 h in D1. Free tier: ~1 call per issuer per 6 h. */
@@ -80,11 +110,12 @@ export async function rwaMintMap(env: Env, c: Cl): Promise<{ map: Record<string,
 }
 
 /** Why the reference value is (not) available. Unknown is never presented as zero. */
-export function valuationOf(net: string, priced: boolean, emptyWallet: boolean): { state: 'priced' | 'empty' | 'no-market-devnet' | 'provider-unavailable'; reason: string } {
-  if (net !== 'mainnet') return { state: 'no-market-devnet', reason: 'Devnet test assets have no market price, so no reference value is shown. Balances below are read directly from devnet.' };
-  if (!priced) return { state: 'provider-unavailable', reason: 'CoinGecko pricing could not be reached just now. Balances are still read from the chain; try again shortly.' };
-  if (emptyWallet) return { state: 'empty', reason: 'This wallet holds no SOL or tokens on mainnet.' };
-  return { state: 'priced', reason: 'CoinGecko reference market value.' };
+export function valuationOf(net: string, priced: boolean, emptyWallet: boolean, unpricedCount = 0): { state: 'priced' | 'partial' | 'empty' | 'no-market-devnet' | 'provider-unavailable'; reason: string; unpricedCount: number } {
+  if (net !== 'mainnet') return { state: 'no-market-devnet', unpricedCount, reason: 'Devnet test assets have no market price, so no reference value is shown. Balances below are read directly from devnet.' };
+  if (!priced) return { state: 'provider-unavailable', unpricedCount, reason: 'CoinGecko pricing could not be reached just now. Balances are still read from the chain; try again shortly.' };
+  if (emptyWallet) return { state: 'empty', unpricedCount, reason: 'This wallet holds no SOL or tokens on mainnet.' };
+  if (unpricedCount > 0) return { state: 'partial', unpricedCount, reason: `At least this much: ${unpricedCount} token${unpricedCount === 1 ? ' has' : 's have'} no CoinGecko price and ${unpricedCount === 1 ? 'is' : 'are'} not counted (never treated as zero).` };
+  return { state: 'priced', unpricedCount, reason: 'CoinGecko reference market value.' };
 }
 export async function wallet(env: Env, c: Cl, address: string) {
   if (!isAddress(address)) throw new HttpError(400, 'BAD_ADDRESS', 'Invalid address');
@@ -100,6 +131,6 @@ export async function wallet(env: Env, c: Cl, address: string) {
   const holdingsOut = holdings.map((h) => ({ ...h, rwa: rwaMap?.map[h.mint] ? { ...rwaMap.map[h.mint], note: 'CoinGecko-classified tokenised real-world asset. A token is not legal ownership of the underlying instrument.' } : null }));
   const solRow = priced.get('11111111111111111111111111111111'); const solValueUsd = solRow ? usd(sol.toString(), 9, solRow.price_usd) : null;
   const freshTotal = holdings.reduce((a, h) => a + (h.valueUsd ?? 0), 0) + (solValueUsd ?? 0);
-  return { address, network: network(env), solLamports: sol.toString(), holdings: holdingsOut, rwaClassification: rwaMap ? { coverage: rwaMap.complete ? 'complete' : 'partial', basis: 'CoinGecko RWA issuer endpoints, verified Solana mints' } : { coverage: 'unavailable' }, referenceValueUsd: cg ? freshTotal.toFixed(2) : null, valuation: valuationOf(network(env), !!cg, sol === 0n && holdings.length === 0), solValueUsd, providerBalanceStale: stale, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
+  return { address, network: network(env), solLamports: sol.toString(), holdings: holdingsOut, rwaClassification: rwaMap ? { coverage: rwaMap.complete ? 'complete' : 'partial', basis: 'CoinGecko RWA issuer endpoints, verified Solana mints' } : { coverage: 'unavailable' }, referenceValueUsd: cg ? freshTotal.toFixed(2) : null, valuation: valuationOf(network(env), !!cg, sol === 0n && holdings.length === 0, holdings.filter((h) => h.valueUsd === null).length), solValueUsd, providerBalanceStale: stale, valueNote: 'CoinGecko reference market value; not a guaranteed liquidation value.', pnl: pnl ? { covered: pnl.covered, realizedUsd: pnl.covered ? pnl.realizedUsd : null, unrealizedUsd: pnl.covered ? pnl.unrealizedUsd : null, status: pnl.covered ? 'provider-estimate' : 'unknown (no provider coverage or acquisition history)' } : { status: 'unknown' }, attribution };
 }
 void evaluate; void ablate; void ({} as Intent);

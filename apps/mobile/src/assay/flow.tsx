@@ -6,11 +6,15 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { get, post } from './api'
 import { signPrepared } from './tx'
 import { Btn, Card, ErrorNote, Notice, Pill, Row, SectionTitle, T } from './ui'
-import { Premium, ReasonList, Stepper, Verdict } from './verdict'
+import { CheckList, Premium, ReasonList, Stepper, Verdict } from './verdict'
 import { EXPLORER, IS_JUDGE } from './config'
 import { short } from './ui'
+import { fmtUnits } from './amount'
+import { useAssets } from './assets'
+import { checkFunds, useFunds, type FundsNeed } from './funds'
 import { useColors } from './theme'
-import { Linking, View } from 'react-native'
+import { Linking, Share, View } from 'react-native'
+import * as Clipboard from 'expo-clipboard'
 import { Text } from '@/assay/text'
 
 import { clearIfTerminal, foreignUnresolved, loadInflight, mayDiscardAfterError, saveInflight, stateFromStatus, updateInflight, type Inflight, type KV } from './inflight'
@@ -45,7 +49,9 @@ export function useProtectedFlow() {
   const signedRef = useRef<{ intentId: string; revision: number; signed: string; address: string } | null>(null)
 
   const fail = (e: any) => {
-    setError(String(e?.message ?? e))
+    // Plain explanation first; the exact network error stays attached for diagnostics.
+    const exact = e?.detail?.exact !== undefined ? `\n\nDiagnostic (${e.detail.category ?? 'error'}): ${JSON.stringify(e.detail.exact)}` : ''
+    setError(String(e?.message ?? e) + exact)
     setPhase('failed')
   }
 
@@ -192,7 +198,26 @@ export function useProtectedFlow() {
 export function FlowPanel({ flow }: { flow: ReturnType<typeof useProtectedFlow> }) {
   const c = useColors()
   const { ev, prep, phase, result } = flow
+  const asset = useAssets([ev?.intent?.input?.mint, ev?.intent?.output?.mint])
+  const [tech, setTech] = useState(false)
+  const funds = useFunds()
   if (!ev) return <ErrorNote message={flow.error} />
+  const symOf = (a?: { mint: string }) => (!a ? '' : a.mint === 'SOL' ? 'SOL' : asset(a.mint)?.symbol ?? short(a.mint, 4))
+  /** Human amount + symbol; base units stay in the technical details. */
+  const human = (units: string | bigint | undefined, a?: { mint: string; decimals: number }, frac = 6) => (units === undefined || !a ? '—' : `${fmtUnits(units, a.decimals, frac)} ${symOf(a)}`)
+  const inA = ev.intent?.input, outA = ev.intent?.output
+  const SOLA = { mint: 'SOL', decimals: 9 }
+  // Funding pre-check: evaluating a market never needs funds; preparing a transaction does. Unknown balances never block.
+  let need: FundsNeed | null = null
+  try {
+    const op = ev.intent?.operation
+    if ((op === 'swap' || op === 'pay-any-token') && inA && ev.quote) need = { mint: inA.mint, units: BigInt(ev.quote.inAmount), symbol: symOf(inA), decimals: inA.decimals }
+    else if ((op === 'pay-direct' || op === 'transfer-raw' || op === 'earn-deposit') && inA) need = { mint: inA.mint, units: BigInt(ev.intent.amountUnits), symbol: symOf(inA), decimals: inA.decimals, createsAccount: op === 'earn-deposit' }
+  } catch { need = null }
+  const fv = checkFunds(funds, need, (u, d) => fmtUnits(u, d, 6))
+  const costs = prep?.expectedEffects?.costs
+  const stl = prep?.expectedEffects?.settlement
+  const stlAsset = stl ? (inA?.mint === stl.mint ? inA : outA?.mint === stl.mint ? outA : undefined) : undefined
   const d = ev.decision
   const busy = ['evaluating', 'preparing', 'signing', 'submitting', 'confirming'].includes(phase)
   const q = ev.quote
@@ -207,29 +232,55 @@ export function FlowPanel({ flow }: { flow: ReturnType<typeof useProtectedFlow> 
       <Card>
         <SectionTitle>Evidence</SectionTitle>
         <ReasonList reasons={d.reasons} ack={flow.ack} onAck={(code, v) => flow.setAck({ ...flow.ack, [code]: v })} canAck={d.status === 'review' && (phase === 'evaluated' || phase === 'changed')} />
+        <SectionTitle>Checks performed</SectionTitle>
+        <CheckList checks={d.checks} />
       </Card>
       {q ? (
         <Card>
           <SectionTitle>{prep ? 'Refreshed quote (what you are approving)' : 'Executable quote'}</SectionTitle>
-          <Row k="You pay at most (base units)" v={String(q.inAmount)} />
-          <Row k="You receive at least (base units)" v={String(q.minOutAmount)} strong />
+          <Row k="You pay at most" v={human(q.inAmount, inA)} />
+          <Row k="You expect to receive" v={human(q.outAmount, outA ?? inA)} />
+          <Row k="You receive at least (minimum)" v={human(q.minOutAmount, outA ?? inA)} strong />
           {typeof q.priceImpactBps === 'number' ? <Row k="Price impact" v={`${(q.priceImpactBps / 100).toFixed(2)}%`} /> : null}
-          <T small muted>{IS_JUDGE ? 'Devnet test assets.' : 'Mainnet quote; it expires within about a minute.'}</T>
+          <T small muted>{IS_JUDGE ? 'Devnet test assets. ' : 'Mainnet quote; it expires within about a minute. '}This is an executable quote from the swap route. The CoinGecko price shown elsewhere is a market reference, not a promise of this price.</T>
         </Card>
       ) : null}
+      {!prep && !fv.ok ? <Notice tone="warn">{`${fv.message} You can still review the verdict above without funds.`}</Notice> : null}
       {flow.changes.length ? <Notice tone="warn">{`Changed since you reviewed: ${flow.changes.join('; ')}.`}</Notice> : null}
       {prep ? (
         <Card tone="accent">
           <SectionTitle>What your wallet will sign</SectionTitle>
           <Row k="Message fingerprint" v={prep.messageDigest.slice(0, 20) + '…'} />
-          {prep.expectedEffects?.maxSolDebitLamports ? <Row k="Most SOL that can leave (incl. fees, lamports)" v={String(prep.expectedEffects.maxSolDebitLamports)} /> : null}
-          {prep.expectedEffects?.minOutUnits ? <Row k="You receive at least (base units)" v={String(prep.expectedEffects.minOutUnits)} strong /> : null}
-          {prep.expectedEffects?.settlementUnits ? <Row k="Merchant receives exactly (base units)" v={String(prep.expectedEffects.settlementUnits)} strong /> : null}
+          {costs ? (
+            <>
+              {BigInt(costs.principalLamports) > 0n ? <Row k="SOL you spend (principal)" v={human(costs.principalLamports, SOLA, 9)} /> : null}
+              <Row k="Network fee (est.)" v={human(costs.networkFeeLamports, SOLA, 9)} />
+              {costs.walletHeadroomLamports ? <Row k="Wallet fee allowance (max)" v={human(costs.walletHeadroomLamports, SOLA, 9)} /> : null}
+              {BigInt(costs.priorityFeeLamports) > 0n ? <Row k="Priority fee (max)" v={human(costs.priorityFeeLamports, SOLA, 9)} /> : null}
+              {costs.accountsCreated > 0 ? <Row k={`Account creation (${costs.accountsCreated}, refundable rent)`} v={human(costs.accountCreationLamports, SOLA, 9)} /> : null}
+              <Row k="Most SOL that can leave (total)" v={human(costs.maxTotalLamports, SOLA, 9)} strong />
+            </>
+          ) : null}
+          {stl && stlAsset ? <Row k="Recipient receives exactly" v={human(stl.units, stlAsset)} strong /> : null}
+          {prep.expectedEffects?.directSol ? <Row k="Recipient receives exactly" v={human(prep.expectedEffects.directSol.lamports, SOLA, 9)} strong /> : null}
+          {prep.expectedEffects?.minOutUnits ? <Row k="You receive at least (minimum)" v={human(prep.expectedEffects.minOutUnits, outA ?? inA)} strong /> : null}
+          {prep.expectedEffects?.maxInUnits ? <Row k="You pay at most" v={human(prep.expectedEffects.maxInUnits, inA)} /> : null}
+          <Btn kind="ghost" small title={tech ? 'Hide technical details' : 'Technical details (raw base units)'} onPress={() => setTech(!tech)} />
+          {tech ? (
+            <View style={{ gap: 2 }}>
+              {costs ? <Row k="Max SOL debit (lamports)" v={String(costs.maxTotalLamports)} /> : null}
+              {costs ? <Row k="Principal / fee / priority / rent (lamports)" v={`${costs.principalLamports} / ${costs.networkFeeLamports} / ${costs.priorityFeeLamports} / ${costs.accountCreationLamports} (+${costs.walletHeadroomLamports ?? 0} wallet allowance)`} /> : null}
+              {prep.expectedEffects?.maxInUnits ? <Row k="Max input (base units)" v={String(prep.expectedEffects.maxInUnits)} /> : null}
+              {prep.expectedEffects?.minOutUnits ? <Row k="Min output (base units)" v={String(prep.expectedEffects.minOutUnits)} /> : null}
+              {stl ? <Row k="Settlement (base units)" v={String(stl.units)} /> : null}
+              <Row k="Message digest" v={String(prep.messageDigest)} />
+            </View>
+          ) : null}
           <T small muted>ASSAY checks this fingerprint again after your wallet signs. If anything changed, nothing is sent.</T>
         </Card>
       ) : null}
       <ErrorNote message={flow.error} />
-      {(phase === 'evaluated' || phase === 'changed') && d.status !== 'blocked' && d.status !== 'unknown' ? <Btn title={phase === 'changed' ? 'Approve refreshed terms' : 'Prepare for signing'} onPress={flow.prepare} disabled={!flow.allAcked} busy={busy} /> : null}
+      {(phase === 'evaluated' || phase === 'changed') && d.status !== 'blocked' && d.status !== 'unknown' ? <Btn title={phase === 'changed' ? 'Approve refreshed terms' : 'Prepare for signing'} onPress={flow.prepare} disabled={!flow.allAcked || !fv.ok} busy={busy} /> : null}
       {phase === 'evaluated' && (d.status === 'blocked' || d.status === 'unknown') ? <Notice tone={d.status === 'blocked' ? 'bad' : 'warn'}>{d.status === 'unknown' ? 'ASSAY will not proceed without the missing evidence. Try again shortly.' : 'This cannot be overridden. Choose a different asset or amount.'}</Notice> : null}
       {phase === 'unconfirmed' ? <Btn title="Check status / retry send" onPress={flow.checkStatus} /> : null}
       {phase === 'prepared' ? <Btn title="Review and sign in wallet" onPress={flow.signAndSubmit} /> : null}
@@ -240,6 +291,10 @@ export function FlowPanel({ flow }: { flow: ReturnType<typeof useProtectedFlow> 
             <Pill label={verified ? 'Verified on chain' : deviated ? 'Confirmed, NOT verified' : STATUS_LABEL[String(result.status ?? 'submitted')] ?? String(result.status ?? 'submitted')} tone={verified ? 'ok' : deviated ? 'bad' : 'warn'} dot />
           </View>
           <Row k="Signature" v={short(result.signature, 8)} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Btn kind="secondary" small title="Copy signature" onPress={async () => { await Clipboard.setStringAsync(String(result.signature)); haptic.tick() }} /></View>
+            <View style={{ flex: 1 }}><Btn kind="secondary" small title="Share link" onPress={() => Share.share({ message: `${IS_JUDGE ? 'ASSAY devnet transaction' : 'ASSAY transaction'}: ${EXPLORER(result.signature)}` })} /></View>
+          </View>
           {result.verdict ? <Row k="Payment check" v={result.verdict.paid ? 'Exact amount, recipient and reference matched' : String(result.verdict.exception ?? 'Not matched')} /> : null}
           {result.deviation ? <Notice tone="bad">{result.deviation}</Notice> : null}
           <Btn kind="secondary" small title="Open in explorer" onPress={() => Linking.openURL(EXPLORER(result.signature))} />

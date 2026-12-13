@@ -4,6 +4,7 @@ import { View } from 'react-native'
 import { Text } from '@/assay/text'
 import { useLocalSearchParams } from 'expo-router'
 import { get } from '@/assay/api'
+import { AssetIcon } from '@/assay/assets'
 import { FlowPanel, useProtectedFlow } from '@/assay/flow'
 import { useSession } from '@/assay/session'
 import { Attribution, Btn, Card, ErrorNote, Hero, Loading, Notice, Pill, Row, Screen, T, short } from '@/assay/ui'
@@ -17,7 +18,7 @@ export default function Pay() {
   const [req, setReq] = useState<any>(null)
   const [err, setErr] = useState<string | null>(null)
   const flow = useProtectedFlow()
-  useEffect(() => { get(`/v1/pay/${id}`).then(setReq).catch((e) => setErr(e.message)) }, [id])
+  useEffect(() => { get(`/v1/pay/${id}`).then(setReq).catch((e) => setErr(e?.code === 'NOT_FOUND' ? `This payment request was not found on ${CLUSTER}. If it was created in the ${IS_JUDGE ? 'mainnet (assay)' : 'devnet test (assay-judge)'} build, open it in that app.` : e?.code === 'BAD_ID' || e?.status === 400 ? 'This is not a valid ASSAY payment request link.' : e.message)) }, [id])
   if (!req && !err) return <Screen><Loading /></Screen>
   if (req && req.network !== CLUSTER) return <Screen><Notice tone="bad">{`This request is for ${req.network}; this build only pays on ${CLUSTER}. Nothing was opened.`}</Notice></Screen>
   const human = req ? fmtUnits(req.units, req.decimals, req.decimals) : ''
@@ -83,7 +84,7 @@ function AnyToken({ address, units, onPick }: { address: string; units: string; 
       <T bold>Pay with a token you hold</T>
       {usable.length ? usable.map((r) => (
         <View key={r.mint} style={{ gap: 2, paddingVertical: 4 }}>
-          <T>{r.symbol} · balance {r.balance}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><AssetIcon mint={r.mint} symbol={r.symbol} size={28} /><T>{r.symbol} · balance {r.balance}</T></View>
           <T small muted>Needs about {r.est} {r.symbol} (CoinGecko reference estimate). The exact quote and your reviewed maximum spend are shown before you sign.</T>
           <Btn kind="secondary" small title={`Review paying with ${r.symbol}`} onPress={() => onPick(r.mint)} />
         </View>

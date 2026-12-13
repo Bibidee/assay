@@ -6,6 +6,7 @@ import { clients, usageRecorder } from './services.js';
 import { HttpError, body, isAddress, json, now, rid } from './util.js';
 import * as market from './market.js';
 import * as intel from './intel.js';
+import * as assets from './assets.js';
 import { seekerInfo, resolveName } from './seeker.js';
 import { quote as fxQuote } from './fx.js';
 import * as wintel from './wallet-intel.js';
@@ -61,8 +62,9 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (m === 'GET' && p.startsWith('/v1/market/intel/')) return done(json(await intel.intel(env, c, p.split('/')[4]!)));
   if (m === 'GET' && p.startsWith('/v1/market/chart/')) return done(json(await intel.chart(env, c, p.split('/')[4]!, url.searchParams.get('range') ?? '24h')));
   if (m === 'GET' && p.startsWith('/v1/market/tokens/')) return done(json(await market.inspect(env, c, p.split('/')[4]!, url.searchParams.get('amount') ?? undefined)));
+  if (m === 'GET' && p === '/v1/assets/meta') return done(json(await assets.assetMeta(env, c, (url.searchParams.get('mints') ?? '').split(',').map((x) => x.trim()).filter(Boolean))));
   if (m === 'GET' && p === '/v1/market/rwa') return done(json(await market.rwa(env, c)));
-  if (m === 'GET' && p.startsWith('/v1/market/rwa/issuers/')) return done(json(await market.rwaIssuerSolana(c, decodeURIComponent(p.split('/')[5]!))));
+  if (m === 'GET' && p.startsWith('/v1/market/rwa/issuers/')) return done(json(await market.rwaIssuerSolana(env, c, decodeURIComponent(p.split('/')[5]!))));
   if (m === 'GET' && p === '/v1/fx/quote') return done(json(await fxQuote(env, c, url.searchParams.get('currency') ?? '', url.searchParams.get('amount') ?? '')));
   if (m === 'GET' && p === '/v1/seeker/resolve') return done(json(await resolveName(env, url.searchParams.get('name') ?? '')));
   if (m === 'GET' && p.startsWith('/v1/seeker/')) return done(json(await seekerInfo(env, p.split('/')[3]!)));
@@ -97,10 +99,11 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (m === 'GET' && p.startsWith('/v1/groups/')) return json(await groups.getGroup(env, c, s, p.split('/')[3]!));
   if (m === 'POST' && p === '/v1/roundups') return json(await groups.recordRoundup(env, c, s, await body(req)));
   if (m === 'GET' && p === '/v1/roundups') return json(await groups.roundupSummary(env, s));
-  if (m === 'POST' && p === '/v1/watch/rules') return json(await watch.createRule(env, s, await body(req)));
+  if (m === 'POST' && p === '/v1/watch/rules') return json(await watch.createRule(env, c, s, await body(req)));
   if (m === 'GET' && p === '/v1/watch/rules') return json(await watch.listRules(env, s));
   if (m === 'DELETE' && p === '/v1/devices') return json(await watch.revokeDevice(env, s, await body(req)));
   if (m === 'POST' && p === '/v1/devices') return json(await watch.registerDevice(env, s, await body(req)));
+  if (m === 'POST' && p === '/v1/alerts/test-push') { await rateLimit(env, `testpush:${s.address}`, 5, 3_600_000); return json(await watch.testPush(env, s)); }
   if (m === 'GET' && p === '/v1/alerts/inbox') return json(await watch.inbox(env, s));
 
   // ---- intents / transactions ----

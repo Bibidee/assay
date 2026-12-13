@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AssetIcon } from '@/assay/assets'
 import { Pressable, View } from 'react-native'
 import { Text } from '@/assay/text'
 import { Stack, useLocalSearchParams } from 'expo-router'
@@ -28,7 +29,10 @@ export default function Inspect() {
     void flow.start('/v1/intents', { operation: 'swap', inputMint: 'SOL', outputMint: mint, amountUnits: units })
   }
   const price = d?.priceUsdE18 ? Number(formatScaled(BigInt(d.priceUsdE18), 18, 6)) : null
-  const fails = d?.dimensions?.filter((x: any) => x.outcome === 'fail').length ?? 0
+  const ev = d?.evidenceSummary ?? { pass: 0, fail: 0, unknown: 0, total: 0 }
+  // Never "all clear" while anything is unknown: the pill states the real counts.
+  const evTone = ev.fail ? 'warn' : ev.unknown ? 'muted' : 'ok'
+  const evLabel = ev.fail ? `${ev.fail} failed · ${ev.unknown} unknown · ${ev.pass} passed` : ev.unknown ? `${ev.unknown} unknown · ${ev.pass} passed` : `${ev.pass} of ${ev.total} passed`
 
   return (
     <Screen>
@@ -39,7 +43,7 @@ export default function Inspect() {
         <>
           <Hero>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <Avatar uri={d.imageUrl} label={d.symbol} size={52} />
+              <AssetIcon mint={d.mint} uri={d.imageUrl} symbol={d.symbol} size={52} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: '#F4F7FA', fontSize: 22, fontWeight: '800' }}>{d.symbol}</Text>
                 <Text style={[type.caption, { color: c.onHeroMuted }]}>{d.name} · {short(String(mint), 6)}</Text>
@@ -49,7 +53,7 @@ export default function Inspect() {
             <Text style={[type.caption, { color: c.onHeroMuted }]}>CoinGecko reference price{d.priceFetchedAtMs ? ` · ${new Date(d.priceFetchedAtMs).toLocaleTimeString()}` : ''}. Not an executable price.</Text>
           </Hero>
 
-          <SectionTitle action={<Pill label={fails ? `${fails} to look at` : 'All clear'} tone={fails ? 'warn' : 'ok'} dot />}>Evidence</SectionTitle>
+          <SectionTitle action={<Pill label={evLabel} tone={evTone} dot />}>Evidence</SectionTitle>
           <Card>
             {d.dimensions.map((x: any) => {
               const col = x.outcome === 'pass' ? c.ok : x.outcome === 'fail' ? c.warn : c.faint
@@ -61,6 +65,7 @@ export default function Inspect() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[type.heading, { color: c.text, fontSize: 16, textTransform: 'capitalize' }]}>{x.name}</Text>
                     <T small muted>{x.detail}</T>
+                    <T small muted>{x.kind === 'safety' ? 'Safety rule (cannot be overridden)' : 'Your policy (configurable)'} · {x.outcome === 'unknown' ? 'Unknown: not counted as safe' : x.outcome === 'pass' ? 'Passed' : 'Failed'}. {x.threshold}</T>
                   </View>
                 </View>
               )

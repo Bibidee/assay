@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePayTarget } from '../../apps/mobile/src/assay/paylink';
+import { otherNetworkOf, parsePayTarget } from '../../apps/mobile/src/assay/paylink';
 
 const id = '0123456789abcdef01234567';
 describe('regression: network-specific deep links, no unverified domains', () => {
@@ -31,5 +31,15 @@ describe('token QR targets', () => {
   it('payment ids still win', () => {
     const id = 'a'.repeat(24);
     expect(parseScanTarget(id, false)).toEqual({ kind: 'pay', id });
+  });
+});
+
+describe('wrong-network links', () => {
+  it('each build recognises the other build\'s scheme and refuses to open it', () => {
+    expect(otherNetworkOf('assay-judge://pay/' + 'a'.repeat(24), false)).toBe('devnet');
+    expect(otherNetworkOf('assay://pay/' + 'a'.repeat(24), true)).toBe('mainnet');
+    expect(otherNetworkOf('assay://pay/' + 'a'.repeat(24), false)).toBeNull();
+    expect(otherNetworkOf('assay-judge://pay/' + 'a'.repeat(24), true)).toBeNull();
+    expect(parsePayTarget('assay-judge://pay/' + 'a'.repeat(24), false)).toBeNull();
   });
 });
