@@ -7,7 +7,7 @@ import { syncWidget } from '../../assay/widget'
 import { VALUE_LABEL, describeValue } from '../../assay/valuation'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { Text } from '@/assay/text'
-import { router } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { get } from '@/assay/api'
 import { Geo, Hatch } from '@/assay/art'
@@ -51,6 +51,9 @@ export default function Home() {
   }, [s.address])
   const tick = useRefreshTick()
   useEffect(() => { void load() }, [load, tick])
+  // Returning to Home (e.g. from the alerts screen) always re-reads the inbox so the badge is never stale.
+  useFocusEffect(useCallback(() => { void load() }, [load]))
+  const unread = inbox.filter((a) => !a.read).length
 
   if (s.status === 'loading') return <Screen large><Loading /></Screen>
 
@@ -102,9 +105,9 @@ export default function Home() {
           <Text style={{ color: c.text, fontSize: 19, fontWeight: '700' }}>{short(s.address!, 4)}</Text>
         </View>
         <Pill label={IS_JUDGE ? 'Devnet' : 'Mainnet'} tone={IS_JUDGE ? 'warn' : 'accent'} dot />
-        <Pressable accessibilityRole="button" accessibilityLabel={`Alerts, ${inbox.length} new`} onPress={() => router.push('/watch')} style={{ width: 44, height: 44, borderRadius: 12, borderWidth: 1.5, borderColor: c.text, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Alerts, ${unread} new`} onPress={() => router.push('/watch')} style={{ width: 44, height: 44, borderRadius: 12, borderWidth: 1.5, borderColor: c.text, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="notifications-outline" size={21} color={c.text} />
-          {inbox.length ? <View style={{ position: 'absolute', top: -6, right: -6, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: c.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: INK, fontSize: 10, fontWeight: '800' }}>{inbox.length}</Text></View> : null}
+          {unread ? <View style={{ position: 'absolute', top: -6, right: -6, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: c.gold, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: INK, fontSize: 10, fontWeight: '800' }}>{unread > 9 ? "9+" : unread}</Text></View> : null}
         </Pressable>
       </View>
 
@@ -124,7 +127,7 @@ export default function Home() {
             <View style={{ flexDirection: 'row', marginTop: space.lg, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)', paddingTop: space.md }}>
               <HeroStat label="SOL" value={hide ? '••' : fmtUnits(data.solLamports, 9, 3)} />
               <HeroStat label="Tokens" value={String(data.holdings?.length ?? 0)} divider />
-              <HeroStat label="Alerts" value={String(inbox.length)} divider />
+              <HeroStat label="New alerts" value={String(unread)} divider />
             </View>
           </Hero>
         </FadeIn>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useFocusEffect } from 'expo-router'
 import { alertsEnabled, disableAlerts, enableAlerts } from '@/assay/push'
 import { get, post } from '@/assay/api'
-import { AssetIcon } from '@/assay/assets'
+import { AssetIcon, useAssets } from '@/assay/assets'
 import { useSession } from '@/assay/session'
 import { Btn, Card, Empty, ErrorNote, Icon, Input, ListRow, Notice, Screen, Segmented, SectionTitle, short, T } from '@/assay/ui'
 import { space } from '@/assay/theme'
@@ -26,9 +27,11 @@ export default function Watch() {
   useEffect(() => { void alertsEnabled().then(setPush) }, [])
   const togglePush = async () => { setErr(null); if (push) { await disableAlerts(); setPush(false); return } const r = await enableAlerts().catch((e) => ({ ok: false, reason: String(e?.message ?? e) })); if (r.ok) setPush(true); else setErr(r.reason ?? 'Could not enable alerts') }
   const load = useCallback(async () => {
-    try { const [r, i] = await Promise.all([get('/v1/watch/rules'), get('/v1/alerts/inbox')]); setRules(r.rules ?? []); setMeta({ cron: r.cron, pushDevices: r.pushDevices, every: r.scheduleMinutes }); setInbox(i.alerts ?? []) } catch (e: any) { setErr(e.message) }
+    try { const [r, i] = await Promise.all([get('/v1/watch/rules'), get('/v1/alerts/inbox')]); setRules(r.rules ?? []); setMeta({ cron: r.cron, pushDevices: r.pushDevices, every: r.scheduleMinutes }); const list = i.alerts ?? []; setInbox(list); if (list.some((a: any) => !a.read)) void post('/v1/alerts/read', {}).catch(() => {}) } catch (e: any) { setErr(e.message) }
   }, [])
   useEffect(() => { if (s.status === 'signed-in') void load() }, [s.status, load])
+  useFocusEffect(useCallback(() => { if (s.status === 'signed-in') void load() }, [s.status, load]))
+  const names = useAssets([...rules.map((r) => r.mint), ...inbox.map((a) => a.mint)])
   const testPush = async () => {
     setPushMsg(null)
     try { const r = await post('/v1/alerts/test-push', {}); setPushMsg(r.result === 'FCM_NOT_CONFIGURED' ? 'This build has no push delivery configured.' : r.devices === 0 ? 'No registered device found for this wallet. Turn on push alerts first.' : `Sent ${r.sent} of ${r.devices} test message(s). Result per device: ${JSON.stringify(r.result)}`) } catch (e: any) { setPushMsg(e.message) }
@@ -63,13 +66,13 @@ export default function Watch() {
       <SectionTitle>Rules</SectionTitle>
       <Card padded={false} style={{ paddingHorizontal: space.lg }}>
         {rules.length === 0 ? <Empty title="No rules" body="Add one above." /> : rules.map((r, i) => (
-          <ListRow key={r.id} left={<AssetIcon mint={r.mint} />} title={`${short(r.mint, 5)} · ${METRICS.find(([k]) => k === r.metric)?.[1] ?? r.metric}`}
-            subtitle={`${r.direction === 'above' ? 'Goes above' : 'Drops below'} ${fmtThreshold(r.metric, r.threshold)} · latest ${val(r.metric, r.last_value)} · checked ${when(r.lastEvaluatedAt)}\n${r.statusText}${r.lastError ? ` (${r.lastError})` : ''}`} last={i === rules.length - 1} />
+          <ListRow key={r.id} left={<AssetIcon mint={r.mint} symbol={names(r.mint)?.symbol} />} title={`${names(r.mint)?.symbol ?? short(r.mint, 5)} · ${METRICS.find(([k]) => k === r.metric)?.[1] ?? r.metric}`}
+            subtitle={`${r.direction === 'above' ? 'Goes above' : 'Drops below'} ${fmtThreshold(r.metric, r.threshold)} · latest ${val(r.metric, r.latestValue ?? r.last_value)} (${when(r.latestAt ?? r.lastEvaluatedAt)})\n${names(r.mint)?.name ? names(r.mint)!.name + ' · ' : ''}${short(r.mint, 5)}\n${r.statusLabel}: ${r.statusText}${r.lastError ? ` (${r.lastError})` : ''}`} last={i === rules.length - 1} />
         ))}
       </Card>
       <SectionTitle>Inbox</SectionTitle>
       <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-        {inbox.length === 0 ? <Empty title="No alerts" body="Crossings show up here." /> : inbox.map((a, i) => <ListRow key={a.id} left={<Icon name="notifications" tone="warn" />} title={short(a.mint, 5)} subtitle={`${fmtThreshold(a.metric ?? 'price_usd', a.value)} · was ${a.prev_value ? fmtThreshold(a.metric ?? 'price_usd', a.prev_value) : '—'} · ${when(a.observed_at)}\nPush: ${a.push ?? 'not attempted'}`} last={i === inbox.length - 1} />)}
+        {inbox.length === 0 ? <Empty title="No alerts" body="Crossings show up here." /> : inbox.map((a, i) => <ListRow key={a.id} left={<AssetIcon mint={a.mint} symbol={names(a.mint)?.symbol} />} title={`${names(a.mint)?.symbol ?? short(a.mint, 5)}${a.read ? '' : '  · new'}`} subtitle={`${fmtThreshold(a.metric ?? 'price_usd', a.value)} · was ${a.prev_value ? fmtThreshold(a.metric ?? 'price_usd', a.prev_value) : '—'} · ${when(a.observed_at)}\nPush: ${a.push ?? 'not attempted'}`} last={i === inbox.length - 1} />)}
       </Card>
     </Screen>
   )

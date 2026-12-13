@@ -12,6 +12,7 @@ const cache = new Map<string, AssetMeta>()
 const pending = new Set<string>()
 const inflight = new Set<string>()
 const listeners = new Set<() => void>()
+const retries = new Map<string, number>()
 let timer: ReturnType<typeof setTimeout> | null = null
 
 async function flush() {
@@ -22,7 +23,9 @@ async function flush() {
     const r = await get<{ assets: Record<string, AssetMeta> }>(`/v1/assets/meta?mints=${batch.join(',')}`)
     for (const m of batch) cache.set(m, r.assets[m] ?? { mint: m, symbol: null, name: null, decimals: null, imageUrl: null, source: 'unavailable' })
   } catch {
-    /* leave unresolved: initials fallback; retried on the next mount */
+    // Unresolved: initials for now, one retry shortly (never a request storm).
+    for (const m of batch) retries.set(m, (retries.get(m) ?? 0) + 1)
+    setTimeout(() => { for (const m of batch) if ((retries.get(m) ?? 0) <= 2 && !cache.has(m)) pending.add(m); schedule() }, 4000)
   } finally {
     batch.forEach((m) => inflight.delete(m))
     listeners.forEach((l) => l())
@@ -53,5 +56,5 @@ export function useAssets(mints: Array<string | null | undefined>): (mint?: stri
 export function AssetIcon({ mint, symbol, uri, size = 40 }: { mint?: string | null; symbol?: string | null; uri?: string | null; size?: number }) {
   const look = useAssets([mint])
   const m = look(mint)
-  return <Avatar uri={uri ?? m?.imageUrl ?? null} label={symbol ?? m?.symbol ?? undefined} size={size} />
+  return <Avatar uri={m?.imageUrl ?? uri ?? null} fallbackUri={m?.imageUrl ? uri ?? null : null} label={symbol ?? m?.symbol ?? undefined} size={size} />
 }

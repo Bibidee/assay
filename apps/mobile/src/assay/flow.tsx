@@ -10,7 +10,7 @@ import { CheckList, Premium, ReasonList, Stepper, Verdict } from './verdict'
 import { EXPLORER, IS_JUDGE } from './config'
 import { short } from './ui'
 import { fmtUnits } from './amount'
-import { useAssets } from './assets'
+import { AssetIcon, useAssets } from './assets'
 import { checkFunds, useFunds, type FundsNeed } from './funds'
 import { useColors } from './theme'
 import { Linking, Share, View } from 'react-native'
@@ -55,6 +55,14 @@ export function useProtectedFlow() {
     setPhase('failed')
   }
 
+  const [refreshable, setRefreshable] = useState(false)
+  /** A message that expired before it could be sent (nothing was sent) is recovered by rebuilding and re-reviewing the SAME request, not by starting over. */
+  const REFRESH_CODES = ['BLOCKHASH_EXPIRED', 'EXPIRED', 'BLOCKHASH_CHANGED']
+  const failOrRefresh = (e: any) => {
+    if (e?.code && REFRESH_CODES.includes(e.code) && ev) { setError(`${String(e.message)}\n\nThe request and its locked terms are kept. A fresh message needs your approval again.`); setPrep(null); setRefreshable(true); setPhase('evaluated'); return }
+    fail(e)
+  }
+
   const start = useCallback(async (path: string, body: unknown) => {
     setError(null); setPrep(null); setResult(null); setAck({}); setPhase('evaluating')
     oneShot.current = null
@@ -84,7 +92,7 @@ export function useProtectedFlow() {
   const prepare = useCallback(async () => {
     if (!ev) return
     if (oneShot.current) { await startPrepared(oneShot.current.path, oneShot.current.body, softFails.filter((c) => ack[c])); return }
-    setError(null); setChanges([]); setPhase('preparing')
+    setError(null); setChanges([]); setRefreshable(false); setPhase('preparing')
     try {
       const r = await post(`/v1/intents/${ev.intent.id}/prepare`, { acknowledged: softFails.filter((c) => ack[c]), reviewedDigest: ev.envelope?.envelopeDigest })
       // Always show what the server actually evaluated last: refreshed decision, quote, costs and ablation.
@@ -96,7 +104,7 @@ export function useProtectedFlow() {
         setPhase('evaluated'); return
       }
       setEv(fresh); setPrep(r); setPhase('prepared')
-    } catch (e) { fail(e) }
+    } catch (e) { failOrRefresh(e) }
   }, [ev, ack, softFails, startPrepared])
 
   /** Polls chain-verified status; safe to call again after an app restart, a network failure or a timeout. */
@@ -139,6 +147,8 @@ export function useProtectedFlow() {
 
   const signAndSubmit = useCallback(async () => {
     if (!prep || !ev) return
+    // Check the remaining validity BEFORE opening the wallet: never ask for a signature that cannot be sent.
+    if (prep.expiresAt && Number(prep.expiresAt) - Date.now() < 8_000) { setError('This prepared transaction expired (or is about to). Nothing was signed or sent. Refresh and review to build a fresh message.'); setPrep(null); setRefreshable(true); setPhase('evaluated'); return }
     setError(null); setPhase('signing')
     let signed: string
     try {
@@ -155,7 +165,7 @@ export function useProtectedFlow() {
     // Persist the signed bytes BEFORE any network call, bound to wallet + network + intent + revision. If this cannot be saved reliably, nothing is sent.
     try { rec.current = await saveInflight(kv, { address, network: NET, intentId: ev.intent.id, revision: prep.revision, signed, signature: firstSignature(signed), state: 'signed' }) } catch (e: any) { setError(`Could not save recovery information on this device (${String(e?.message ?? e)}). Nothing was sent. Free some storage and try again.`); setPhase('prepared'); return }
     signedRef.current = { intentId: ev.intent.id, revision: prep.revision, signed, address }
-    try { await submitSigned(ev.intent.id, prep.revision, signed) } catch (e: any) { setError(String(e?.message ?? e)); setPhase('failed') }
+    try { await submitSigned(ev.intent.id, prep.revision, signed) } catch (e: any) { failOrRefresh(e) }
   }, [prep, ev, wallet, submitSigned])
 
   /** After a timeout / app restart: never re-prepare, never re-sign — only read the chain-verified status (or retry the same signed bytes). */
@@ -192,7 +202,7 @@ export function useProtectedFlow() {
     else if (r) void clearIfTerminal(kv, r)
     if (!r || !(r.state === 'signed' || r.state === 'submitted' || r.state === 'unverified')) rec.current = null
   }, [])
-  return { phase, error, ev, prep, result, ack, setAck, softFails, allAcked, changes, start, startPrepared, prepare, signAndSubmit, checkStatus, reset }
+  return { refreshable, phase, error, ev, prep, result, ack, setAck, softFails, allAcked, changes, start, startPrepared, prepare, signAndSubmit, checkStatus, reset }
 }
 
 export function FlowPanel({ flow }: { flow: ReturnType<typeof useProtectedFlow> }) {
@@ -227,6 +237,12 @@ export function FlowPanel({ flow }: { flow: ReturnType<typeof useProtectedFlow> 
   return (
     <View style={{ gap: 16 }}>
       <Stepper step={step} />
+      {inA ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <AssetIcon mint={inA.mint} symbol={symOf(inA)} size={32} /><Text style={{ color: c.text, fontWeight: '800' }}>{symOf(inA)}</Text>
+          {outA ? <><Text style={{ color: c.muted }}>→</Text><AssetIcon mint={outA.mint} symbol={symOf(outA)} size={32} /><Text style={{ color: c.text, fontWeight: '800' }}>{symOf(outA)}</Text></> : null}
+        </View>
+      ) : null}
       <Verdict decision={d} ablation={ev.ablation} />
       {d.premium || typeof d.quoteGapBps === 'number' ? <Card><SectionTitle>Cost</SectionTitle><Premium premium={d.premium} gapBps={d.quoteGapBps} /></Card> : null}
       <Card>
@@ -280,7 +296,7 @@ export function FlowPanel({ flow }: { flow: ReturnType<typeof useProtectedFlow> 
         </Card>
       ) : null}
       <ErrorNote message={flow.error} />
-      {(phase === 'evaluated' || phase === 'changed') && d.status !== 'blocked' && d.status !== 'unknown' ? <Btn title={phase === 'changed' ? 'Approve refreshed terms' : 'Prepare for signing'} onPress={flow.prepare} disabled={!flow.allAcked || !fv.ok} busy={busy} /> : null}
+      {(phase === 'evaluated' || phase === 'changed') && d.status !== 'blocked' && d.status !== 'unknown' ? <Btn title={phase === 'changed' ? 'Approve refreshed terms' : flow.refreshable ? 'Refresh and review' : 'Prepare for signing'} onPress={flow.prepare} disabled={!flow.allAcked || !fv.ok} busy={busy} /> : null}
       {phase === 'evaluated' && (d.status === 'blocked' || d.status === 'unknown') ? <Notice tone={d.status === 'blocked' ? 'bad' : 'warn'}>{d.status === 'unknown' ? 'ASSAY will not proceed without the missing evidence. Try again shortly.' : 'This cannot be overridden. Choose a different asset or amount.'}</Notice> : null}
       {phase === 'unconfirmed' ? <Btn title="Check status / retry send" onPress={flow.checkStatus} /> : null}
       {phase === 'prepared' ? <Btn title="Review and sign in wallet" onPress={flow.signAndSubmit} /> : null}

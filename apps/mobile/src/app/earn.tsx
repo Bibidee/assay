@@ -65,7 +65,7 @@ export default function Earn() {
         return (
           <Card key={x.id ?? x.shareToken} onPress={() => { setSel(x); flow.reset() }} style={{ borderColor: on ? c.accent : c.border, borderWidth: on ? 2 : 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <AssetIcon mint={x.assetAddress} symbol={x.assetSymbol ?? x.symbol} size={44} />
+              <AssetIcon mint={x.asset ?? x.assetAddress} symbol={x.assetSymbol ?? x.symbol} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={[type.heading, { color: c.text }]}>{x.assetSymbol ?? x.symbol}</Text>
                 <T small muted>Variable rate</T>

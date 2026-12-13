@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Image, Linking, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native'
+import { Image, Keyboard, Linking, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Text } from './text'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -16,11 +16,25 @@ export const short = (s: string, n = 4) => (s.length > n * 2 + 1 ? `${s.slice(0,
 export const statusTone = (s?: string): Tone => (s === 'eligible' ? 'ok' : s === 'review' ? 'warn' : s === 'blocked' ? 'bad' : 'muted')
 
 /** Page shell. `title` renders a large header under the status bar (tab screens); stack screens use the native header. */
+/** Height of the soft keyboard while it is open (0 otherwise). Used as extra scroll room so inputs and the actions under them stay reachable, with or without window resizing. */
+function useKeyboardHeight(): number {
+  const [h, setH] = useState(0)
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setH(e.endCoordinates?.height ?? 0))
+    const b = Keyboard.addListener('keyboardDidHide', () => setH(0))
+    return () => { a.remove(); b.remove() }
+  }, [])
+  return h
+}
+
 export function Screen({ children, title, subtitle, right, scroll = true, large = false }: { children: ReactNode; title?: string; subtitle?: string; right?: ReactNode; scroll?: boolean; large?: boolean }) {
   const c = useColors()
   const insets = useSafeAreaInsets()
+  const kb = useKeyboardHeight()
+  // Bottom clearance = system navigation inset (never less than 24 even if a device reports none: three-button bars, gesture bars) + room for the keyboard when open.
+  const bottomInset = Math.max(insets.bottom, 24)
   const body = (
-    <View style={{ paddingHorizontal: space.lg, paddingTop: large ? insets.top + space.md : space.md, paddingBottom: (large ? 120 : space.xxl) + insets.bottom, gap: space.lg }}>
+    <View style={{ paddingHorizontal: space.lg, paddingTop: large ? insets.top + space.md : space.md, paddingBottom: (large ? 120 : space.xxl) + bottomInset + kb, gap: space.lg }}>
       {title ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md }}>
           <View style={{ flex: 1, gap: 2 }}>
@@ -141,13 +155,13 @@ export function Segmented<K extends string>({ value, options, onChange }: { valu
 }
 
 /** Token image from CoinGecko with an initials fallback (never a blank gap). */
-export function Avatar({ uri, label, size = 40 }: { uri?: string | null; label?: string; size?: number }) {
+export function Avatar({ uri, fallbackUri, label, size = 40 }: { uri?: string | null; fallbackUri?: string | null; label?: string; size?: number }) {
   const c = useColors()
-  // Remember WHICH url failed: a new url (e.g. metadata arriving after a failed first load) is tried again.
-  const [badUri, setBadUri] = useState<string | null>(null)
-  const bad = !!uri && badUri === uri
+  // Remember WHICH urls failed: a new url (e.g. metadata arriving after a failed first load) is tried again, and a failed provider image falls back to the CoinGecko-by-mint image.
+  const [bad, setBad] = useState<string[]>([])
+  const pick = [uri, fallbackUri].find((u): u is string => !!u && !bad.includes(u))
   const initials = (label ?? '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'
-  if (uri && !bad) return <Image accessibilityIgnoresInvertColors source={{ uri }} onError={() => setBadUri(uri ?? null)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bgAlt }} />
+  if (pick) return <Image accessibilityIgnoresInvertColors source={{ uri: pick }} onError={() => setBad((b) => (b.includes(pick) ? b : [...b, pick]))} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bgAlt }} />
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: c.accent, fontWeight: '800', fontSize: size * 0.38 }}>{initials}</Text>

@@ -102,7 +102,8 @@ export async function siwsChallenge(env: Env, domain: string) {
 }
 
 /** Parses the SIWS message the wallet signed and returns its fields, or null if it is not exactly the SIWS layout. */
-export function parseSiws(text: string): { domain: string; address: string; statement: string; fields: Record<string, string> } | null {
+export function parseSiws(raw: string): { domain: string; address: string; statement: string; fields: Record<string, string> } | null {
+  const text = raw.replace(/\r\n/g, '\n').replace(/\n+$/, '\n');
   const m = /^([^\n]+) wants you to sign in with your Solana account:\n([1-9A-HJ-NP-Za-km-z]{32,44})\n\n([^\n]*)\n\n((?:[A-Za-z ]+: [^\n]+\n?)+)$/.exec(text);
   if (!m) return null;
   const fields: Record<string, string> = {};
@@ -151,7 +152,9 @@ export async function siwsVerify(env: Env, p: { address: unknown; nonce: unknown
   if (diff.length) {
     // Field names and the wallet's non-secret values only (never the nonce), so a wallet-specific formatting difference can be identified from the database.
     const detail = JSON.stringify(diff.map((d) => ({ field: d.field, expected: d.expected.slice(0, 120), got: d.got.slice(0, 120) })));
-    try { await env.DB.prepare('INSERT INTO exceptions (network,reason,detail,created_at) VALUES (?,?,?,?)').bind(network(env), 'SIWS_MISMATCH', detail, now()).run(); } catch { /* diagnostics must never change the verdict */ }
+    // For a layout difference also keep the wallet's message shape with the one-time nonce redacted, so the wallet's real format can be read from the database.
+    const shape = parsed ? '' : new TextDecoder().decode(msgBytes).replaceAll(issued.nonce, '<nonce>').slice(0, 700);
+    try { await env.DB.prepare('INSERT INTO exceptions (network,reason,detail,created_at) VALUES (?,?,?,?)').bind(network(env), 'SIWS_MISMATCH', shape ? detail + ' shape=' + JSON.stringify(shape) : detail, now()).run(); } catch { /* diagnostics must never change the verdict */ }
     throw new HttpError(401, 'SIWS_MISMATCH', 'The signed sign-in message is not the one ASSAY issued (' + diff.map((d) => d.field).join(', ') + ' differ)', undefined, { fields: diff.map((d) => d.field) });
   }
   const key = await crypto.subtle.importKey('raw', bs58.decode(p.address as string) as unknown as BufferSource, { name: 'Ed25519' }, false, ['verify']);

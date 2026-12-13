@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-12T23:45:20.718Z",
+  "date": "2026-12-13T22:26:57.472Z",
   "api": "local workerd + local D1 (test env)",
   "fork": "surfpool 1.10.0 mainnet fork",
   "steps": [
@@ -17,137 +17,137 @@
         {
           "issuer": "backpack-securities-ecosystem",
           "mint": "FLWSojG1gB5VStYR3Sb4nQFRt43UBYkqih1j2CpVLqgd",
-          "symbol": "flws"
+          "symbol": "FLWS"
         },
         {
           "issuer": "backpack-securities-ecosystem",
           "mint": "AMD8XwJXgQ9WV45Wyj9yFLejxzf2J6VM1PJY8bJEjeES",
-          "symbol": "amd"
+          "symbol": "AMD"
         },
         {
           "issuer": "backpack-securities-ecosystem",
           "mint": "BABANGA4JE7Kkam4nTrALAwAVgsNJUuFJnnkF7S16BZp",
-          "symbol": "baba"
+          "symbol": "BABA"
         },
         {
           "issuer": "japaul-ltd-ecosystem",
           "mint": "JPGCPKWfGCEMRraSKhsCcn1qvs7qVaLjmq6ihveXn62",
-          "symbol": "jpgc"
+          "symbol": "JPGC"
         },
         {
           "issuer": "matrixdock-ecosystem",
           "mint": "5aLhp9VnUEKcsdtkfsf2DUgpJfomx7GmYVny24dHUZoB",
-          "symbol": "xaum"
+          "symbol": "XAUM"
         },
         {
           "issuer": "mks-pamp-ecosystem",
           "mint": "dg1dmo6NZNagkwB6EAfUeaco6CFXFLRhb1KCrsqXTVz",
-          "symbol": "dgld"
+          "symbol": "DGLD"
         },
         {
           "issuer": "ondo-tokenized-assets",
           "mint": "nwPWRVFCbU3cdXWdJsuwomC5u459xPFdP2vYsmVondo",
-          "symbol": "aaonon"
+          "symbol": "AAONON"
         },
         {
           "issuer": "ondo-tokenized-assets",
           "mint": "129gRoHKhVg7CvPMrqVsEB4uYZo6zV4yDZX6NBg9ondo",
-          "symbol": "abton"
+          "symbol": "ABTON"
         },
         {
           "issuer": "ondo-tokenized-assets",
           "mint": "MFerpBVGKZh2jXN7cbJdXRXQTp6j6pbSnSZrfWrondo",
-          "symbol": "abbvon"
+          "symbol": "ABBVON"
         },
         {
           "issuer": "openstock-ecosystem",
           "mint": "8nW4rB2fjoeTTWestau8ZrqpbFCwK9q2BzjrF1P34WZM",
-          "symbol": "osdmc-pre"
+          "symbol": "OSDMC-PRE"
         },
         {
           "issuer": "paxos-ecosystem",
           "mint": "5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW",
-          "symbol": "paxg"
+          "symbol": "PAXG"
         },
         {
           "issuer": "prestocks-ecosystem",
           "mint": "PresTj4Yc2bAR197Er7wz4UUKSfqt6FryBEdAriBoQB",
-          "symbol": "anduril"
+          "symbol": "ANDURIL"
         },
         {
           "issuer": "prestocks-ecosystem",
           "mint": "Pren1FvFX6J3E4kXhJuCiAD5aDmGEb7qJRncwA8Lkhw",
-          "symbol": "anthropic"
+          "symbol": "ANTHROPIC"
         },
         {
           "issuer": "prestocks-ecosystem",
           "mint": "PreLWGkkeqG1s4HEfFZSy9moCrJ7btsHuUtfcCeoRua",
-          "symbol": "kalshi"
+          "symbol": "KALSHI"
         },
         {
           "issuer": "republic-tokenized-pre-ipo-assets",
           "mint": "8jo8yuaQj2t48rKKUy5V7txxVihDo1Ayb2HvuBwSisS3",
-          "symbol": "preopai"
+          "symbol": "PREOPAI"
         },
         {
           "issuer": "securitize-ecosystem",
           "mint": "2qXFRgxeYUkc19JBAzRvZZReAhVTWFd31m9qM2C3a2GK",
-          "symbol": "googl"
+          "symbol": "GOOGL"
         },
         {
           "issuer": "securitize-ecosystem",
           "mint": "8kVtvtb8cj512xeweEchkNVUccvcXq2Yo7CvDPZpytBP",
-          "symbol": "amzn"
+          "symbol": "AMZN"
         },
         {
           "issuer": "securitize-ecosystem",
           "mint": "3J7XcwApkHKUKnNL6bbrA5pmFhCKZ3RB9VG63aAukBzD",
-          "symbol": "aapl"
+          "symbol": "AAPL"
         },
         {
           "issuer": "tessera-tokenized-pre-ipo-assets",
           "mint": "TKLSidmLVt3cqGaaodG8tyRzoANfQwoh67AccjmubeZ",
-          "symbol": "tkalshi"
+          "symbol": "TKALSHI"
         },
         {
           "issuer": "tessera-tokenized-pre-ipo-assets",
           "mint": "oPAiAikWTaFj9RYoRFD35ccfwhnMcB3ThgBZRHSkjTZ",
-          "symbol": "topenai"
+          "symbol": "TOPENAI"
         },
         {
           "issuer": "tessera-tokenized-pre-ipo-assets",
           "mint": "TSPXcLV76s6V2zDiZQ18kBfcbnjaE2ZzNT3ga2Pd99v",
-          "symbol": "tspacex"
+          "symbol": "TSPACEX"
         },
         {
           "issuer": "tether-ecosystem",
           "mint": "AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P",
-          "symbol": "xaut0"
+          "symbol": "XAUT0"
         },
         {
           "issuer": "vnx-commodities-ag-ecosystem",
           "mint": "9TPL8droGJ7jThsq4momaoz6uhTcvX2SeMqipoPmNa8R",
-          "symbol": "vnxau"
+          "symbol": "VNXAU"
         },
         {
           "issuer": "xstocks-ecosystem",
           "mint": "XsTEo8W2L8JprN57bmJgatDT84z57ReJYizr5f32BfP",
-          "symbol": "mmmx"
+          "symbol": "MMMX"
         },
         {
           "issuer": "xstocks-ecosystem",
           "mint": "XsCucuUESBi3ZjRxmjwUzGYuf6ZrtZDUvK6XhRA4RR3",
-          "symbol": "soxsx"
+          "symbol": "SOXSX"
         },
         {
           "issuer": "xstocks-ecosystem",
           "mint": "XsHtf5RpxsQ7jeJ9ivNewouZKJHbPxhPoEy6yYvULr7",
-          "symbol": "abtx"
+          "symbol": "ABTX"
         }
       ]
     },
     {
-      "s": "inspect flws",
+      "s": "inspect FLWS",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -157,20 +157,21 @@
       ]
     },
     {
-      "s": "swap decision flws",
+      "s": "swap decision FLWS",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
-          "ACTIVITY_LOW"
+          "ACTIVITY_LOW",
+          "POOL_AGE_UNAVAILABLE"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect amd",
+      "s": "inspect AMD",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -180,19 +181,20 @@
       ]
     },
     {
-      "s": "swap decision amd",
+      "s": "swap decision AMD",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
-          "MINT_AUTHORITY"
+          "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect baba",
+      "s": "inspect BABA",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -202,19 +204,20 @@
       ]
     },
     {
-      "s": "swap decision baba",
+      "s": "swap decision BABA",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
-          "MINT_AUTHORITY"
+          "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect jpgc",
+      "s": "inspect JPGC",
       "d": [
         "identity:pass",
         "liquidity:unknown",
@@ -224,7 +227,7 @@
       ]
     },
     {
-      "s": "swap decision jpgc",
+      "s": "swap decision JPGC",
       "d": {
         "status": "unknown",
         "reasons": [
@@ -242,7 +245,7 @@
       }
     },
     {
-      "s": "inspect xaum",
+      "s": "inspect XAUM",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -252,7 +255,7 @@
       ]
     },
     {
-      "s": "swap decision xaum",
+      "s": "swap decision XAUM",
       "d": {
         "status": "blocked",
         "reasons": [
@@ -260,13 +263,14 @@
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
           "ACTIVITY_LOW",
+          "POOL_AGE_UNAVAILABLE",
           "CONCENTRATION_HIGH"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect dgld",
+      "s": "inspect DGLD",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -276,20 +280,21 @@
       ]
     },
     {
-      "s": "swap decision dgld",
+      "s": "swap decision DGLD",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE",
           "CONCENTRATION_HIGH"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect aaonon",
+      "s": "inspect AAONON",
       "d": [
         "identity:fail",
         "liquidity:unknown",
@@ -299,7 +304,7 @@
       ]
     },
     {
-      "s": "swap decision aaonon",
+      "s": "swap decision AAONON",
       "d": {
         "status": "blocked",
         "reasons": [
@@ -318,7 +323,7 @@
       }
     },
     {
-      "s": "inspect abton",
+      "s": "inspect ABTON",
       "d": [
         "identity:fail",
         "liquidity:unknown",
@@ -328,7 +333,7 @@
       ]
     },
     {
-      "s": "swap decision abton",
+      "s": "swap decision ABTON",
       "d": {
         "status": "blocked",
         "reasons": [
@@ -347,7 +352,7 @@
       }
     },
     {
-      "s": "inspect abbvon",
+      "s": "inspect ABBVON",
       "d": [
         "identity:fail",
         "liquidity:unknown",
@@ -357,7 +362,7 @@
       ]
     },
     {
-      "s": "swap decision abbvon",
+      "s": "swap decision ABBVON",
       "d": {
         "status": "blocked",
         "reasons": [
@@ -376,7 +381,7 @@
       }
     },
     {
-      "s": "inspect osdmc-pre",
+      "s": "inspect OSDMC-PRE",
       "d": [
         "identity:pass",
         "liquidity:unknown",
@@ -386,7 +391,7 @@
       ]
     },
     {
-      "s": "swap decision osdmc-pre",
+      "s": "swap decision OSDMC-PRE",
       "d": {
         "status": "unknown",
         "reasons": [
@@ -404,7 +409,7 @@
       }
     },
     {
-      "s": "inspect paxg",
+      "s": "inspect PAXG",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -414,20 +419,21 @@
       ]
     },
     {
-      "s": "swap decision paxg",
+      "s": "swap decision PAXG",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE",
           "CONCENTRATION_HIGH"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect anduril",
+      "s": "inspect ANDURIL",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -437,19 +443,20 @@
       ]
     },
     {
-      "s": "swap decision anduril",
+      "s": "swap decision ANDURIL",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
-          "MINT_AUTHORITY"
+          "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect anthropic",
+      "s": "inspect ANTHROPIC",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -459,19 +466,20 @@
       ]
     },
     {
-      "s": "swap decision anthropic",
+      "s": "swap decision ANTHROPIC",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
-          "MINT_AUTHORITY"
+          "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect kalshi",
+      "s": "inspect KALSHI",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -481,20 +489,21 @@
       ]
     },
     {
-      "s": "swap decision kalshi",
+      "s": "swap decision KALSHI",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE",
           "CONCENTRATION_HIGH"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect preopai",
+      "s": "inspect PREOPAI",
       "d": [
         "identity:fail",
         "liquidity:unknown",
@@ -504,7 +513,7 @@
       ]
     },
     {
-      "s": "swap decision preopai",
+      "s": "swap decision PREOPAI",
       "d": {
         "status": "blocked",
         "reasons": [
@@ -523,7 +532,7 @@
       }
     },
     {
-      "s": "inspect googl",
+      "s": "inspect GOOGL",
       "d": [
         "identity:fail",
         "liquidity:unknown",
@@ -533,7 +542,7 @@
       ]
     },
     {
-      "s": "swap decision googl",
+      "s": "swap decision GOOGL",
       "d": {
         "status": "blocked",
         "reasons": [
@@ -552,7 +561,7 @@
       }
     },
     {
-      "s": "inspect amzn",
+      "s": "inspect AMZN",
       "d": [
         "identity:fail",
         "liquidity:unknown",
@@ -562,7 +571,7 @@
       ]
     },
     {
-      "s": "swap decision amzn",
+      "s": "swap decision AMZN",
       "d": {
         "status": "blocked",
         "reasons": [
@@ -581,7 +590,7 @@
       }
     },
     {
-      "s": "inspect aapl",
+      "s": "inspect AAPL",
       "d": [
         "identity:fail",
         "liquidity:unknown",
@@ -591,7 +600,7 @@
       ]
     },
     {
-      "s": "swap decision aapl",
+      "s": "swap decision AAPL",
       "d": {
         "status": "blocked",
         "reasons": [
@@ -610,7 +619,7 @@
       }
     },
     {
-      "s": "inspect tkalshi",
+      "s": "inspect TKALSHI",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -620,20 +629,21 @@
       ]
     },
     {
-      "s": "swap decision tkalshi",
+      "s": "swap decision TKALSHI",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE",
           "CONCENTRATION_HIGH"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect topenai",
+      "s": "inspect TOPENAI",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -643,20 +653,21 @@
       ]
     },
     {
-      "s": "swap decision topenai",
+      "s": "swap decision TOPENAI",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE",
           "CONCENTRATION_HIGH"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect tspacex",
+      "s": "inspect TSPACEX",
       "d": [
         "identity:fail",
         "liquidity:pass",
@@ -666,20 +677,21 @@
       ]
     },
     {
-      "s": "swap decision tspacex",
+      "s": "swap decision TSPACEX",
       "d": {
         "status": "blocked",
         "reasons": [
           "UNSUPPORTED_EXTENSION",
           "FREEZE_AUTHORITY",
           "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE",
           "CONCENTRATION_HIGH"
         ],
         "gaps": []
       }
     },
     {
-      "s": "inspect xaut0",
+      "s": "inspect XAUT0",
       "d": [
         "identity:pass",
         "liquidity:pass",
@@ -689,55 +701,122 @@
       ]
     },
     {
-      "s": "swap decision xaut0",
+      "s": "swap decision XAUT0",
       "d": {
-        "status": "review",
+        "status": "unknown",
         "reasons": [
           "FREEZE_AUTHORITY",
-          "MINT_AUTHORITY"
+          "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE"
         ],
         "gaps": []
       }
     },
     {
-      "s": "REVIEW_CHANGED: refreshed terms re-approved",
+      "s": "inspect VNXAU",
       "d": [
-        "status review → eligible"
+        "identity:pass",
+        "liquidity:pass",
+        "activity:pass",
+        "concentration:fail",
+        "security:fail"
       ]
     },
     {
-      "s": "rwa prepare",
+      "s": "swap decision VNXAU",
       "d": {
-        "prepared": true
+        "status": "unknown",
+        "reasons": [
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "POOL_AGE_UNAVAILABLE",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": []
       }
     },
     {
-      "s": "rwa submit",
-      "d": {
-        "signature": "3Q9PAoS7c4y8vgpG1nAaF8RZizJW6soYFWYfn95JusBDoYtdHBicwciFcbSa7fpUyETegj2gQ9j9BJ9j9p9yzdHr",
-        "state": "submitted",
-        "duplicate": false
-      }
+      "s": "inspect MMMX",
+      "d": [
+        "identity:fail",
+        "liquidity:fail",
+        "activity:fail",
+        "concentration:fail",
+        "security:pass"
+      ]
     },
     {
-      "s": "rwa reconciled",
+      "s": "swap decision MMMX",
       "d": {
-        "status": "finalized",
-        "verified": true,
-        "deltas": [
-          {
-            "owner": "C3zrBCybeuwHBRgyiRaeEKzjfMD7pFeUG3ixXgtFAoEe",
-            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-            "delta": "-20000000",
-            "decimals": 6
-          },
-          {
-            "owner": "C3zrBCybeuwHBRgyiRaeEKzjfMD7pFeUG3ixXgtFAoEe",
-            "mint": "AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P",
-            "delta": "5395",
-            "decimals": 6
-          }
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "PRICE_UNAVAILABLE",
+          "LIQUIDITY_LOW",
+          "ACTIVITY_LOW",
+          "CONCENTRATION_HIGH",
+          "MARKET_EVIDENCE_REQUIRED"
+        ],
+        "gaps": [
+          "coingecko:no-price:XsTEo8W2L8JprN57bmJgatDT84z57ReJYizr5f32BfP"
         ]
+      }
+    },
+    {
+      "s": "inspect SOXSX",
+      "d": [
+        "identity:fail",
+        "liquidity:unknown",
+        "activity:unknown",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision SOXSX",
+      "d": {
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "QUOTE_MISSING",
+          "PRICE_UNAVAILABLE",
+          "LIQUIDITY_UNAVAILABLE",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": [
+          "coingecko:no-price:XsCucuUESBi3ZjRxmjwUzGYuf6ZrtZDUvK6XhRA4RR3",
+          "jupiter:no-route"
+        ]
+      }
+    },
+    {
+      "s": "inspect ABTX",
+      "d": [
+        "identity:fail",
+        "liquidity:fail",
+        "activity:fail",
+        "concentration:fail",
+        "security:pass"
+      ]
+    },
+    {
+      "s": "swap decision ABTX",
+      "d": {
+        "status": "blocked",
+        "reasons": [
+          "UNSUPPORTED_EXTENSION",
+          "FREEZE_AUTHORITY",
+          "MINT_AUTHORITY",
+          "LIQUIDITY_LOW",
+          "ACTIVITY_LOW",
+          "POOL_AGE_UNAVAILABLE",
+          "CONCENTRATION_HIGH"
+        ],
+        "gaps": []
       }
     },
     {
@@ -754,13 +833,15 @@
         "republic-tokenized-pre-ipo-assets:blocked": 1,
         "securitize-ecosystem:blocked": 3,
         "tessera-tokenized-pre-ipo-assets:blocked": 3,
-        "tether-ecosystem:review": 1
+        "tether-ecosystem:unknown": 1,
+        "vnx-commodities-ag-ecosystem:unknown": 1,
+        "xstocks-ecosystem:blocked": 3
       }
     },
     {
       "s": "RWA execution on fork",
       "d": {
-        "executed": true
+        "executed": false
       }
     }
   ]

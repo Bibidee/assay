@@ -48,3 +48,11 @@ Uninstall the old build first. In Phantom: Settings, Developer Settings, turn on
 - [ ] Split in fiat: shares add up to the locked total.
 - [ ] (mainnet) `.skr` recipient: resolve shows an address; unknown names are refused.
 - [ ] Haptics: amount chips, scan, warning, wallet approve/reject; device without a motor still works.
+
+## v0.1.4 re-checks (physical device, owner to run)
+1. Fresh install, sign out, Connect wallet: count wallet choosers/prompts (target: one chooser, connect + one sign approval at most) in both builds; restart the app: still signed in.
+2. Devnet pay: wait ~60 s in the wallet before approving: expect the message to be accepted if the blockhash is still valid, otherwise a clear Refresh-and-review (no Start over needed); approve the refreshed message; verified receipt.
+3. AIGx or any token with no executable quote: dependent checks read unknown, not passed.
+4. Watch: two rules on one token show identical latest value/time and states; Home badge counts only new alerts and drops after opening Watch.
+5. Earn markets, Explore, Wallet, swap/pay review show token logos (initials only when CoinGecko has none).
+6. 3-button and gesture navigation: last button on every screen fully visible; open the keyboard in Merchant/Split/Watch forms.

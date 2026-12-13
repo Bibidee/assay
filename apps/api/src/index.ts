@@ -104,6 +104,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   if (m === 'DELETE' && p === '/v1/devices') return json(await watch.revokeDevice(env, s, await body(req)));
   if (m === 'POST' && p === '/v1/devices') return json(await watch.registerDevice(env, s, await body(req)));
   if (m === 'POST' && p === '/v1/alerts/test-push') { await rateLimit(env, `testpush:${s.address}`, 5, 3_600_000); return json(await watch.testPush(env, s)); }
+  if (m === 'POST' && p === '/v1/alerts/read') return json(await watch.markRead(env, s));
   if (m === 'GET' && p === '/v1/alerts/inbox') return json(await watch.inbox(env, s));
 
   // ---- intents / transactions ----

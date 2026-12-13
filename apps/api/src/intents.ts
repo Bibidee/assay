@@ -6,6 +6,7 @@ import { coreDigest, costBreakdown, WALLET_PRIORITY_HEADROOM_LAMPORTS, feeAllowa
 import type { Env } from './env.js';
 import { packExp, tablesOf, unpackExp } from './expect.js';
 import { simulateWithAssertions, type SimSpec } from './simcheck.js';
+import { blockhashVisible, isBlockhashNotFound, retryOnBlockhashLag, submitWindow } from './expiry.js';
 import { flagOn, network } from './env.js';
 import type { Session } from './auth.js';
 import { clients, gatherEvidence } from './services.js';
@@ -113,6 +114,7 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   if (change.length) { await persistRefreshed(); return { ...view, prepared: false, reason: 'REVIEW_CHANGED', changes: change, revision: rev.revision, reviewDigest: ev.envelopeObj.envelopeDigest }; }
   const rpc = c.rpc; await rpc.assertChain();
   const bh = await rpc.call<any>('getLatestBlockhash', [{ commitment: 'confirmed' }]);
+  await blockhashVisible(rpc, bh.value.blockhash); // node-lag guard: do not simulate against a node that has not seen this blockhash yet
   const user = new PublicKey(s.address);
   const mints = [m(intent.input.mint), ...(intent.output ? [m(intent.output.mint)] : [])];
   let compiled: ReturnType<typeof compile>; let exp: Expectations; let spec!: SimSpec; let tables: any[] = []; const watch: { label: string; address: string }[] = [{ label: 'userSol', address: s.address }];
@@ -148,11 +150,12 @@ export async function prepareIntent(env: Env, c: Cl, s: Session, id: string, ack
   const decoded = decodeMessage(compiled.messageBytes, tables);
   const violations = validateMessage(decoded, exp);
   if (violations.length) { await audit(env, 'prepare.rejected', { id, violations }); throw new HttpError(422, 'MESSAGE_REJECTED', `Prepared message failed safety validation: ${violations.map((v) => v.code).join(', ')}`); }
-  const sim = await simulateWithAssertions(rpc, compiled.wireBase64, decoded, spec);
+  const sim = (await retryOnBlockhashLag(() => simulateWithAssertions(rpc, compiled.wireBase64, decoded, spec))).result; // identical bytes only
+  if (isBlockhashNotFound(sim.err)) throw new HttpError(409, 'BLOCKHASH_EXPIRED', 'The network has not recognised this transaction\'s blockhash yet (node lag or an expired blockhash). Nothing was sent. Use Refresh and review to build a fresh message.', 'reprepare', { category: 'STALE_BLOCKHASH', exact: sim.err });
   if (sim.err) { const f = explainSimulation(sim.err, (i) => decoded.instructions[i]?.program); throw new HttpError(422, 'SIMULATION_FAILED', f.message, f.userFixable ? 'check-balance' : 'retry', { category: f.category, exact: f.exact }); }
   if (!sim.ok) { await audit(env, 'prepare.effects_rejected', { id, violations: sim.violations }); throw new HttpError(422, 'SIMULATED_EFFECTS_REJECTED', `The simulated financial effects are outside what you would approve: ${sim.violations.join('; ').slice(0, 220)}. Nothing was prepared.`, 'review-latest'); }
   const costs = costBreakdown(decoded, BigInt(spec.sol.maxDebitExFees)); // the same bound the simulation enforced above
-  const effects = { maxSolDebitLamports: costs.maxTotalLamports, costs, settlement: exp.settlement ? { recipient: exp.settlement.recipient, mint: exp.settlement.mint, units: exp.settlement.units.toString() } : undefined, directSol: exp.directSol ? { recipient: exp.directSol.recipient, lamports: exp.directSol.lamports.toString() } : undefined, maxInUnits: ev.quote?.inAmount, minOutUnits: ev.quote?.minOutAmount, unitsConsumed: sim.unitsConsumed, simSpec: spec, instructions: decoded.instructions.map((i) => i.kind) };
+  const effects = { maxSolDebitLamports: costs.maxTotalLamports, costs, quoteExpiresAtMs: ev.quote?.expiresAtMs ?? null, settlement: exp.settlement ? { recipient: exp.settlement.recipient, mint: exp.settlement.mint, units: exp.settlement.units.toString() } : undefined, directSol: exp.directSol ? { recipient: exp.directSol.recipient, lamports: exp.directSol.lamports.toString() } : undefined, maxInUnits: ev.quote?.inAmount, minOutUnits: ev.quote?.minOutAmount, unitsConsumed: sim.unitsConsumed, simSpec: spec, instructions: decoded.instructions.map((i) => i.kind) };
   const envl = prepared(ev.envelopeObj, compiled.messageDigest, effects);
   const expiresAt = Math.min(ev.quote?.expiresAtMs ?? Infinity, t + 55_000);
   await env.DB.prepare('INSERT INTO intents (id,revision,network,address,operation,body,envelope,envelope_digest,message_digest,expires_at,phase,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(intent.id, rev.revision, rev.network, s.address, intent.operation, row.body, JSON.stringify({ ...ev.out, envelope: envl, expectedEffects: effects, policySnapshot: rePolicy, blockhash: bh.value.blockhash, lastValidBlockHeight: bh.value.lastValidBlockHeight }), envl.envelopeDigest, compiled.messageDigest, expiresAt === Infinity ? null : expiresAt, 'prepared', t).run();
@@ -268,7 +271,12 @@ export async function submitSigned(env: Env, c: Cl, s: Session, b: any) {
   const id = reqStr(b.intentId, 'intentId'); const revision = Number(b.revision); const signed = reqStr(b.signedTransaction, 'signedTransaction', 20_000);
   const row = await env.DB.prepare('SELECT * FROM intents WHERE id=? AND revision=? AND address=? AND network=?').bind(id, revision, s.address, network(env)).first<any>();
   if (!row || row.phase !== 'prepared') throw new HttpError(409, 'NOT_PREPARED', 'Intent revision is not in the prepared state');
-  if (row.expires_at && row.expires_at < now()) throw new HttpError(409, 'EXPIRED', 'Prepared message expired; review again', 'reprepare');
+  if (row.expires_at && row.expires_at < now()) {
+    // Slow wallet approval: a quote-free message whose blockhash is still valid on chain remains submittable; anything else must be refreshed and re-reviewed.
+    const qx = (() => { try { return JSON.parse(row.envelope)?.expectedEffects?.quoteExpiresAtMs ?? null; } catch { return null; } })();
+    const valid = row.blockhash ? await c.rpc.call<{ value?: boolean }>('isBlockhashValid', [row.blockhash, { commitment: 'confirmed' }]).then((r) => r?.value === true).catch(() => null) : null;
+    if (submitWindow({ expiresAt: row.expires_at, nowMs: now(), quoteExpiresAtMs: qx, blockhashValid: valid }) === 'expired') throw new HttpError(409, 'EXPIRED', 'The prepared transaction expired before it could be sent. Nothing was sent. Use Refresh and review to build a fresh message.', 'reprepare');
+  }
   const tx = VersionedTransaction.deserialize(Uint8Array.from(atob(signed), (x) => x.charCodeAt(0)));
   const signedBytes = tx.message.serialize();
   const match = await acceptSigned(c, row, signedBytes);

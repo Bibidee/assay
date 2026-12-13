@@ -30,10 +30,10 @@ not proof of a physical Seeker), camera QR scanning (payment requests and token-
 **Setup.** `cp .env.example` is a template of placeholders only (never commit real values). Local API: put provider keys in `apps/api/.dev.vars`, then `npm ci && npm run typecheck && npx vitest run`.
 Mobile: `cd apps/mobile && npm ci --legacy-peer-deps && npx expo prebuild -p android && cd android && ./gradlew assembleRelease` (JDK 17, Android SDK 35+, see [docs/PROVENANCE.md](docs/PROVENANCE.md)).
 
-**Try it free (judge APK, devnet).** Install `assay-judge-0.1.3.apk`, set your wallet to **devnet**, fund it with free devnet SOL from the official Solana devnet faucet
+**Try it free (judge APK, devnet).** Install `assay-judge-0.1.4.apk`, set your wallet to **devnet**, fund it with free devnet SOL from the official Solana devnet faucet
 (the owner should confirm the current faucet URL; it could not be verified from the build environment), connect, inspect any token (real CoinGecko data), create and pay a SOL request. Details: [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md).
 
-**Releases.** Nothing is published yet. Release links will appear at https://github.com/Bibidee/assay/releases once the owner publishes `v0.1.3`; until then the signed APK hashes below are the
+**Releases.** Nothing is published yet. Release links will appear at https://github.com/Bibidee/assay/releases once the owner publishes `v0.1.4`; until then the signed APK hashes below are the
 only release claim. dApp Store assets and configuration are prepared in [docs/DAPP_STORE.md](docs/DAPP_STORE.md); publication is an owner action and is **not** claimed.
 
 **Reproducible evidence.** Tests: `npx vitest run`. Fork end-to-end: see "Develop". CoinGecko ablation: `evidence/coingecko/`. Design notes: [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md).
@@ -93,7 +93,7 @@ Fork e2e: start Surfpool (mainnet fork), `wrangler dev --env test`, `node tests/
 Market data: [CoinGecko](https://www.coingecko.com/). Licence: MIT. Privacy: [docs/PRIVACY.md](docs/PRIVACY.md). Terms: [docs/TERMS.md](docs/TERMS.md).
 
 ## Downloads
-APK links appear on the GitHub Releases page (`https://github.com/Bibidee/assay/releases`) after the owner publishes `v0.1.3` (see `docs/OWNER_BLOCKERS.md`). Verify with `sha256sum -c SHA256SUMS`:
-- `assay-0.1.3.apk` (mainnet) `e18e9b752a2eb74b42ab290b3a630f7cc82f298d6409f9541682a70ebd5f8175`
-- `assay-judge-0.1.3.apk` (devnet) `d5630de46156350b9601869ecaa4ef451072cc4f9d324d7d59dd531122c1d8e4`
+APK links appear on the GitHub Releases page (`https://github.com/Bibidee/assay/releases`) after the owner publishes `v0.1.4` (see `docs/OWNER_BLOCKERS.md`). Verify with `sha256sum -c SHA256SUMS`:
+- `assay-0.1.4.apk` (mainnet) `1789d0e639dc7eb249f1637cf3b7b1f445493462f45ccf52b1cb51460abea055`
+- `assay-judge-0.1.4.apk` (devnet) `6c7346b83db0d4251b2b8f610db11e11e54e2d4281db6046af1d686fae8a600a`
 Judge guide: `docs/JUDGE_GUIDE.md`. Device checklists: `docs/DEVICE_CHECKLISTS.md`.

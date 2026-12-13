@@ -36,6 +36,9 @@ export function evaluate(inp: EvaluateInput): Decision {
   const hard = inp.hard ?? DEFAULT_HARD;
   const reasons: Reason[] = [];
   const add = (r: Reason) => reasons.push(r);
+  /** Evidence actually evaluated per check (a check passes only when its input existed and was within bounds; absence of a failure is not a pass). */
+  const ran: Record<string, number> = {};
+  const did = (id: string) => { ran[id] = (ran[id] ?? 0) + 1; };
   const marketAware = intent.operation === 'swap' || intent.operation === 'pay-any-token' || intent.operation === 'earn-deposit';
 
   // ---- HARD: chain identity -------------------------------------------------
@@ -45,12 +48,14 @@ export function evaluate(inp: EvaluateInput): Decision {
     if (a.mint === 'SOL') return;
     const f = evidence.mintFacts[a.mint];
     if (!f) { add({ code: 'MINT_MISMATCH', kind: 'hard', outcome: 'unknown', message: `${label}: mint not verified on-chain; refusing to trust provider identity alone.`, metric: 'onchain_mint', observed: 'missing' }); return; }
+    did('mint-identity'); did('token-extensions');
     if (f.mint !== a.mint) add({ code: 'MINT_MISMATCH', kind: 'hard', outcome: 'fail', message: `${label}: on-chain mint ${f.mint} does not match intent ${a.mint}.` });
     if (f.decimals !== a.decimals) add({ code: 'DECIMALS_MISMATCH', kind: 'hard', outcome: 'fail', message: `${label}: decimals ${a.decimals} in intent but ${f.decimals} on-chain.`, observed: String(f.decimals), threshold: String(a.decimals) });
     if (f.tokenProgram !== a.tokenProgram) add({ code: 'TOKEN_PROGRAM_MISMATCH', kind: 'hard', outcome: 'fail', message: `${label}: token program mismatch.` });
     const bad = f.extensions.filter((e) => hard.blockedTokenExtensions.includes(e));
     if (bad.length) add({ code: 'UNSUPPORTED_EXTENSION', kind: 'hard', outcome: 'fail', message: `${label}: unsupported Token-2022 extension(s): ${bad.join(', ')}.`, observed: bad.join(',') });
     const canonical = CANONICAL_LIQUID.has(a.mint);
+    if (!canonical) { did('freeze-authority'); did('mint-authority'); }
     if (canonical && (f.freezeAuthority || f.mintAuthority)) add({ code: 'OK', kind: 'info', outcome: 'pass', message: `${label}: issuer-controlled stablecoin — the issuer can freeze balances or mint supply. Accepted for canonical mints; disclosed, not hidden.` });
     if (!canonical && f.freezeAuthority && !policy.allowFreezeAuthority) add({ code: 'FREEZE_AUTHORITY', kind: 'soft', outcome: 'fail', message: `${label}: a freeze authority exists and can freeze your balance.`, observed: f.freezeAuthority });
     if (!canonical && f.mintAuthority && !policy.allowMintAuthority) add({ code: 'MINT_AUTHORITY', kind: 'soft', outcome: 'fail', message: `${label}: a mint authority exists and can inflate supply.`, observed: f.mintAuthority });
@@ -62,10 +67,12 @@ export function evaluate(inp: EvaluateInput): Decision {
   // ---- HARD: quote ----------------------------------------------------------
   const needsQuote = intent.operation === 'swap' || intent.operation === 'pay-any-token';
   let q: Quote | undefined;
+  did('network');
   if (needsQuote) {
+    if (quote) did('quote-present');
     if (!quote) add({ code: 'QUOTE_MISSING', kind: 'hard', outcome: 'unknown', message: 'No executable quote for this amount.' });
     else {
-      q = quote;
+      q = quote; did('quote-fresh'); did('route-programs'); if (intent.operation === 'pay-any-token') did('min-out-covers');
       const age = nowMs - q.fetchedAtMs;
       const maxAge = Math.min(policy.maxQuoteAgeMs, hard.maxQuoteAgeMs);
       if (q.expiresAtMs <= nowMs || age > maxAge) add({ code: 'QUOTE_EXPIRED', kind: 'hard', outcome: 'fail', message: `Quote is ${Math.round(age / 1000)}s old (limit ${Math.round(maxAge / 1000)}s) or past provider expiry.`, observed: String(age), threshold: String(maxAge) });
@@ -95,6 +102,7 @@ export function evaluate(inp: EvaluateInput): Decision {
     const priceIn = need(pin, inMint, 'Input');
     const priceOut = outMint ? need(pout, outMint, 'Output') : undefined;
 
+    if (priceIn && (priceOut || !outAsset)) did('price-evidence');
     const ageViolation = [priceIn, priceOut].filter((p): p is PriceObservation => !!p).find((p) => nowMs - p.fetchedAtMs > policy.maxPriceAgeMs);
     if (ageViolation) add({ code: 'PRICE_STALE', kind: 'soft', outcome: 'fail', message: `CoinGecko price older than policy limit (${Math.round(policy.maxPriceAgeMs / 1000)}s).`, observedAt: ageViolation.fetchedAtMs, metric: 'price_age_ms', observed: String(nowMs - ageViolation.fetchedAtMs), threshold: String(policy.maxPriceAgeMs) });
 
@@ -106,16 +114,20 @@ export function evaluate(inp: EvaluateInput): Decision {
       if (!liq) { add({ code: 'LIQUIDITY_UNAVAILABLE', kind: 'soft', outcome: 'unknown', message: `${label}: pool liquidity evidence unavailable.`, metric: 'reserve_usd' }); }
       else {
         if (liq.reserveUsdE18 === undefined) add({ code: 'LIQUIDITY_UNAVAILABLE', kind: 'soft', outcome: 'unknown', message: `${label}: provider did not report reserves.`, metric: 'reserve_usd' });
-        else if (BigInt(liq.reserveUsdE18) < BigInt(policy.minReserveUsdE18)) add({ code: 'LIQUIDITY_LOW', kind: 'soft', outcome: 'fail', message: `${label}: reported pool reserve below your floor. Reserve value is not executable depth.`, metric: 'reserve_usd', observed: liq.reserveUsdE18, threshold: policy.minReserveUsdE18, observedAt: liq.fetchedAtMs });
-        if (liq.volume24hUsdE18 !== undefined && BigInt(liq.volume24hUsdE18) < BigInt(policy.minVolume24hUsdE18)) add({ code: 'ACTIVITY_LOW', kind: 'soft', outcome: 'fail', message: `${label}: 24h volume below your floor.`, metric: 'volume24h_usd', observed: liq.volume24hUsdE18, threshold: policy.minVolume24hUsdE18, observedAt: liq.fetchedAtMs });
+
+        else { did('liquidity'); if (BigInt(liq.reserveUsdE18) < BigInt(policy.minReserveUsdE18)) add({ code: 'LIQUIDITY_LOW', kind: 'soft', outcome: 'fail', message: `${label}: reported pool reserve below your floor. Reserve value is not executable depth.`, metric: 'reserve_usd', observed: liq.reserveUsdE18, threshold: policy.minReserveUsdE18, observedAt: liq.fetchedAtMs }); }
+        if (liq.volume24hUsdE18 === undefined) add({ code: 'ACTIVITY_UNAVAILABLE', kind: 'soft', outcome: 'unknown', message: `${label}: provider did not report 24h volume.`, metric: 'volume_24h_usd' });
+        else { did('activity'); if (BigInt(liq.volume24hUsdE18) < BigInt(policy.minVolume24hUsdE18)) add({ code: 'ACTIVITY_LOW', kind: 'soft', outcome: 'fail', message: `${label}: 24h volume below your floor.`, metric: 'volume24h_usd', observed: liq.volume24hUsdE18, threshold: policy.minVolume24hUsdE18, observedAt: liq.fetchedAtMs }); }
+        // Pool age is reported only by some CoinGecko endpoints. When absent the check is shown as NOT evaluated (never as passed) but does not gate the verdict: it is advisory evidence.
         if (liq.poolCreatedAt) {
+          did('pool-age');
           const ageSec = Math.floor((nowMs - Date.parse(liq.poolCreatedAt)) / 1000);
           if (ageSec < policy.minPoolAgeSec) add({ code: 'POOL_YOUNG', kind: 'soft', outcome: 'fail', message: `${label}: pool is only ${Math.max(ageSec, 0)}s old.`, metric: 'pool_age_sec', observed: String(ageSec), threshold: String(policy.minPoolAgeSec), observedAt: liq.fetchedAtMs });
         }
       }
       const h = latest(evidence.holders, m, nowMs).o;
       if (!h || h.top10PctBps === undefined) add({ code: 'CONCENTRATION_UNAVAILABLE', kind: 'soft', outcome: 'unknown', message: `${label}: holder concentration unavailable (not the same as safe).`, metric: 'top10_pct' });
-      else if (h.top10PctBps > policy.maxTop10HolderBps) add({ code: 'CONCENTRATION_HIGH', kind: 'soft', outcome: 'fail', message: `${label}: top-10 holders hold ${(h.top10PctBps / 100).toFixed(1)}% (limit ${(policy.maxTop10HolderBps / 100).toFixed(0)}%). This describes concentration, not fraud.`, metric: 'top10_pct_bps', observed: String(h.top10PctBps), threshold: String(policy.maxTop10HolderBps), observedAt: h.fetchedAtMs });
+      else if (did('concentration'), h.top10PctBps > policy.maxTop10HolderBps) add({ code: 'CONCENTRATION_HIGH', kind: 'soft', outcome: 'fail', message: `${label}: top-10 holders hold ${(h.top10PctBps / 100).toFixed(1)}% (limit ${(policy.maxTop10HolderBps / 100).toFixed(0)}%). This describes concentration, not fraud.`, metric: 'top10_pct_bps', observed: String(h.top10PctBps), threshold: String(policy.maxTop10HolderBps), observedAt: h.fetchedAtMs });
     }
 
     // quote gap + premium need prices & quote
@@ -124,9 +136,11 @@ export function evaluate(inp: EvaluateInput): Decision {
       const outUnits = BigInt(q.outAmount);
       try {
         if (outAsset && priceOut) {
+          did('quote-gap');
           gap = quoteGapBps(inUnits, intent.input.decimals, BigInt(priceIn.priceE18), outUnits, outAsset.decimals, BigInt(priceOut.priceE18));
           if (gap > policy.maxQuoteGapBps) add({ code: 'QUOTE_GAP_HIGH', kind: 'soft', outcome: 'fail', message: `Executable quote is ${(gap / 100).toFixed(2)}% worse than the independent reference value (limit ${(policy.maxQuoteGapBps / 100).toFixed(2)}%).`, metric: 'quote_gap_bps', observed: String(gap), threshold: String(policy.maxQuoteGapBps) });
           if (intent.operation === 'pay-any-token' && !reasons.some((r) => r.code === 'MIN_OUT_BELOW_SETTLEMENT')) {
+            did('conversion-premium');
             premium = payPremium({ maxInUnits: inUnits, inDecimals: intent.input.decimals, inPriceE18: BigInt(priceIn.priceE18), settlementUnits: parseUnits(intent.amountUnits), outDecimals: outAsset.decimals, outPriceE18: BigInt(priceOut.priceE18), expectedOutUnits: outUnits, minOutUnits: BigInt(q.minOutAmount), separateFeesV18: q.feeUsdE18 ? BigInt(q.feeUsdE18) : 0n });
             const worst = premium.worstCasePremiumBps;
             if (worst > policy.maxConversionPremiumBps) add({ code: 'PREMIUM_EXCEEDS_POLICY', kind: 'soft', outcome: 'fail', message: `Worst-case conversion premium ${(worst / 100).toFixed(2)}% exceeds your ${(policy.maxConversionPremiumBps / 100).toFixed(2)}% limit (expected ${(premium.expectedPremiumBps / 100).toFixed(2)}%).`, metric: 'worst_case_premium_bps', observed: String(worst), threshold: String(policy.maxConversionPremiumBps) });
@@ -141,7 +155,7 @@ export function evaluate(inp: EvaluateInput): Decision {
   }
 
   const d = finalize(reasons, premium, gap, nowMs, inp.acknowledged ?? [], policy);
-  const { checks, summary } = buildChecks(intent, d.reasons.filter((r) => !(r.code === 'OK' && r.kind === 'info')));
+  const { checks, summary } = buildChecks(intent, d.reasons.filter((r) => !(r.code === 'OK' && r.kind === 'info')), ran);
   return { ...d, checks, checkSummary: summary };
 }
 

@@ -11,6 +11,7 @@ import type { Session } from './auth.js';
 import { clients, gatherEvidence, memo } from './services.js';
 import { loadPolicy, resolveOutstandingEarn } from './intents.js';
 import { simulateWithAssertions, type SimSpec } from './simcheck.js';
+import { blockhashVisible, isBlockhashNotFound, retryOnBlockhashLag } from './expiry.js';
 import { HttpError, isAddress, now, reqStr, reqUnits, rid } from './util.js';
 import { AddressLookupTableAccount } from '@solana/web3.js';
 
@@ -61,6 +62,7 @@ export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
   if (op === 'earn-deposit' && decision.status !== 'eligible') return { prepared: false, decision, reason: decision.status === 'unknown' ? 'unknown' : 'ACKNOWLEDGEMENT_REQUIRED' };
   const ixs = action === 'deposit' ? await c.jup.earnDepositInstructions({ asset, signer: s.address, amount }) : action === 'withdraw' ? await c.jup.earnWithdrawInstructions({ asset, signer: s.address, amount }) : await c.jup.earnRedeemInstructions({ asset, signer: s.address, shares: shares! });
   const bh = await c.rpc.call<any>('getLatestBlockhash', [{ commitment: 'confirmed' }]);
+  await blockhashVisible(c.rpc, bh.value.blockhash);
   const userPk = new PublicKey(s.address);
   // Jupiter Lend expects the user's share-token account to exist for deposits; create idempotently (user pays rent, disclosed).
   const pre = op === 'earn-deposit' ? [createAtaIdempotent(userPk, userPk, new PublicKey(mk.address))] : [];
@@ -78,7 +80,8 @@ export async function earnIntent(env: Env, c: Cl, s: Session, b: any) {
     : action === 'withdraw' ? [{ label: 'userAsset', exact: amount }, { label: 'userShare', max: '-1' }]
     : [{ label: 'userAsset', min: '1' }, { label: 'userShare', exact: (-BigInt(shares!)).toString() }];
   const spec: SimSpec = { watch, tokens, sol: { label: 'userSol', maxDebitExFees: '0', minGain: '0' } };
-  const sim = await simulateWithAssertions(c.rpc, compiled.wireBase64, dec, spec);
+  const sim = (await retryOnBlockhashLag(() => simulateWithAssertions(c.rpc, compiled.wireBase64, dec, spec))).result;
+  if (isBlockhashNotFound(sim.err)) throw new HttpError(409, 'BLOCKHASH_EXPIRED', 'The network has not recognised this transaction\'s blockhash yet. Nothing was sent. Use Refresh and review to build a fresh message.', 'reprepare', { category: 'STALE_BLOCKHASH', exact: sim.err });
   if (sim.err) { const f = explainSimulation(sim.err, (i) => dec.instructions[i]?.program); throw new HttpError(422, 'SIMULATION_FAILED', f.message, f.userFixable ? 'check-balance' : 'retry', { category: f.category, exact: f.exact }); }
   if (!sim.ok) throw new HttpError(422, 'SIMULATED_EFFECTS_REJECTED', `The simulated financial effects are outside what you would approve: ${sim.violations.join('; ').slice(0, 220)}. Nothing was prepared.`);
   // Reviewed exchange-rate band (assets per share x1e9): market rate at review +-2%; unavailable market data means the band cannot be set, so refuse.

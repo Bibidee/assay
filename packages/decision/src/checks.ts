@@ -24,14 +24,24 @@ const DEFS: Def[] = [
   { id: 'min-out-covers', label: 'Guaranteed minimum covers the settlement', kind: 'hard', codes: ['MIN_OUT_BELOW_SETTLEMENT'], applies: (c) => c.isPayAny },
   { id: 'price-evidence', label: 'Independent CoinGecko price available and fresh', kind: 'soft', codes: ['PRICE_UNAVAILABLE', 'PRICE_STALE'], applies: (c) => c.marketAware },
   { id: 'liquidity', label: 'Pool liquidity above your floor', kind: 'soft', codes: ['LIQUIDITY_UNAVAILABLE', 'LIQUIDITY_LOW'], applies: (c) => c.marketAware && c.hasNonCanonicalAsset },
-  { id: 'activity', label: '24h activity above your floor', kind: 'soft', codes: ['ACTIVITY_LOW'], applies: (c) => c.marketAware && c.hasNonCanonicalAsset },
+  { id: 'activity', label: '24h activity above your floor', kind: 'soft', codes: ['ACTIVITY_LOW', 'ACTIVITY_UNAVAILABLE'], applies: (c) => c.marketAware && c.hasNonCanonicalAsset },
   { id: 'pool-age', label: 'Pool older than your minimum', kind: 'soft', codes: ['POOL_YOUNG'], applies: (c) => c.marketAware && c.hasNonCanonicalAsset },
   { id: 'concentration', label: 'Top-10 holder share within your limit', kind: 'soft', codes: ['CONCENTRATION_UNAVAILABLE', 'CONCENTRATION_HIGH'], applies: (c) => c.marketAware && c.hasNonCanonicalAsset },
   { id: 'quote-gap', label: 'Quote within your limit of the reference value', kind: 'soft', codes: ['QUOTE_GAP_HIGH', 'MARKET_EVIDENCE_REQUIRED'], applies: (c) => c.marketAware && c.needsQuote },
   { id: 'conversion-premium', label: 'Conversion premium within your limit', kind: 'soft', codes: ['PREMIUM_EXCEEDS_POLICY', 'PREMIUM_UNKNOWN'], applies: (c) => c.isPayAny },
 ];
 
-export function buildChecks(intent: Intent, reasons: Reason[]): { checks: Check[]; summary: CheckSummary } {
+/** How many times each check's evidence must have been evaluated for the check to count as passed. */
+const needed = (id: string, c: Ctx, nonSol: number, nonCanon: number): number =>
+  ({ network: 1, 'mint-identity': nonSol, 'token-extensions': nonSol, 'freeze-authority': nonCanon, 'mint-authority': nonCanon, 'quote-present': 1, 'quote-fresh': 1, 'route-programs': 1, 'min-out-covers': 1, 'price-evidence': 1, liquidity: nonCanon, activity: nonCanon, 'pool-age': nonCanon, concentration: nonCanon, 'quote-gap': 1, 'conversion-premium': 1 } as Record<string, number>)[id] ?? (c ? 1 : 1);
+const WHY_NOT: Record<string, string> = {
+  'mint-identity': 'On-chain mint evidence was not available.', 'token-extensions': 'On-chain mint evidence was not available.', 'freeze-authority': 'On-chain mint evidence was not available.', 'mint-authority': 'On-chain mint evidence was not available.',
+  'quote-fresh': 'Not evaluated: there is no executable quote.', 'route-programs': 'Not evaluated: there is no executable quote.', 'min-out-covers': 'Not evaluated: there is no executable quote.',
+  'price-evidence': 'Independent price evidence was not available.', liquidity: 'Pool liquidity evidence was not available.', activity: 'Pool activity evidence was not available.', 'pool-age': 'Pool age was not reported by the price endpoint, so it was not evaluated. It is advisory and does not gate the verdict.', concentration: 'Holder evidence was not available.',
+  'quote-gap': 'Not evaluated: it needs both an executable quote and independent prices.', 'conversion-premium': 'Not evaluated: it needs both an executable quote and independent prices.',
+};
+
+export function buildChecks(intent: Intent, reasons: Reason[], ran: Record<string, number>): { checks: Check[]; summary: CheckSummary } {
   const nonSol = [intent.input, intent.output].filter((a): a is NonNullable<typeof a> => !!a && a.mint !== 'SOL');
   const CANON = new Set(['So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
   const ctx: Ctx = {
@@ -42,7 +52,12 @@ export function buildChecks(intent: Intent, reasons: Reason[]): { checks: Check[
   const checks: Check[] = DEFS.map((d) => {
     if (!d.applies(ctx)) return { id: d.id, label: d.label, kind: d.kind, outcome: 'na' as const };
     const hits = reasons.filter((r) => d.codes.includes(r.code) && r.outcome !== 'pass');
-    if (!hits.length) return { id: d.id, label: d.label, kind: d.kind, outcome: 'pass' as const };
+    if (!hits.length) {
+      // A check passes only when its evidence existed and was evaluated. Absence of a failure is not a pass.
+      const need = needed(d.id, ctx, nonSol.length, nonSol.filter((a) => !CANON.has(a.mint)).length);
+      if ((ran[d.id] ?? 0) >= need) return { id: d.id, label: d.label, kind: d.kind, outcome: 'pass' as const };
+      return { id: d.id, label: d.label, kind: d.kind, outcome: 'unknown' as const, message: WHY_NOT[d.id] ?? 'Evidence was not available to evaluate this check.' };
+    }
     const worst = hits.reduce((a, b) => (rank[b.outcome]! > rank[a.outcome]! ? b : a));
     return { id: d.id, label: d.label, kind: d.kind, outcome: worst.outcome as CheckOutcome, message: worst.message, observed: worst.observed, threshold: worst.threshold };
   });

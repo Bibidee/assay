@@ -22,6 +22,9 @@ Every item is labelled with its network. Nothing here is a mainnet confirmation;
 - No installed-device screenshots or video exist (no emulator/device available).
 - CoinGecko sample is a point in time; CoinGecko Analyst access is promotional and ends 31 Dec.
 
+## v0.1.4
+Physical-device observations of the 0.1.3 builds and the two finalized devnet payments (re-read from RPC): `evidence/device/physical-0.1.3.md`. CPU: `evidence/perf/v0.1.4-cpu.md`. Fork end-to-end (private mainnet fork, no real funds): API, extra (duplicate execution, reconciliation, unrelated-signature, confirmed-not-verified) and RWA suites pass; these are not mainnet settlements.
+
 ## v0.1.3 evidence classes
 - Physical-device observations: made by the owner on 13 Dec with the 0.1.2 APKs (sign-in prompts, 0.010005375 SOL devnet payment, Earn refusal, swap simulation failure, token inspection, RWA, watch rules). Not repeated for 0.1.3.
 - Public devnet transactions: the owner's devnet payment only.

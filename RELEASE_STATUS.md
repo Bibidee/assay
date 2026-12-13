@@ -84,3 +84,6 @@ Legend: **Verified** = automated or live evidence exists in this repo · **Impl*
 
 ## v0.1.3 corrective release 2026-12-13
 See `RELEASE_NOTES.md`. Workers redeployed (judge `1c0fdd7f-63c0-42b6-a9f9-fa8dc2ed34ee`, production `bcceb679-d667-4b9f-8fe2-2f1ac5c13890`); migration 0008 applied to both databases. Not verified: 0.1.3 on a physical device, push delivery, Phantom acceptance, dApp Store. Development is frozen.
+
+## v0.1.4 final corrective release 2026-12-13
+See `RELEASE_NOTES.md`. Workers redeployed (judge `fe210106-0a04-4582-8693-8ca3f7bd2fa7`, production `2025ff83-d066-4262-ba0a-a96218258a7d`); no new migration. Still unverified on a device: the single-session sign-in prompt count, Refresh-and-review recovery, a market-triggered push. Unverified externally: Phantom domain reputation, dApp Store. Feature freeze.

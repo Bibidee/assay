@@ -42,6 +42,7 @@ function signTx(kp: Keypair, b64: string): string {
 
 /** Prepare with the persisted review digest; a REVIEW_CHANGED answer is re-approved (up to 3 times) exactly as the app does. */
 async function prep(token: string, resp: any, ack: string[]) {
+  if (!resp.body?.envelope) throw new Error('intent response: ' + JSON.stringify(resp.body).slice(0, 400));
   let digest = resp.body.envelope.envelopeDigest;
   for (let i = 0; i < 3; i++) {
     const p = await http('POST', `/v1/intents/${resp.body.intent.id}/prepare`, token, { acknowledged: ack, reviewedDigest: digest });
@@ -61,7 +62,7 @@ async function main() {
 
   // 1. Duplicate-execution guard: two prepares make two revisions; only the latest is signable; after submit, re-prepare is refused.
   const si = await http('POST', '/v1/intents', A.token, { operation: 'swap', inputMint: 'SOL', outputMint: JUP, amountUnits: '200000000', slippageBps: 50 });
-  const p1 = await prep(A.token, si, ackOf(si.body.decision));
+  const p1 = await prep(A.token, si, ackOf(si.body.decision)); if (!p1.body.envelope) throw new Error('p1: ' + JSON.stringify({ d: si.body.decision?.status, r: si.body.decision?.reasons?.map((x: any) => x.code + ':' + x.outcome), p: p1.body.reason ?? p1.body }).slice(0, 600));
   const p2 = await prep(A.token, { body: { intent: si.body.intent, envelope: p1.body.envelope } }, ackOf(si.body.decision)); // the user reviews the latest persisted revision
   log('two prepares', { r1: p1.body.revision, r2: p2.body.revision });
   const old = await http('POST', '/v1/transactions/submit', A.token, { intentId: si.body.intent.id, revision: p1.body.revision, signedTransaction: signTx(w, p1.body.transaction) });

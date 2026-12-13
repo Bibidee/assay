@@ -44,3 +44,9 @@ Engineering decisions behind the v0.1.2 refinement: what each does, where it liv
 - **Asset metadata:** one batched CoinGecko call per up to 30 mints, cached in-isolate; clients batch for 40 ms.
 - **Watch diagnostics:** `kv_cache cron:last` records the last scheduled run; rules carry last evaluation and error; test push is separate from evaluation.
 - **Network isolation:** other-build links are refused client-side; unknown requests are 404 per network.
+
+## v0.1.4 notes
+- **Blockhash lifecycle:** visibility wait, identical-byte re-simulation (max 4), `BLOCKHASH_EXPIRED` refresh path, late-signature acceptance only for quote-free messages with a live blockhash.
+- **Checks:** pass requires evaluated evidence; pool age is advisory.
+- **Cron:** rules on a mint are evaluated together; push is attempted only after alert rows commit.
+- **Wallet priority-fee allowance:** 100,000 lamports above the reviewed priority fee, enforced at reconciliation.
