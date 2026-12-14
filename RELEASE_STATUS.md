@@ -87,3 +87,6 @@ See `RELEASE_NOTES.md`. Workers redeployed (judge `1c0fdd7f-63c0-42b6-a9f9-fa8dc
 
 ## v0.1.4 final corrective release 2026-12-13
 See `RELEASE_NOTES.md`. Workers redeployed (judge `fe210106-0a04-4582-8693-8ca3f7bd2fa7`, production `2025ff83-d066-4262-ba0a-a96218258a7d`); no new migration. Still unverified on a device: the single-session sign-in prompt count, Refresh-and-review recovery, a market-triggered push. Unverified externally: Phantom domain reputation, dApp Store. Feature freeze.
+
+## v0.1.5 final acceptance corrections 2026-12-14
+Corrections, root causes and tests: `RELEASE_NOTES.md`. Deployments: judge Worker version `8fd23abc-ebef-49b2-93e7-ad544c7297e3`, production Worker version `155bb957-c362-41f4-a507-07888b1eca9f` (no new migration; 0001–0008 already applied to both D1 databases). APK hashes: `release/v0.1.5/SHA256SUMS`. Not verified: v0.1.5 on a physical device, mainnet execution, market-triggered push delivery, Phantom's new-domain warning, dApp Store publication. The GitHub Release must be published by the owner.

@@ -15,6 +15,7 @@ const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const classes: Record<string, (i: number) => Promise<unknown>> = {
   health: () => j('GET', '/v1/health'),
   discover: (i) => j('GET', `/v1/market/discover?kind=${['established', 'new', 'trending'][i % 3]}&page=${1 + (i % 5)}`),
+  token_search: (i) => j('GET', `/v1/market/search?q=${['SOL', 'USDC', 'USDT', 'TWO', 'bonk', 'jup', 'pump', 'wif'][i % 8]}${i >= 8 ? i : ''}`),
   inspect_token: (i) => j('GET', `/v1/market/tokens/${mints[i % mints.length]}`),
   wallet_view: () => j('GET', `/v1/wallet/${kp.publicKey.toBase58()}`),
   intent_swap_evaluate: (i) => j('POST', '/v1/intents', { operation: 'swap', inputMint: USDC, outputMint: mints[i % mints.length], amountUnits: '25000000' }, tok),

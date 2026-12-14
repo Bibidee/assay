@@ -56,3 +56,11 @@ Uninstall the old build first. In Phantom: Settings, Developer Settings, turn on
 4. Watch: two rules on one token show identical latest value/time and states; Home badge counts only new alerts and drops after opening Watch.
 5. Earn markets, Explore, Wallet, swap/pay review show token logos (initials only when CoinGecko has none).
 6. 3-button and gesture navigation: last button on every screen fully visible; open the keyboard in Merchant/Split/Watch forms.
+
+## v0.1.5 re-checks (physical device, owner to run)
+1. Explore → search `SOL`, `USDC`, `TWO`, an arbitrary mint: rows show logo, symbol, name, short mint, identity label; no "?" rows; canonical first.
+2. Home, Earn, Watch and the inbox show the same logos as Explore; a flaky network recovers logos within a minute.
+3. Open Diagnostics, a token, a swap review, a payment review, Earn, Watch, Merchant and an RWA list on both 3-button and gesture navigation: the last item scrolls fully clear of the system bar.
+4. Watch → *Send a test notification*: a readable summary appears (no JSON); Diagnostics holds the per-device detail.
+5. Token inspection (an RWA token such as OPENAI PreStocks): the security card shows on-chain authority state with the CoinGecko observation beside it; any disagreement is called out.
+6. Judge build token page shows the "Mainnet reference only" notice.

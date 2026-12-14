@@ -17,7 +17,7 @@ import * as requests from './requests.js';
 import * as watch from './watch.js';
 import * as earn from './earn.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.5';
 
 function cors(env: Env, req: Request, res: Response): Response {
   const o = req.headers.get('origin'); const allowed = env.ALLOWED_WEB_ORIGINS.split(',').map((x) => x.trim()).filter(Boolean);
