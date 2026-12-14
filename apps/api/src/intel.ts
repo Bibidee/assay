@@ -71,7 +71,7 @@ export async function intel(env: Env, c: Cl, mint: string) {
   } else if (devR.status === 'rejected') { developer = { status: 'unavailable', note: 'CoinGecko token info could not be read.' }; gaps.push('developer'); }
   // ---- movement ----
   const best = tp?.best;
-  const pool = best ? { buys24h: best.buys24h, sells24h: best.sells24h, volume24hUsd: e18(best.volume24hUsdE18), reserveUsd: e18(best.reserveUsdE18), change1hPct: best.change1hBps == null ? null : best.change1hBps / 100, change24hPct: best.change24hBps == null ? null : best.change24hBps / 100 } : null;
+  const pool = best ? { name: best.name, dex: best.dex, buys24h: best.buys24h, sells24h: best.sells24h, volume24hUsd: e18(best.volume24hUsdE18), reserveUsd: e18(best.reserveUsdE18), change1hPct: best.change1hBps == null ? null : best.change1hBps / 100, change24hPct: best.change24hBps == null ? null : best.change24hBps / 100 } : null;
   const candles: Candle[] | null = candlesR.status === 'fulfilled' ? candlesR.value.candles : null;
   const movement = { statements: movementStatements({ candles24h: candles, trades: tradesR.status === 'fulfilled' ? tradesR.value.trades : null, pool, nowMs: now }), poolFetchedAt: tp ? stamp(tp.fetchedAtMs) : null, note: 'Descriptive only. ASSAY states what the data shows and never offers a cause.' };
   if (tradesR.status === 'rejected') gaps.push('trades');

@@ -53,7 +53,7 @@ describe('market movement', () => {
     const trades = Array.from({ length: 6 }, (_, i) => T(i < 4 ? 'sell' : 'buy', 'A', 'B', `2026-12-12T11:0${i}:00Z`, 10));
     const s = movementStatements({ candles24h: candles, trades, pool: { buys24h: 10, sells24h: 30, volume24hUsd: 5000, reserveUsd: 2000, change1hPct: -4.2, change24hPct: 12 }, nowMs: 0 });
     const txt = s.map((x) => x.text).join(' | ');
-    expect(txt).toContain('-4.20%'); expect(txt).toContain('3.0x'); expect(txt).toContain('window high and low only, not an all-time high'); expect(txt).toContain('67% of the USD volume was sells'); expect(txt).not.toMatch(/because|due to|caused|rug|dump|manipulat/i);
+    expect(txt).toContain('-4.20%'); expect(txt).toContain('3.0x'); expect(txt).toContain('candle highs and lows within this window only, not an all-time high'); expect(txt).toContain('67% of the USD volume was sells'); expect(txt).not.toMatch(/because|due to|caused|rug|dump|manipulat/i);
     expect(s.every((x) => x.basis.length > 0)).toBe(true);
     expect(movementStatements({ candles24h: null, trades: null, pool: null, nowMs: 0 })).toEqual([]);
   });
@@ -62,5 +62,25 @@ describe('provider response normalisation', () => {
   it('drops malformed trade rows instead of guessing', () => {
     const rows = normalizeTrades({ data: [{ attributes: { tx_hash: 'x', block_timestamp: '2026-12-12T00:00:00Z', kind: 'buy', volume_in_usd: '12.5' } }, { attributes: { kind: 'buy' } }, null, { attributes: { tx_hash: 'y', block_timestamp: 't', volume_in_usd: 'abc' } }] });
     expect(rows).toHaveLength(2); expect(rows[0]!.volumeUsd).toBe(12.5); expect(rows[1]!.volumeUsd).toBeNull(); expect(normalizeTrades(null)).toEqual([]);
+  });
+});
+
+import { movementStatements as _ms, volumeToLiquidity as _vl } from '../src/intel-core.js';
+import { poolsToLiquidity as _ptl } from '@assay/adapters';
+describe('volume / liquidity scope', () => {
+  it('same-pool ratio only; zero or invalid reserve gives no ratio', () => {
+    expect(_vl(2_737_711, 228_584)).toBeCloseTo(11.98, 2);
+    expect(_vl(562_000, 228_584)).toBeCloseTo(2.46, 2);
+    expect(_vl(1, 0)).toBeNull(); expect(_vl(NaN, 5)).toBeNull();
+  });
+  it('the movement statement names its pool and uses that pool only', () => {
+    const s = _ms({ candles24h: null, trades: null, nowMs: 0, pool: { name: 'TWO / SOL', dex: 'raydium', buys24h: 1, sells24h: 1, volume24hUsd: 562_000, reserveUsd: 228_584, change1hPct: null, change24hPct: null } });
+    expect(s.find((x) => /liquidity of/.test(x.text))!.text).toMatch(/TWO \/ SOL on raydium.*2\.46x/);
+  });
+  it('liquidity observation labels token-wide volume versus the largest pool', () => {
+    const mk = (a: string, res: string, vol: string) => ({ address: a, name: a, dex: 'd', baseMint: 'M', quoteMint: 'Q', baseTokenPriceUsdE18: null, reserveUsdE18: res, volume24hUsdE18: vol, volume1hUsdE18: null, buys24h: 1, sells24h: 1, change24hBps: null, change1hBps: null, createdAt: '2026-01-01T00:00:00Z', fdvUsdE18: null, fetchedAtMs: 1 });
+    const E = 10n ** 18n;
+    const o = _ptl('M', [mk('big', (228_584n * E).toString(), (562_000n * E).toString()), mk('small', (1_000n * E).toString(), (2_175_711n * E).toString())], 1)!;
+    expect(o.poolCount).toBe(2); expect(BigInt(o.volume24hUsdE18!)).toBe(2_737_711n * E); expect(BigInt(o.bestPoolVolume24hUsdE18!)).toBe(562_000n * E);
   });
 });

@@ -65,6 +65,8 @@ export default function Inspect() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={[type.heading, { color: c.text, fontSize: 16, textTransform: 'capitalize' }]}>{x.name}</Text>
                     <T small muted>{x.detail}</T>
+                    {x.conflict ? <Notice tone="warn">CoinGecko and the on-chain mint disagree. The on-chain state is authoritative; a provider "none" is never proof of safety.</Notice> : null}
+                    {x.observedAtMs ? <T small muted>{x.sources ?? 'CoinGecko'} · observed {new Date(x.observedAtMs).toISOString().slice(11, 19)} UTC</T> : null}
                     <T small muted>{x.kind === 'safety' ? 'Safety rule (cannot be overridden)' : 'Your policy (configurable)'} · {x.outcome === 'unknown' ? 'Unknown: not counted as safe' : x.outcome === 'pass' ? 'Passed' : 'Failed'}. {x.threshold}</T>
                   </View>
                 </View>
@@ -80,7 +82,7 @@ export default function Inspect() {
             <>
               <SectionTitle>Top pools</SectionTitle>
               <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-                {d.pools.map((p: any, i: number) => <ListRow key={p.address} title={p.name} subtitle="Provider-reported reserve" right={<T bold>{p.reserveUsdE18 ? `$${Number(formatScaled(BigInt(p.reserveUsdE18), 18, 0).replace(/,/g, '')).toLocaleString()}` : '—'}</T>} last={i === d.pools.length - 1} />)}
+                {d.pools.map((p: any, i: number) => <ListRow key={p.address} title={p.name} subtitle={`Pool liquidity · CoinGecko${p.dex ? ` · ${p.dex}` : ''} · ${String(p.address).slice(0, 4)}…${String(p.address).slice(-4)}`} right={<T bold>{p.reserveUsdE18 ? `$${Number(formatScaled(BigInt(p.reserveUsdE18), 18, 0).replace(/,/g, '')).toLocaleString()}` : '—'}</T>} last={i === d.pools.length - 1} />)}
               </Card>
             </>
           ) : null}

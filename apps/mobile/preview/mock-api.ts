@@ -14,7 +14,7 @@ const POOLS = [
 const R = (code: string, kind: string, outcome: string, message: string) => ({ code, kind, outcome, message })
 const DIMS = [
   { name: 'identity', outcome: 'pass', detail: 'On-chain mint verified; SPL Token program, 6 decimals, no risky extensions.' },
-  { name: 'liquidity', outcome: 'pass', detail: 'Provider-reported reserve $18,400,000 (reserve is not executable depth).' },
+  { name: 'liquidity', outcome: 'pass', detail: 'Pool liquidity · CoinGecko $18,400,000 (reserve is not executable depth).' },
   { name: 'activity', outcome: 'pass', detail: '24h volume $22,100,000; buys 8,412, sells 7,950.' },
   { name: 'concentration', outcome: 'fail', detail: 'Top-10 holders: 83.2%. Concentration is not fraud and may include pools or escrow.' },
   { name: 'security', outcome: 'pass', detail: 'Provider: mint authority none, freeze authority none.' },

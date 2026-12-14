@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate, DEFAULT_SOFT } from '../src/index.js';
+import { okMessage } from '../src/evaluate.js';
 import { NOW, TOKEN_X, baseEvidence, exampleQuote, mintFacts, payIntent } from './fixtures.js';
 
 const run = (over: { quote?: ReturnType<typeof exampleQuote> | null; ev?: (e: ReturnType<typeof baseEvidence>) => void } = {}) => {
@@ -40,5 +41,11 @@ describe('a check passes only when its evidence was actually evaluated', () => {
     const d = run();
     expect(d.checks!.filter((c) => c.outcome === 'unknown').map((c) => c.id)).toEqual([]);
     expect(d.checks!.filter((c) => c.outcome === 'pass').length).toBeGreaterThan(8);
+  });
+  it('the all-clear sentence never counts an unknown check as passed', () => {
+    const m = okMessage([{ id: 'a', label: 'Quote fresh', outcome: 'pass' }, { id: 'pool-age', label: 'Pool age reported', outcome: 'unknown' }]);
+    expect(m).toMatch(/^Available checks passed\. Could not be verified: Pool age reported/); expect(m).not.toMatch(/All applicable/);
+    expect(okMessage([{ id: 'a', label: 'Quote fresh', outcome: 'pass' }])).toMatch(/^All applicable checks passed/);
+    expect(okMessage([{ id: 'a', label: 'Quote fresh', outcome: 'unknown' }])).toMatch(/^No check could be completed/);
   });
 });

@@ -1,10 +1,11 @@
-import { DEFAULT_HARD, DEFAULT_SOFT, ablate, evaluate, formatScaled, type Intent } from '@assay/decision';
+import { DEFAULT_HARD, DEFAULT_SOFT, ablate, evaluate, formatScaled, reconcileSecurity, type Intent } from '@assay/decision';
 import { rwaSolanaTokens } from '@assay/adapters';
 import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import { clients, gatherEvidence, memo } from './services.js';
 import { HttpError, isAddress } from './util.js';
 import { assetMeta, safeImageUrl } from './assets.js';
+import { canonicalOf } from './canonical.js';
 
 type Cl = ReturnType<typeof clients>;
 const attribution = 'Data provided by CoinGecko';
@@ -37,10 +38,10 @@ export async function inspect(env: Env, c: Cl, mint: string, amountUnits?: strin
   const dim = (name: string, outcome: 'pass' | 'fail' | 'unknown', detail: string, extra: object = {}) => ({ name, outcome, detail, ...extra });
   const dims = [
     f ? dim('identity', f.extensions.some((e) => DEFAULT_HARD.blockedTokenExtensions.includes(e)) ? 'fail' : 'pass', `On-chain mint verified; program ${f.tokenProgram.slice(0, 6)}…, ${f.decimals} decimals${f.extensions.length ? ', extensions: ' + f.extensions.join(',') : ''}.`, { tokenProgram: f.tokenProgram, decimals: f.decimals, extensions: f.extensions, mintAuthority: f.mintAuthority, freezeAuthority: f.freezeAuthority }) : dim('identity', 'unknown', 'Mint could not be verified on-chain.'),
-    liq?.reserveUsdE18 ? dim('liquidity', BigInt(liq.reserveUsdE18) >= BigInt(DEFAULT_SOFT.minReserveUsdE18) ? 'pass' : 'fail', `Provider-reported reserve $${formatScaled(BigInt(liq.reserveUsdE18), 18, 0)} (reserve is not executable depth).`, { metric: 'reserve_usd', observedAtMs: liq.fetchedAtMs, pool: liq.poolAddress, dex: liq.dex }) : dim('liquidity', 'unknown', 'No provider liquidity data.'),
-    liq?.volume24hUsdE18 ? dim('activity', BigInt(liq.volume24hUsdE18) >= BigInt(DEFAULT_SOFT.minVolume24hUsdE18) ? 'pass' : 'fail', `24h volume $${formatScaled(BigInt(liq.volume24hUsdE18), 18, 0)}; buys ${liq.buys24h ?? '?'}, sells ${liq.sells24h ?? '?'}. Not a guarantee of organic volume.`, { metric: 'volume24h_usd', observedAtMs: liq.fetchedAtMs }) : dim('activity', 'unknown', 'No activity data.'),
+    liq?.reserveUsdE18 ? dim('liquidity', BigInt(liq.reserveUsdE18) >= BigInt(DEFAULT_SOFT.minReserveUsdE18) ? 'pass' : 'fail', `Pool liquidity · CoinGecko $${formatScaled(BigInt(liq.reserveUsdE18), 18, 0)} in the largest pool${liq.poolName ? ` (${liq.poolName}${liq.dex ? ' on ' + liq.dex : ''})` : ''}. Reported reserve, not executable depth.`, { metric: 'reserve_usd', observedAtMs: liq.fetchedAtMs, pool: liq.poolAddress, dex: liq.dex }) : dim('liquidity', 'unknown', 'No provider liquidity data.'),
+    liq?.volume24hUsdE18 ? dim('activity', BigInt(liq.volume24hUsdE18) >= BigInt(DEFAULT_SOFT.minVolume24hUsdE18) ? 'pass' : 'fail', `24h volume · CoinGecko $${formatScaled(BigInt(liq.volume24hUsdE18), 18, 0)} summed over ${liq.poolCount ?? 'all'} listed pool${liq.poolCount === 1 ? '' : 's'}${liq.bestPoolVolume24hUsdE18 && liq.poolCount !== 1 ? `; $${formatScaled(BigInt(liq.bestPoolVolume24hUsdE18), 18, 0)} in the largest pool` : ''}. Buys/sells (${liq.buys24h ?? 'unavailable'}/${liq.sells24h ?? 'unavailable'}) are largest-pool only. Not a guarantee of organic volume.`, { metric: 'volume24h_usd', scope: 'all-listed-pools', poolCount: liq.poolCount, observedAtMs: liq.fetchedAtMs }) : dim('activity', 'unknown', 'No activity data.'),
     hold?.top10PctBps !== undefined ? dim('concentration', hold.top10PctBps <= DEFAULT_SOFT.maxTop10HolderBps ? 'pass' : 'fail', `Top-10 holders: ${(hold.top10PctBps / 100).toFixed(1)}%. Concentration is not fraud and known pools/escrow may be included.`, { metric: 'top10_pct_bps', observedAtMs: hold.fetchedAtMs }) : dim('concentration', 'unknown', 'Holder data unavailable.'),
-    sec ? dim('security', sec.mintAuthorityPresent || sec.freezeAuthorityPresent ? 'fail' : 'pass', `Provider: mint authority ${sec.mintAuthorityPresent === undefined ? 'unknown' : sec.mintAuthorityPresent ? 'present' : 'none'}, freeze authority ${sec.freezeAuthorityPresent === undefined ? 'unknown' : sec.freezeAuthorityPresent ? 'present' : 'none'}. Absence of flags is not safety.`, { gtScore: sec.gtScore, gtVerified: sec.gtVerified, observedAtMs: sec.fetchedAtMs }) : dim('security', 'unknown', 'No provider security data.'),
+    (() => { const a = reconcileSecurity(f, sec, { canonical: !!canonicalOf(mint, network(env)) }); return dim('security', a.outcome, a.detail, { facts: a.facts, conflicts: a.conflicts, conflict: a.conflicts.length > 0, onChainObservedAtMs: a.onChainObservedAtMs, observedAtMs: a.providerObservedAtMs ?? a.onChainObservedAtMs, gtScore: sec?.gtScore, gtVerified: sec?.gtVerified, sources: 'On-chain mint state (authoritative) · CoinGecko (provider observation)' }) })(),
   ];
   // Which rule family each observation belongs to, and the threshold it is judged against (policy values are the defaults; the user's own policy applies at evaluation).
   const usd0 = (e18: string) => `$${formatScaled(BigInt(e18), 18, 0)}`;
@@ -49,7 +50,7 @@ export async function inspect(env: Env, c: Cl, mint: string, amountUnits?: strin
     liquidity: { kind: 'policy', threshold: `Reported pool reserve at least ${usd0(DEFAULT_SOFT.minReserveUsdE18)}` },
     activity: { kind: 'policy', threshold: `24h volume at least ${usd0(DEFAULT_SOFT.minVolume24hUsdE18)}` },
     concentration: { kind: 'policy', threshold: `Top-10 holders at most ${(DEFAULT_SOFT.maxTop10HolderBps / 100).toFixed(0)}% of supply (provider figure, pools not set aside here)` },
-    security: { kind: 'policy', threshold: 'No mint or freeze authority unless you allow it in Policy' },
+    security: { kind: 'policy', threshold: 'No mint or freeze authority (verified on-chain; CoinGecko observation shown beside it) unless you allow it in Policy' },
   };
   for (const d of dims as any[]) Object.assign(d, rule[d.name]);
   const summary = { pass: dims.filter((d) => d.outcome === 'pass').length, fail: dims.filter((d) => d.outcome === 'fail').length, unknown: dims.filter((d) => d.outcome === 'unknown').length, total: dims.length };

@@ -48,6 +48,10 @@ export interface LiquidityObservation extends Provenance {
   sells24h?: number;
   poolCreatedAt?: string;
   dex?: string;
+  /** Scope of each figure: reserve/buys/sells/bestPoolVolume belong to the deepest pool; volume24hUsdE18 is the sum over all `poolCount` listed pools of the token. */
+  poolCount?: number;
+  bestPoolVolume24hUsdE18?: string;
+  poolName?: string;
 }
 
 export interface HolderObservation extends Provenance {

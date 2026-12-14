@@ -206,7 +206,7 @@ export function poolsToLiquidity(mint: string, pools: NormalizedPool[], fetchedA
   const best = [...rel].sort((a, b) => (BigInt(b.reserveUsdE18 ?? '0') > BigInt(a.reserveUsdE18 ?? '0') ? 1 : -1))[0]!;
   const totalVol = rel.reduce((s, p) => s + BigInt(p.volume24hUsdE18 ?? '0'), 0n);
   const coverage: Coverage = best.reserveUsdE18 && best.createdAt ? 'full' : 'partial';
-  return { kind: 'liquidity', mint, source: 'coingecko', endpoint: '/onchain/networks/solana/tokens/{address}/pools', poolAddress: best.address, dex: best.dex ?? undefined, reserveUsdE18: best.reserveUsdE18 ?? undefined, volume24hUsdE18: totalVol.toString(), buys24h: best.buys24h ?? undefined, sells24h: best.sells24h ?? undefined, poolCreatedAt: rel.map((p) => p.createdAt).filter(Boolean).sort()[0] ?? undefined, fetchedAtMs, expiresAtMs: fetchedAtMs + ttlMs, coverage };
+  return { kind: 'liquidity', mint, source: 'coingecko', endpoint: '/onchain/networks/solana/tokens/{address}/pools', poolAddress: best.address, dex: best.dex ?? undefined, reserveUsdE18: best.reserveUsdE18 ?? undefined, volume24hUsdE18: totalVol.toString(), bestPoolVolume24hUsdE18: best.volume24hUsdE18 ?? undefined, poolCount: rel.length, poolName: best.name ?? undefined, buys24h: best.buys24h ?? undefined, sells24h: best.sells24h ?? undefined, poolCreatedAt: rel.map((p) => p.createdAt).filter(Boolean).sort()[0] ?? undefined, fetchedAtMs, expiresAtMs: fetchedAtMs + ttlMs, coverage };
 }
 
 /** RWA: join an issuer's token list with Solana platform mints. Mapping is by verified mint from CoinGecko's own issuer endpoint. */

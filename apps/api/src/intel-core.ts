@@ -72,16 +72,19 @@ export function windowStats(candles: Candle[]) {
   return { from: first.t, to: last.t, open: first.o, close: last.c, changePct: first.o > 0 ? ((last.c - first.o) / first.o) * 100 : null, windowHigh: Math.max(...c.map((x) => x.h)), windowLow: Math.min(...c.map((x) => x.l)), volume: c.reduce((a, x) => a + (Number.isFinite(x.v) ? x.v : 0), 0), candles: c.length };
 }
 
+/** Volume divided by liquidity, defined only when both belong to the SAME pool and liquidity is positive. */
+export const volumeToLiquidity = (volumeUsd: number, reserveUsd: number): number | null => (Number.isFinite(volumeUsd) && Number.isFinite(reserveUsd) && reserveUsd > 0 ? volumeUsd / reserveUsd : null);
+
 export interface Statement { text: string; basis: string }
 /** Deterministic, number-backed statements about OBSERVED movement. No causal explanation is ever offered. */
-export function movementStatements(i: { candles24h: Candle[] | null; trades: TradeRow[] | null; pool: { buys24h: number | null; sells24h: number | null; volume24hUsd: number | null; reserveUsd: number | null; change1hPct: number | null; change24hPct: number | null } | null; nowMs: number }): Statement[] {
+export function movementStatements(i: { candles24h: Candle[] | null; trades: TradeRow[] | null; pool: { name?: string | null; dex?: string | null; buys24h: number | null; sells24h: number | null; volume24hUsd: number | null; reserveUsd: number | null; change1hPct: number | null; change24hPct: number | null } | null; nowMs: number }): Statement[] {
   const out: Statement[] = [];
   const pct = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(Math.abs(n) < 10 ? 2 : 1)}%`;
   if (i.pool?.change1hPct != null) out.push({ text: `Price ${pct(i.pool.change1hPct)} over the last hour.`, basis: 'CoinGecko pool price change (1h)' });
   if (i.pool?.change24hPct != null) out.push({ text: `Price ${pct(i.pool.change24hPct)} over the last 24 hours.`, basis: 'CoinGecko pool price change (24h)' });
   const ws = i.candles24h ? windowStats(i.candles24h) : null;
   if (ws) {
-    out.push({ text: `Within the last 24 hours the price ranged from ${ws.windowLow.toPrecision(4)} to ${ws.windowHigh.toPrecision(4)} USD (window high and low only, not an all-time high).`, basis: `OHLCV, ${ws.candles} candles` });
+    out.push({ text: `Within the last 24 hours the price ranged from ${ws.windowLow.toPrecision(4)} to ${ws.windowHigh.toPrecision(4)} USD (candle highs and lows within this window only, not an all-time high).`, basis: `OHLCV, ${ws.candles} candles` });
     const half = Math.floor(i.candles24h!.length / 2);
     if (half >= 4) {
       const a = i.candles24h!.slice(0, half).reduce((s, x) => s + (Number.isFinite(x.v) ? x.v : 0), 0), b = i.candles24h!.slice(half).reduce((s, x) => s + (Number.isFinite(x.v) ? x.v : 0), 0);
@@ -100,6 +103,9 @@ export function movementStatements(i: { candles24h: Candle[] | null; trades: Tra
       out.push({ text: `Largest recent trade: a ${big.kind} of about ${big.volumeUsd!.toFixed(2)} USD.`, basis: `tx ${big.txHash.slice(0, 8)}…` });
     }
   }
-  if (i.pool?.reserveUsd != null && i.pool.volume24hUsd != null && i.pool.reserveUsd > 0) out.push({ text: `24h volume is ${(i.pool.volume24hUsd / i.pool.reserveUsd).toFixed(2)}x the pool's liquidity reserve of ${Math.round(i.pool.reserveUsd).toLocaleString('en-US')} USD.`, basis: 'CoinGecko pool volume and reserve' });
+  if (i.pool?.reserveUsd != null && i.pool.volume24hUsd != null && i.pool.reserveUsd > 0) {
+    const where = i.pool.name ? `${i.pool.name}${i.pool.dex ? ' on ' + i.pool.dex : ''}` : 'the largest pool';
+    out.push({ text: `In ${where}, 24h volume is ${volumeToLiquidity(i.pool.volume24hUsd, i.pool.reserveUsd)!.toFixed(2)}x that pool's liquidity of ${Math.round(i.pool.reserveUsd).toLocaleString('en-US')} USD.`, basis: 'CoinGecko pool volume and liquidity, same pool' });
+  }
   return out;
 }

@@ -93,7 +93,7 @@ export function TokenIntel({ mint }: { mint: string }) {
                 <T small bold>{pct(r.pctBps)}</T>
               </View>
             ))}
-            <T small muted>{h.note} CoinGecko top holders, as of {ago(h.sourceTime ?? h.fetchedAt)}.</T>
+            <T small muted>Showing {Math.min(8, h.rows.length)} of {h.rows.length} holders returned by CoinGecko. {h.note} CoinGecko top holders, as of {ago(h.sourceTime ?? h.fetchedAt)}.</T>
           </>
         ) : <T small muted>{h?.status === 'empty' ? 'CoinGecko returned no holder list for this token.' : 'Holder data is unavailable right now. Unknown is not safe.'}</T>}
       </Card>
@@ -105,7 +105,7 @@ export function TokenIntel({ mint }: { mint: string }) {
             <T small muted>CoinGecko attributes this address to the developer: {short(dev.address, 5)}</T>
             <T bold>{dev.holding?.state === 'verified' ? `Holds ${Number(dev.holding.rpcPct).toFixed(2)}% of supply (verified on-chain)${dev.holding.zero ? ' — verified zero' : ''}` : dev.providerPct != null ? `CoinGecko reports ${dev.providerPct}% (not independently verified)` : 'Holding unavailable'}</T>
             {dev.holding?.material ? <Notice tone="warn">CoinGecko and the Solana RPC disagree about this holding. Treat the figure as uncertain.</Notice> : null}
-            <T small muted>{sales?.status === 'unavailable' ? sales.note : sales?.count ? `${sales.count} token sale transaction(s) by this address in the last 24 h${sales.usd != null ? ` (~$${Number(sales.usd).toFixed(2)})` : ''}. ${sales.note}` : `No sales by this address found in the last 24 h. ${sales?.coverage === 'may-not-cover-window' ? 'The provider page may not cover the full window.' : ''}`}</T>
+            <T small muted>{sales?.status === 'unavailable' ? sales.note : sales?.count ? `${sales.count} token sale transaction(s) by this address in the last 24 h${sales.usd != null ? ` (~$${Number(sales.usd).toFixed(2)})` : ''}. ${sales.note}` : sales?.coverage === 'covers-window' ? 'No sales by this address in the CoinGecko-indexed swaps covering the last 24 h.' : 'No sales by this address in the swaps CoinGecko returned. That page does not cover the full 24 h, so this is not evidence that none occurred.'}</T>
             <T small muted>{dev.note}</T>
           </>
         ) : <T small muted>{dev?.note}</T>}

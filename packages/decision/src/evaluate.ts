@@ -156,7 +156,19 @@ export function evaluate(inp: EvaluateInput): Decision {
 
   const d = finalize(reasons, premium, gap, nowMs, inp.acknowledged ?? [], policy);
   const { checks, summary } = buildChecks(intent, d.reasons.filter((r) => !(r.code === 'OK' && r.kind === 'info')), ran);
+  // The all-clear sentence is derived from the actual check results: an unknown check is never described as passed.
+  if (!d.reasons.length) d.reasons.push({ code: 'OK', kind: 'info', outcome: 'pass', message: okMessage(checks) });
   return { ...d, checks, checkSummary: summary };
+}
+
+/** Plain-language all-clear that never counts an unknown check as passed. */
+export function okMessage(checks: { label: string; outcome: string; id: string }[]): string {
+  const unknown = checks.filter((c) => c.outcome === 'unknown');
+  const passed = checks.filter((c) => c.outcome === 'pass').length;
+  const tail = 'This is not a prediction of price or execution.';
+  if (!unknown.length) return passed ? `All applicable checks passed at the observed time. ${tail}` : `No evidence-dependent checks apply to this action. ${tail}`;
+  const names = unknown.map((c) => c.label.replace(/ \(your policy\)$/, '')).join('; ');
+  return `${passed ? 'Available checks passed' : 'No check could be completed'}. Could not be verified: ${names}. ${tail}`;
 }
 
 function finalize(reasons: Reason[], premium: Decision['premium'], gap: number | undefined, nowMs: number, acked: string[], policy: SoftPolicy): Decision {
@@ -178,7 +190,6 @@ function finalize(reasons: Reason[], premium: Decision['premium'], gap: number |
     else if (unackedFails.length) { status = 'review'; needsAck = true; }
     else status = 'eligible';
   }
-  if (!reasons.length) reasons.push({ code: 'OK', kind: 'info', outcome: 'pass', message: 'All checks passed at the observed time. This is not a prediction of price or execution.' });
   return { status, reasons, premium, quoteGapBps: gap, evaluatedAtMs: nowMs, needsAcknowledgement: needsAck };
 }
 
