@@ -90,3 +90,6 @@ See `RELEASE_NOTES.md`. Workers redeployed (judge `fe210106-0a04-4582-8693-8ca3f
 
 ## v0.1.5 final acceptance corrections 2026-12-14
 Corrections, root causes and tests: `RELEASE_NOTES.md`. Deployments: judge Worker version `8fd23abc-ebef-49b2-93e7-ad544c7297e3`, production Worker version `155bb957-c362-41f4-a507-07888b1eca9f` (no new migration; 0001–0008 already applied to both D1 databases). APK hashes: `release/v0.1.5/SHA256SUMS`. Not verified: v0.1.5 on a physical device, mainnet execution, market-triggered push delivery, Phantom's new-domain warning, dApp Store publication. The GitHub Release must be published by the owner.
+
+## v0.1.6 final correction cycle 2026-12-14
+Corrections and root causes: `RELEASE_NOTES.md`. Workers: judge `bde989d4-0653-47b6-9185-015d6959989b`, production `42a37fd0-53c2-44f4-95ef-d85f242c5fd9` (no migration). APKs: `release/v0.1.6/SHA256SUMS`. Not verified: v0.1.6 on a physical device (safe areas, logos, verdict card), mainnet execution, market-triggered push, Phantom's warning, dApp Store. The owner publishes the GitHub Release.

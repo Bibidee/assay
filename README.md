@@ -30,7 +30,7 @@ not proof of a physical Seeker), camera QR scanning (payment requests and token-
 **Setup.** `cp .env.example` is a template of placeholders only (never commit real values). Local API: put provider keys in `apps/api/.dev.vars`, then `npm ci && npm run typecheck && npx vitest run`.
 Mobile: `cd apps/mobile && npm ci --legacy-peer-deps && npx expo prebuild -p android && cd android && ./gradlew assembleRelease` (JDK 17, Android SDK 35+, see [docs/PROVENANCE.md](docs/PROVENANCE.md)).
 
-**Try it free (judge APK, devnet).** Install `assay-judge-0.1.5.apk`, set your wallet to **devnet**, fund it with free devnet SOL from the official Solana devnet faucet
+**Try it free (judge APK, devnet).** Install `assay-judge-0.1.6.apk`, set your wallet to **devnet**, fund it with free devnet SOL from the official Solana devnet faucet
 (the owner should confirm the current faucet URL; it could not be verified from the build environment), connect, inspect any token (real CoinGecko data), create and pay a SOL request. Details: [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md).
 
 **Releases.** Nothing is published yet. Release links will appear at https://github.com/Bibidee/assay/releases once the owner publishes `v0.1.5`; until then the signed APK hashes below are the
@@ -63,7 +63,7 @@ Without: 0 eligible, 0 review, 1 blocked, 29 unknown. The decision changed for 1
 
 ## Status at a glance
 Read [RELEASE_STATUS.md](RELEASE_STATUS.md) for the per-requirement ledger. Verified: unit/contract/adversarial tests, Surfpool end-to-end on a private mainnet fork (swap, atomic pay, SOL/USDC payments, Earn deposit + withdraw, bill split),
-both Workers deployed with D1 and cron, signed APKs. **Physical device**: the owner has tested the 0.1.3 and 0.1.4 builds on a phone with Phantom on devnet (`evidence/device/physical-0.1.3.md`, `physical-0.1.4.md`, with independently re-read devnet transactions); v0.1.5 has not been run on a device by the builder. TalkBack and Seeker hardware are not verified. No mainnet transaction has been executed by this project. Browser previews in `evidence/ui-preview` are fixtures, not device evidence.
+both Workers deployed with D1 and cron, signed APKs. **Physical device**: the owner has tested the 0.1.3 and 0.1.4 builds on a phone with Phantom on devnet (`evidence/device/physical-0.1.3.md`, `physical-0.1.4.md`, with independently re-read devnet transactions); v0.1.6 has not been run on a device by the builder. TalkBack and Seeker hardware are not verified. No mainnet transaction has been executed by this project. Browser previews in `evidence/ui-preview` are fixtures, not device evidence.
 
 ## Architecture
 ```
@@ -94,6 +94,6 @@ Market data: [CoinGecko](https://www.coingecko.com/). Licence: MIT. Privacy: [do
 
 ## Downloads
 APK links appear on the GitHub Releases page (`https://github.com/Bibidee/assay/releases`) after the owner publishes `v0.1.5` (see `docs/OWNER_BLOCKERS.md`). Verify with `sha256sum -c SHA256SUMS`:
-- `assay-0.1.5.apk` (mainnet) `de38440ad5b4439749f09767b109fefee90577f26471acd17987e30380eee5b4`
-- `assay-judge-0.1.5.apk` (devnet) `48e2ab223fc2cb14d86cd4c7362faf529ca0c8982b0e44c4cf197d3863f25cc0`
+- `assay-0.1.6.apk` (mainnet) `dfa9c8695c244c55f73f8ea82f7a5348f6d27600707de0614534972d7c51f995`
+- `assay-judge-0.1.6.apk` (devnet) `329be596c40d2899ac07786f45735538418f1e4d3f6a5c2bc186ab6352d5d78c`
 Submission package (quick-start, CoinGecko/Solana explanation, evidence manifest, demo walkthrough, known limitations): [docs/SUBMISSION.md](docs/SUBMISSION.md). Transaction-reliability review: [docs/TALLY_AUDIT.md](docs/TALLY_AUDIT.md). Judge guide: `docs/JUDGE_GUIDE.md`. Device checklists: `docs/DEVICE_CHECKLISTS.md`.

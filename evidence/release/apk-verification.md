@@ -34,3 +34,10 @@ Signing certificates unchanged. apksigner v2 verifies; arm64-v8a; versionCode 2;
 | assay-judge-0.1.5.apk | 48e2ab223fc2cb14d86cd4c7362faf529ca0c8982b0e44c4cf197d3863f25cc0 | 49ad46a377af26d35f269ecf564555e4ed0e3ad0b6f1bab47f418d4c0123b0a7 | app.assay.seeker.judge | arm64-v8a | https://assay-api-judge.assay-seeker.workers.dev |
 `apksigner verify` passed; versionName 0.1.5; secret scan of the unpacked APKs clean. Deployed Workers: judge `8fd23abc-ebef-49b2-93e7-ad544c7297e3`, production `155bb957-c362-41f4-a507-07888b1eca9f` (no new migration). Not run on a device by the builder.
 
+
+## v0.1.6 (versionCode 7), verified 2026-12-14
+| APK | SHA-256 | Signer cert SHA-256 (unchanged) | Package | ABI | API URL embedded |
+|---|---|---|---|---|---|
+| assay-0.1.6.apk | dfa9c8695c244c55f73f8ea82f7a5348f6d27600707de0614534972d7c51f995 | 577092730e3d3272f4adcc47f2bb1a978def10807231e79b9811a2ab631c5300 | app.assay.seeker | arm64-v8a | https://assay-api.assay-seeker.workers.dev |
+| assay-judge-0.1.6.apk | 329be596c40d2899ac07786f45735538418f1e4d3f6a5c2bc186ab6352d5d78c | 49ad46a377af26d35f269ecf564555e4ed0e3ad0b6f1bab47f418d4c0123b0a7 | app.assay.seeker.judge | arm64-v8a | https://assay-api-judge.assay-seeker.workers.dev |
+`apksigner verify` passed; versionName 0.1.6; secret scan clean; the JS bundle contains the v0.1.6 strings (search labels, verdict wording, chart labels, copy control); no preview strings. Workers: judge `bde989d4-0653-47b6-9185-015d6959989b`, production `42a37fd0-53c2-44f4-95ef-d85f242c5fd9` (no migration). Not run on a device by the builder.
