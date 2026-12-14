@@ -1,5 +1,17 @@
 # ASSAY
 
+> ## Download
+> **Releases:** https://github.com/Bibidee/assay/releases (tag `v0.1.6`; the owner publishes the release page, see status in [RELEASE_STATUS.md](RELEASE_STATUS.md))
+>
+> | APK | Network | Package | SHA-256 |
+> |---|---|---|---|
+> | **`assay-0.1.6.apk`** (production, dApp Store candidate) | Solana mainnet | `app.assay.seeker` | `dfa9c8695c244c55f73f8ea82f7a5348f6d27600707de0614534972d7c51f995` |
+> | **`assay-judge-0.1.6.apk`** (judge test build, free) | Solana devnet | `app.assay.seeker.judge` | `329be596c40d2899ac07786f45735538418f1e4d3f6a5c2bc186ab6352d5d78c` |
+>
+> Verify: `sha256sum assay-*.apk` against `SHA256SUMS`. Signing cert SHA-256: production `5770...5300`, judge `49ad...b0a7` (full values in [evidence/release/apk-verification.md](evidence/release/apk-verification.md)).
+> **Public website:** https://assay-api.assay-seeker.workers.dev/ ([privacy](https://assay-api.assay-seeker.workers.dev/privacy), [terms](https://assay-api.assay-seeker.workers.dev/terms), [support](https://assay-api.assay-seeker.workers.dev/support)).
+> **Solana dApp Store:** prepared, **not submitted, not approved** ([docs/DAPP_STORE.md](docs/DAPP_STORE.md)).
+
 **Know before you sign.** ASSAY is a native Android financial app for Solana Seeker. Every swap, payment and deposit is reduced to one
 reviewable record, the **ASSAY Decision Envelope**, before your wallet is asked to sign:
 
@@ -33,8 +45,7 @@ Mobile: `cd apps/mobile && npm ci --legacy-peer-deps && npx expo prebuild -p and
 **Try it free (judge APK, devnet).** Install `assay-judge-0.1.6.apk`, set your wallet to **devnet**, fund it with free devnet SOL from the official Solana devnet faucet
 (the owner should confirm the current faucet URL; it could not be verified from the build environment), connect, inspect any token (real CoinGecko data), create and pay a SOL request. Details: [docs/JUDGE_GUIDE.md](docs/JUDGE_GUIDE.md).
 
-**Releases.** Nothing is published yet. Release links will appear at https://github.com/Bibidee/assay/releases once the owner publishes `v0.1.5`; until then the signed APK hashes below are the
-only release claim. dApp Store assets and configuration are prepared in [docs/DAPP_STORE.md](docs/DAPP_STORE.md); publication is an owner action and is **not** claimed.
+**Releases.** See the Download box above. If the Releases page is empty, the owner has not yet published tag `v0.1.6`; the signed APK hashes are then the only release claim. dApp Store: prepared in [docs/DAPP_STORE.md](docs/DAPP_STORE.md), publication and approval are **not** claimed.
 
 **Reproducible evidence.** Tests: `npx vitest run`. Fork end-to-end: see "Develop". CoinGecko ablation: `evidence/coingecko/`. Design notes: [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md).
 Evidence is labelled by environment (unit / Surfpool fork / devnet / mainnet simulation / emulator / physical device) in [EVIDENCE.md](EVIDENCE.md). No genuine device screenshots are included yet; the UI previews in
@@ -97,3 +108,9 @@ APK links appear on the GitHub Releases page (`https://github.com/Bibidee/assay/
 - `assay-0.1.6.apk` (mainnet) `dfa9c8695c244c55f73f8ea82f7a5348f6d27600707de0614534972d7c51f995`
 - `assay-judge-0.1.6.apk` (devnet) `329be596c40d2899ac07786f45735538418f1e4d3f6a5c2bc186ab6352d5d78c`
 Submission package (quick-start, CoinGecko/Solana explanation, evidence manifest, demo walkthrough, known limitations): [docs/SUBMISSION.md](docs/SUBMISSION.md). Transaction-reliability review: [docs/TALLY_AUDIT.md](docs/TALLY_AUDIT.md). Judge guide: `docs/JUDGE_GUIDE.md`. Device checklists: `docs/DEVICE_CHECKLISTS.md`.
+
+
+## CoinGecko access and graceful degradation
+The CoinGecko Analyst access used during development is promotional and ends **31 December 2026** (see [EVIDENCE.md](EVIDENCE.md)). When it lapses or a provider call fails, ASSAY does not guess:
+missing evidence becomes **unknown** (never "safe"), decisions degrade to unknown/blocked with the reason shown, metadata falls back to initials and is retryable, provider failures return
+retryable/unavailable states, short TTL caches absorb bursts, and the Workers, cron checks and push remain independent of one another. Operations and judging-period monitoring: [docs/OPERATIONS.md](docs/OPERATIONS.md).

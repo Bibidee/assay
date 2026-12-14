@@ -29,3 +29,10 @@ Session revocation: `wallet_sessions` rows can be revoked; rotating `SESSION_SIG
 ## Release signing
 Separate keystores for production and judge, stored outside the repo. Build with `ASSAY_KEYSTORE`, `ASSAY_STORE_PASSWORD`, `ASSAY_KEY_ALIAS` set only in the signing job.
 Back up keystores offline; loss means the dApp Store identity cannot ship updates.
+
+## Judging-period operation
+- Public website and legal pages are served by the Workers (`/`, `/privacy`, `/terms`, `/support`), so they stay up with the API; no separate hosting or paid service.
+- Deployed versions at final release: production `b24c4426-03eb-4516-9ef9-b08f538ed149`, judge `bdfdbfc0-da6b-434b-855e-7a712e43dbdb` (v0.1.6 API plus public pages; no schema change, migrations 0001-0008 applied).
+- Check: `curl https://assay-api.assay-seeker.workers.dev/v1/health` and the judge equivalent. Cron: production `*/10`, judge `*/15`.
+- CoinGecko Analyst access is promotional and ends 31 Dec 2026. Graceful degradation after that: failed/unauthorised provider calls return retryable/unavailable, missing evidence is `unknown` (never safe), decisions become unknown/blocked with reasons, metadata falls back to initials, cached values expire by TTL rather than being shown as fresh. The owner can supply a replacement key with `wrangler secret put COINGECKO_API_KEY`.
+- Free-tier limit note: measured p99 CPU on discover exceeds the free 10 ms Worker limit (evidence/perf/v0.1.6-cpu.md); requests exceeding it may fail under load, which the app treats as a retryable error.

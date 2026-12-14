@@ -6,7 +6,8 @@ import { clients, usageRecorder } from './services.js';
 import { HttpError, body, isAddress, json, now, rid } from './util.js';
 import * as market from './market.js';
 import * as intel from './intel.js';
-import { searchTokens } from './search.js';
+import { searchTokens } from './search.js'
+import { sitePage } from './site.js';
 import * as assets from './assets.js';
 import { seekerInfo, resolveName } from './seeker.js';
 import { quote as fxQuote } from './fx.js';
@@ -47,6 +48,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   const p = url.pathname.replace(/\/+$/, ''); const m = req.method;
   const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
   if (m === 'GET' && p === '/.well-known/assetlinks.json') return new Response(JSON.stringify(assetLinks()), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } });
+  if (m === 'GET') { const sp = sitePage(p); if (sp) return sp; }
   if (m === 'GET' && (p === '/icon.png' || p === '/favicon.ico')) return iconResponse();
   if (p === '/v1/health') {
     const day = new Date().toISOString().slice(0, 10);

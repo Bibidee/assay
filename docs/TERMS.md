@@ -1,4 +1,7 @@
-# ASSAY Terms of Service (draft for owner review)
+# ASSAY Terms of Service
+
+Effective: 14 December 2026. Contact: https://github.com/Bibidee/assay/issues
+
 
 1. ASSAY is software that helps you review and sign Solana transactions with your own wallet. It is non-custodial. You alone authorize and are responsible for every transaction.
 2. Nothing in ASSAY is financial, investment, legal or tax advice. Market data (CoinGecko), routes (Jupiter) and chain data can be incomplete, stale or wrong. "Unknown" means unknown, never safe.

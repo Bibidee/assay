@@ -93,3 +93,9 @@ Corrections, root causes and tests: `RELEASE_NOTES.md`. Deployments: judge Worke
 
 ## v0.1.6 final correction cycle 2026-12-14
 Corrections and root causes: `RELEASE_NOTES.md`. Workers: judge `bde989d4-0653-47b6-9185-015d6959989b`, production `42a37fd0-53c2-44f4-95ef-d85f242c5fd9` (no migration). APKs: `release/v0.1.6/SHA256SUMS`. Not verified: v0.1.6 on a physical device (safe areas, logos, verdict card), mainnet execution, market-triggered push, Phantom's warning, dApp Store. The owner publishes the GitHub Release.
+
+## Final release addendum (2026-12-14)
+- APKs v0.1.6 were built from commit `1d00b30` (apps/mobile identical afterwards). Later commits add only the public website/privacy/terms pages served by the Workers, docs and store prep.
+- Deployed Workers after that: production `b24c4426-03eb-4516-9ef9-b08f538ed149`, judge `bdfdbfc0-da6b-434b-855e-7a712e43dbdb`.
+- GitHub Release: NOT published (owner action). dApp Store: prepared, not submitted, not approved.
+- Signing-key backup `assay-signing-keys-backup.tar.gpg` re-verified: decrypts, keystores byte-identical to the live ones.
