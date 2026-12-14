@@ -5,12 +5,15 @@ const pool = (name: string, sym: string, mint: string, chg: number, res: number,
   address: 'P' + mint.slice(0, 20), name, dex: 'Raydium', baseMint: mint, quoteMint: 'So11111111111111111111111111111111111111112', baseSymbol: sym,
   imageUrl: null, reserveUsdE18: E18(res), volume24hUsdE18: E18(vol), change24hBps: Math.round(chg * 100), fetchedAtMs: Date.now(),
 })
-const POOLS = [
+const IMG: Record<string, string> = {"JUP": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAtElEQVR4nO3ZsQnCUBRG4USDgmAjxCLTWFlkAacJgZSZQQJiZ+cguoAb2Fhaxs4mYJMbDsL5Bvh5h1u+dHsuk382ox8wlgE0A2gG0AygGUAzgGYAzQCaATQDaAbQDKAZQJsw4HG4TDf+5QVoBtDiA677Nnzzhyx8cbNcF6t8Mc+e71f4+FB8QHPvTruqT/r6dgwfH0r9I4MZQDOAZgDNAJoBNANoBtAMoBlAM4BmAM0AmgG0DxIPEFRbKddiAAAAAElFTkSuQmCC", "WIF": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAABaklEQVR4nO3ZT0vCcBzH8e/8/4fqpwWx8CI5Ay9CqeRB6ClUxy5175EUXTr2NOrQE0hEoqM6CYpCEIPNUApBW4eBT6Df+BB8Xqexwz57w7bLjLvjpPxnIfQN/BUD0BiAxgA0BqAxAI0BaAxAYwAaA9AYgMYANAagMQBNc0D5/MasH/nHjat26fTCPy6dXZr1Q71bPs0Brt1ShT0RiSRXvMVcFav++YxVdboPerd8+gPWtndFRBVrH0/34VgqFI0b4WgonpqNR3q3fBG9l5u8d1ObeTGMzM6+023Gs+Zqviw/i8/nR71DS5oDxPOmg37atFSh8nJ7ndjIZYo1bzF3OoE8PxLEV8i1W8qqhGOJ+ffEtVvKqqnAXgAJKCB3cDJ564jIdGCnzUIiu/U1etU+5NMfMO6310sNp9cUEfG8mTucuUPtK0sG/5GBMQCNAWgMQGMAGgPQGIDGADQGoDEAjQFoDEBjABoD0H4BVW1Y2jrHvWkAAAAASUVORK5CYII=", "BONK": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAA+ElEQVR4nO3ZMQ7BYBjG8feTD4kQBqsYjI3FBcxu4BYWMYqIY1iMXKCJzQGYGBlsmhAJFtoydNHZ9+aJ5Pkd4Gn/ydupJugW5Z9l0C/wKwagMQCNAWgMQGMAGgPQGIDGADQGoDEAjQFoDEBjAJp1vlidBeF+LWJMofRYTJ4b3/kjvrkPkPB1HXdExNab5f78rBygeELhcfuOI739hGJAzmvfZwO9/YTCCdlsZeiLzWcbredu9c/fQM2rjJbu99MUTyi+X6LTQW8/oXZCcSwit2nP/X6a4T8yMAagMQCNAWgMQGMAGgPQGIDGADQGoDEAjQFoDEBjANoH2DIy4o9FPOgAAAAASUVORK5CYII="}
+const POOLS0 = [
   pool('JUP / SOL', 'JUP', 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', 4.2, 18_400_000, 22_100_000),
   pool('BONK / SOL', 'BONK', 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', -2.8, 9_700_000, 11_300_000),
   pool('WIF / SOL', 'WIF', 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', 12.6, 7_200_000, 15_800_000),
   pool('FIXTURE / SOL', 'NEW', '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', 86.4, 41_000, 380_000),
 ]
+// Fixture: the server enriches discovery rows with exact-mint metadata; the last row has no image and so shows initials.
+const POOLS = POOLS0.map((p: any) => ({ ...p, symbol: p.name.split(' / ')[0], imageUrl: IMG[p.name.split(' / ')[0]] ?? null }))
 const R = (code: string, kind: string, outcome: string, message: string) => ({ code, kind, outcome, message })
 const DIMS = [
   { name: 'identity', outcome: 'pass', detail: 'On-chain mint verified; SPL Token program, 6 decimals, no risky extensions.' },
@@ -20,7 +23,7 @@ const DIMS = [
   { name: 'security', outcome: 'pass', detail: 'Provider: mint authority none, freeze authority none.' },
 ]
 const DECISION = {
-  status: 'review', needsAcknowledgement: true, quoteGapBps: 132, evaluatedAtMs: Date.now(),
+  status: 'eligible', needsAcknowledgement: false, checkSummary: { pass: 13, fail: 0, unknown: 1, na: 2, total: 16 }, quoteGapBps: 132, evaluatedAtMs: Date.now(),
   premium: { grossPremiumBps: 246, expectedPremiumBps: 165, worstCasePremiumBps: 216, grossCommittedV18: '0', settlementV18: '0', expectedNetCostV18: '0', worstCaseNetCostV18: '0', expectedSurplusUnits: '0', minSurplusUnits: '0' },
   reasons: [
     R('TOP10_CONCENTRATION', 'soft', 'fail', 'Top-10 holders own 83.2%, above your 80% limit.'),
@@ -37,6 +40,7 @@ const routes: Record<string, (body: any) => unknown> = {
   'POST /v1/auth/challenge': () => ({ nonce: 'n', message: 'ASSAY sign-in', expiresAt: Date.now() + 60000 }),
   'POST /v1/auth/verify': () => ({ accessToken: 'preview', refreshToken: 'preview' }),
   'POST /v1/auth/logout': () => ({ ok: true }),
+  'GET /v1/assets/meta': () => ({ assets: {}, attribution: 'Token metadata and images: CoinGecko' }),
   'GET /v1/market/discover': () => ({ kind: 'trending', scope: 'Solana pools (CoinGecko onchain)', rankingBasis: 'provider trending_pools metric (1h)', pools: POOLS }),
   'GET /v1/market/search': () => ({ candidates: [{ mint: POOLS[0].baseMint, symbol: 'JUP', name: 'Jupiter' }, { mint: POOLS[3].baseMint, symbol: 'JUP', name: 'Jupiter (copycat fixture)' }], requiresExplicitSelection: true }),
   'GET /v1/market/tokens': () => ({ mint: POOLS[0].baseMint, network: 'mainnet', name: 'Jupiter', symbol: 'JUP', imageUrl: null, priceUsdE18: E18(0.7421), priceFetchedAtMs: Date.now(), dimensions: DIMS, pools: POOLS.slice(0, 3).map((p) => ({ address: p.address, name: p.name, reserveUsdE18: p.reserveUsdE18 })), gaps: [] }),

@@ -49,3 +49,22 @@ describe('a check passes only when its evidence was actually evaluated', () => {
     expect(okMessage([{ id: 'a', label: 'Quote fresh', outcome: 'unknown' }])).toMatch(/^No check could be completed/);
   });
 });
+
+import { verdictSentence } from '../src/index.js';
+describe('verdict sentence follows the real counts', () => {
+  it('never says every check passed when one is unknown (13 passed, 0 failed, 1 unknown)', () => {
+    const t = verdictSentence('eligible', { pass: 13, fail: 0, unknown: 1 });
+    expect(t).toBe('Available checks passed. One observation could not be verified.'); expect(t).not.toMatch(/Every applicable/);
+    expect(verdictSentence('eligible', { pass: 14, fail: 0, unknown: 0 })).toMatch(/^Every applicable check passed/);
+  });
+  it('unknown required evidence is never an all-clear; blocked stays blocked', () => {
+    expect(verdictSentence('unknown', { pass: 5, fail: 0, unknown: 3 })).toMatch(/missing/);
+    expect(verdictSentence('blocked', { pass: 5, fail: 1, unknown: 0 })).toMatch(/safety rule failed/);
+    expect(verdictSentence('review', { pass: 5, fail: 1, unknown: 1 })).toMatch(/could not be verified/);
+  });
+  it('quote-dependent checks are unknown, and the verdict is not eligible, with no executable quote', () => {
+    const d = run({ quote: null });
+    expect(d.status).not.toBe('eligible');
+    for (const id of ['quote-fresh', 'route-programs', 'min-out-covers', 'quote-gap']) expect(out(d, id)).toBe('unknown');
+  });
+});

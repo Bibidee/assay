@@ -64,3 +64,16 @@ export function buildChecks(intent: Intent, reasons: Reason[], ran: Record<strin
   const n = (o: CheckOutcome) => checks.filter((c) => c.outcome === o).length;
   return { checks, summary: { pass: n('pass'), fail: n('fail'), unknown: n('unknown'), na: n('na'), total: checks.length } };
 }
+
+/** The one-sentence verdict description, derived only from the status and the actual check counts. "Every applicable check passed" is said only when it is true. */
+export function verdictSentence(status: string, s?: { pass: number; fail: number; unknown: number }): string {
+  const unk = s?.unknown ?? 0, fail = s?.fail ?? 0;
+  if (status === 'eligible') {
+    if (s && (fail > 0)) return 'Some checks fell outside your policy and were acknowledged.';
+    if (unk > 0) return `Available checks passed. ${unk === 1 ? 'One observation' : 'Some observations'} could not be verified.`;
+    return 'Every applicable check passed against independent evidence.';
+  }
+  if (status === 'review') return unk > 0 ? 'Some checks fell outside your policy, and some observations could not be verified. You decide.' : 'Some checks fell outside your policy. You decide.';
+  if (status === 'blocked') return 'A safety rule failed. ASSAY will not build this transaction.';
+  return 'Required evidence is missing. Missing is never treated as safe.';
+}

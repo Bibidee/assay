@@ -1,17 +1,11 @@
 import { View } from 'react-native'
+import { verdictSentence } from '@assay/decision'
 import { Text } from '@/assay/text'
 import { Seal } from './art'
 import { Hero, Pill, Row, T } from './ui'
 import { radius, space, type, useColors } from './theme'
 
 const WORD: Record<string, string> = { eligible: 'Looks sound', review: 'Look closer', blocked: 'Blocked', unknown: 'Not enough evidence' }
-const SUB: Record<string, string> = {
-  eligible: 'Every applicable check passed against independent evidence.',
-  review: 'Some checks fell outside your policy. You decide.',
-  blocked: 'A safety rule failed. ASSAY will not build this transaction.',
-  unknown: 'Evidence is missing. Missing is never treated as safe.',
-}
-
 /** The decision, stated plainly: a stamp, a sentence, and the numbers behind it. */
 export function Verdict({ decision, ablation }: { decision: any; ablation?: any }) {
   const c = useColors()
@@ -34,7 +28,7 @@ export function Verdict({ decision, ablation }: { decision: any; ablation?: any 
           <Text accessibilityRole="header" style={{ color: c.onHero, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>{WORD[s] ?? s}</Text>
         </View>
       </View>
-      <Text style={[type.body, { color: c.onHeroMuted }]}>{SUB[s]}</Text>
+      <Text style={[type.body, { color: c.onHeroMuted }]}>{verdictSentence(s, cs ?? { pass, fail, unknown: unk })}</Text>
       <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.xs }}>
         <Tally n={pass} label="passed" color={c.ok} />
         <Tally n={fail} label="failed" color={fail ? '#FFD066' : c.onHeroMuted} />

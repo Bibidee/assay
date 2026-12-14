@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { AssetIcon, useAssets } from '@/assay/assets'
 import { fmtThreshold } from '@/assay/watchfmt'
+import { useDiscover } from '@/assay/discover'
 import { fmtUnits } from '../../assay/amount'
 import { useCallback, useEffect, useState } from 'react'
 import { useRefreshTick } from '../../assay/refresh'
@@ -9,7 +10,7 @@ import { VALUE_LABEL, describeValue } from '../../assay/valuation'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { Text } from '@/assay/text'
 import { router, useFocusEffect } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSystemInsets } from '@/assay/insets'
 import { get } from '@/assay/api'
 import { Geo, Hatch } from '@/assay/art'
 import { useSession } from '@/assay/session'
@@ -33,14 +34,14 @@ const INK = '#16102C'
 export default function Home() {
   const s = useSession()
   const c = useColors()
-  const insets = useSafeAreaInsets()
+  const insets = useSystemInsets()
   const { width: W } = useWindowDimensions()
   const [data, setData] = useState<any>(null)
   const [inbox, setInbox] = useState<any[]>([])
   const [err, setErr] = useState<string | null>(null)
   const [hide, setHide] = useState(false)
-  const [trend, setTrend] = useState<any[]>([])
-  useEffect(() => { get('/v1/market/discover?kind=trending').then((r) => setTrend((r.pools ?? []).slice(0, 5))).catch(() => {}) }, [])
+  const { pools: trendAll, refresh: refreshTrend, meta: trendMeta } = useDiscover('trending', 5)
+  const trend: any[] = trendAll ?? []
   const load = useCallback(async () => {
     if (!s.address) return
     setErr(null)
@@ -53,7 +54,7 @@ export default function Home() {
   const tick = useRefreshTick()
   useEffect(() => { void load() }, [load, tick])
   // Returning to Home (e.g. from the alerts screen) always re-reads the inbox so the badge is never stale.
-  useFocusEffect(useCallback(() => { void load() }, [load]))
+  useFocusEffect(useCallback(() => { void load(); void refreshTrend() }, [load, refreshTrend]))
   const alertNames = useAssets(inbox.map((a) => a.mint))
   const unread = inbox.filter((a) => !a.read).length
 
@@ -168,16 +169,16 @@ export default function Home() {
           <View>
             {trend.map((p, i) => {
               const up = (p.change24hBps ?? 0) >= 0
-              const sym = String(p.name).split(' / ')[0]
+              const sym = p.symbol ?? String(p.name).split(' / ')[0]
               return (
                 <Pressable key={p.address} accessibilityRole="button" accessibilityLabel={p.name} onPress={() => p.baseMint && router.push(`/token/${p.baseMint}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: c.border, opacity: pressed ? 0.7 : 1 })}>
                   <Text style={{ color: c.faint, fontSize: 22, fontWeight: '700', width: 28, fontStyle: 'italic' }}>{i + 1}</Text>
                   <AssetIcon mint={p.baseMint} uri={p.imageUrl} symbol={sym} size={40} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: c.text, fontSize: 17, fontWeight: '800' }}>{sym}</Text>
-                    <T small muted>{p.dex ?? 'DEX'}</T>
+                    <T small muted>{p.name} · {p.dex ?? 'DEX'}{trendMeta?.referenceOnly ? ' · mainnet reference' : ''}</T>
                   </View>
-                  {p.change24hBps != null ? <Text style={{ color: up ? c.ok : c.bad, fontSize: 16, fontWeight: '800' }}>{up ? '+' : ''}{(p.change24hBps / 100).toFixed(1)}%</Text> : null}
+                  {p.change24hBps != null ? <Text style={{ color: up ? c.ok : c.bad, fontSize: 16, fontWeight: '800' }}>{up ? '+' : ''}{(p.change24hBps / 100).toFixed(1)}% <Text style={{ fontSize: 11, fontWeight: '600', color: c.faint }}>24h</Text></Text> : null}
                 </Pressable>
               )
             })}

@@ -4,15 +4,21 @@ import type { Env } from './env.js';
 import { flagOn, network } from './env.js';
 import { clients, gatherEvidence, memo } from './services.js';
 import { HttpError, isAddress } from './util.js';
-import { assetMeta, safeImageUrl } from './assets.js';
+import { assetMeta, providerImage, safeImageUrl } from './assets.js';
 import { canonicalOf } from './canonical.js';
+import { metaFor } from './search.js';
 
 type Cl = ReturnType<typeof clients>;
 const attribution = 'Data provided by CoinGecko';
 
-export async function discover(c: Cl, kind: string, page: number) {
+export async function discover(env: Env, c: Cl, kind: string, page: number) {
   const r = await memo(`disc:${kind}:${page}`, 30_000, () => (kind === 'new' ? c.cg.newPools(page) : kind === 'established' ? c.cg.topPools(page) : c.cg.trendingPools('1h', page)));
-  return { kind, page, scope: 'Solana pools (CoinGecko onchain)', fetchedAtMs: r.meta.fetchedAtMs, rankingBasis: kind === 'new' ? 'pool_created_at (most recent first, provider order)' : kind === 'established' ? 'CoinGecko default pool ranking (liquidity/volume); a ranking, not an assessment that a token is established or safe' : 'provider trending_pools metric (1h)', pools: r.pools, attribution };
+  // One batched, exact-mint metadata lookup enriches every row, so Home and Explore render from the same response. A provider failure marks rows retryable; it never invents an image.
+  const net = network(env);
+  const mints = [...new Set(r.pools.map((p) => p.baseMint).filter((m): m is string => !!m))].slice(0, 30);
+  const meta = mints.length ? await metaFor(env, c, mints, net === 'devnet' ? 'devnet' : 'mainnet').catch(() => ({} as Record<string, any>)) : {};
+  const pools = r.pools.map((p) => { const m = p.baseMint ? meta[p.baseMint] : undefined; return { ...p, symbol: m?.symbol ?? null, tokenName: m?.name ?? null, imageUrl: safeImageUrl(m?.imageUrl) ?? null, metadataRetryable: !m || m.retryable === true, canonical: m?.canonical === true }; });
+  return { kind, page, network: net, referenceOnly: net === 'devnet', referenceNote: net === 'devnet' ? 'Mainnet reference data from CoinGecko. Not devnet valuation or executable devnet liquidity.' : undefined, scope: 'Solana pools (CoinGecko onchain)', fetchedAtMs: r.meta.fetchedAtMs, rankingBasis: kind === 'new' ? 'pool_created_at (most recent first, provider order)' : kind === 'established' ? 'CoinGecko default pool ranking (liquidity/volume); a ranking, not an assessment that a token is established or safe' : 'provider trending_pools metric (1h)', changeBasis: '24h price change of the pool, CoinGecko', pools, attribution };
 }
 
 export async function search(c: Cl, q: string) {
@@ -92,7 +98,7 @@ export async function rwaIssuerSolana(env: Env, c: Cl, issuerId: string) {
     priceUsdE18: p?.priceE18 ?? null, change24hBps: p?.change24hBps ?? null, priceObservedAtMs: p?.fetchedAtMs ?? null };
   });
   const iss: any = r.issuer;
-  return { issuer: { id: iss.id, name: iss.name, imageUrl: safeImageUrl(iss.image), marketCap: iss.market_cap, volume24h: iss.volume_24h ?? null, updatedAt: iss.updated_at ?? null }, solanaTokens, count: tokens.length,
+  return { issuer: { id: iss.id, name: iss.name, imageUrl: providerImage(iss.image), marketCap: iss.market_cap, volume24h: iss.volume_24h ?? null, updatedAt: iss.updated_at ?? null }, solanaTokens, count: tokens.length,
     note: 'Each row is a token issued by this issuer; it is not the issuer itself and not direct ownership of any underlying company or instrument. Trading eligibility is decided per token by ASSAY safety rules and is not weakened for any asset.', attribution };
 }
 

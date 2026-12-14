@@ -11,6 +11,8 @@ const TTL = 6 * 3600_000;
 export interface AssetMeta { mint: string; symbol: string | null; name: string | null; decimals: number | null; imageUrl: string | null; source: 'coingecko' | 'native' | 'canonical' | 'unavailable'; canonical?: boolean; retryable?: boolean }
 
 /** An image URL is used only if it is a plain https URL without credentials and of sane length. */
+/** CoinGecko images arrive either as a URL string or as {thumb, small, large}; both are accepted. Anything else is no image. */
+export function providerImage(v: any): string | null { return typeof v === 'string' ? safeImageUrl(v) : v && typeof v === 'object' ? safeImageUrl(v.small ?? v.large ?? v.thumb) : null; }
 export function safeImageUrl(u: unknown): string | null {
   if (typeof u !== 'string' || u.length > 512) return null;
   try { const x = new URL(u); return x.protocol === 'https:' && !x.username && !x.password ? x.toString() : null; } catch { return null; }

@@ -46,10 +46,10 @@ export function PriceChart({ mint }: { mint: string }) {
           <Polyline points={pts} fill="none" stroke={up ? c.ok : c.warn} strokeWidth="2" strokeLinejoin="round" />
         </Svg>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <T small muted>Low {lo.toPrecision(4)}</T>
-          <T small muted>High {hi.toPrecision(4)}</T>
+          <T small muted>Lowest close {lo.toPrecision(4)}</T>
+          <T small muted>Highest close {hi.toPrecision(4)}</T>
         </View>
-        <T small muted>{d.label}. Window high/low only. Updated {ago(d.fetchedAt)}. Data provided by CoinGecko.</T>
+        <T small muted>{d.label}. The line and the range above use candle closing prices; the movement statements below use each candle's full high and low, so the two can differ slightly. Updated {ago(d.fetchedAt)}. Data provided by CoinGecko.</T>
       </View>
     )
   }

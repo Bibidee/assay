@@ -17,7 +17,7 @@ import * as requests from './requests.js';
 import * as watch from './watch.js';
 import * as earn from './earn.js';
 
-const VERSION = '0.1.5';
+const VERSION = '0.1.6';
 
 function cors(env: Env, req: Request, res: Response): Response {
   const o = req.headers.get('origin'); const allowed = env.ALLOWED_WEB_ORIGINS.split(',').map((x) => x.trim()).filter(Boolean);
@@ -58,7 +58,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
   const done = (r: Response) => { u.flush(); return r; };
 
   // ---- public market reads ----
-  if (m === 'GET' && p === '/v1/market/discover') return done(json(await market.discover(c, url.searchParams.get('kind') ?? 'trending', Math.min(Math.max(Number(url.searchParams.get('page') ?? 1), 1), 5))));
+  if (m === 'GET' && p === '/v1/market/discover') return done(json(await market.discover(env, c, url.searchParams.get('kind') ?? 'trending', Math.min(Math.max(Number(url.searchParams.get('page') ?? 1), 1), 5))));
   if (m === 'GET' && p === '/v1/market/search') return done(json(await searchTokens(env, c, (url.searchParams.get('q') ?? '').trim())));
   if (m === 'GET' && p.startsWith('/v1/market/intel/')) return done(json(await intel.intel(env, c, p.split('/')[4]!)));
   if (m === 'GET' && p.startsWith('/v1/market/chart/')) return done(json(await intel.chart(env, c, p.split('/')[4]!, url.searchParams.get('range') ?? '24h')));

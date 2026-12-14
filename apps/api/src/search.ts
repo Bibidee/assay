@@ -108,7 +108,7 @@ function canonicalByName(q: string, net: Net): CanonicalAsset[] {
 }
 
 /** Metadata for result mints: the mainnet index describes mainnet mints (also used as reference on the judge build). */
-async function metaFor(env: Env, c: Cl, mints: string[], net: Net): Promise<Record<string, AssetMeta>> {
+export async function metaFor(env: Env, c: Cl, mints: string[], net: Net): Promise<Record<string, AssetMeta>> {
   const asMain = { ...env, NETWORK: net === 'devnet' ? 'mainnet' : env.NETWORK } as Env;
   const r = await assetMeta(asMain, c, mints.length ? mints : [WSOL]).catch(() => null);
   return { ...(r?.assets ?? {}) };

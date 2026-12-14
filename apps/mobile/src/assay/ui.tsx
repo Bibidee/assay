@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Image, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Text } from './text'
 import { LinearGradient } from 'expo-linear-gradient'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSystemInsets } from './insets'
 import { radius, space, type, useColors, type Colors } from './theme'
 import Svg, { Circle, Path } from 'react-native-svg'
 import { Coin, Geo, Guilloche, Hatch, HeroGeo, Seal } from './art'
@@ -32,7 +32,7 @@ export const SAFE_MIN_ANDROID = 64
 
 export function Screen({ children, title, subtitle, right, scroll = true, large = false }: { children: ReactNode; title?: string; subtitle?: string; right?: ReactNode; scroll?: boolean; large?: boolean }) {
   const c = useColors()
-  const insets = useSafeAreaInsets()
+  const insets = useSystemInsets()
   const kb = useKeyboardHeight()
   // Bottom clearance = system navigation inset (never less than 24 even if a device reports none: three-button bars, gesture bars) + room for the keyboard when open.
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? SAFE_MIN_ANDROID : 24)
@@ -162,9 +162,10 @@ export function Avatar({ uri, fallbackUri, label, size = 40 }: { uri?: string | 
   const c = useColors()
   // Remember WHICH urls failed: a new url (e.g. metadata arriving after a failed first load) is tried again, and a failed provider image falls back to the CoinGecko-by-mint image.
   const [bad, setBad] = useState<string[]>([])
+  const [retried, setRetried] = useState<string[]>([])
   const pick = [uri, fallbackUri].find((u): u is string => !!u && !bad.includes(u))
   const initials = (label ?? '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'
-  if (pick) return <Image accessibilityIgnoresInvertColors source={{ uri: pick }} onError={() => setBad((b) => (b.includes(pick) ? b : [...b, pick]))} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bgAlt }} />
+  if (pick) return <Image accessibilityIgnoresInvertColors source={{ uri: pick }} onError={() => { if (!retried.includes(pick)) { setRetried((r) => [...r, pick]); setTimeout(() => setBad((b) => b.filter((x) => x !== pick)), 2500) } setBad((b) => (b.includes(pick) ? b : [...b, pick])) }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.bgAlt }} />
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: c.accent, fontWeight: '800', fontSize: size * 0.38 }}>{initials}</Text>
@@ -275,8 +276,8 @@ export function ListRow({ left, title, subtitle, right, onPress, last }: { left?
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth * 2, borderBottomColor: c.border, minHeight: 56 }}>
       {left}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={2} style={[type.heading, { color: c.text, fontSize: 16 }]}>{title}</Text>
-        {subtitle ? <Text numberOfLines={2} style={[type.caption, { color: c.muted }]}>{subtitle}</Text> : null}
+        <Text numberOfLines={3} style={[type.heading, { color: c.text, fontSize: 16 }]}>{title}</Text>
+        {subtitle ? <Text numberOfLines={6} style={[type.caption, { color: c.muted }]}>{subtitle}</Text> : null}
       </View>
       {right}
     </View>

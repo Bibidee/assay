@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { router } from 'expo-router'
 import { Tabs } from 'expo-router/js-tabs'
 import { Pressable, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useSystemInsets } from '@/assay/insets'
 import { Text } from '@/assay/text'
 import { useColors } from '@/assay/theme'
 
@@ -17,7 +17,7 @@ const ICONS: Record<string, [any, any]> = {
 /** Docked tab bar: hairline top rule, gold marker over the active tab, Scan as a raised violet block. */
 function PillBar({ state, descriptors, emitter, navigateToTab }: any) {
   const c = useColors()
-  const insets = useSafeAreaInsets()
+  const insets = useSystemInsets()
   return (
     <View accessibilityRole="tablist" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: c.tabBar, borderTopWidth: 1, borderTopColor: c.border, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6 }}>
       {state.routes.map((route: any, i: number) => {
