@@ -22,6 +22,9 @@ Every item is labelled with its network. Nothing here is a mainnet confirmation;
 - No installed-device screenshots or video exist (no emulator/device available).
 - CoinGecko sample is a point in time; CoinGecko Analyst access is promotional and ends 31 Dec.
 
+## v0.1.6
+Deployed-service checks on 14 Dec 2026 (discovery enrichment on both Workers, issuer logos, OPENAI PreStocks security card): `evidence/deployed/v0.1.6-checks.md`. Fixture renders: `evidence/ui-preview/v0.1.6/` (not device captures). CPU: `evidence/perf/v0.1.6-cpu.md`. v0.1.6 has not been run on a device by the builder.
+
 ## v0.1.5
 Owner's 14 Dec devnet payment, independently re-read: `evidence/device/physical-0.1.4.md` (class: owner observation + chain data). Network isolation, search, security reconciliation, verdict wording, volume/liquidity scope, watch summaries and payment-guard regressions are automated tests (see CI). CPU for search: `evidence/perf/v0.1.5-cpu.md`. TALLY review: `docs/TALLY_AUDIT.md` (reference only; TALLY's evidence is not ASSAY's). v0.1.5 itself has not been run on a device by the builder.
 

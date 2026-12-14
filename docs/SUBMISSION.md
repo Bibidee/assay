@@ -1,9 +1,9 @@
-# ASSAY: submission package (v0.1.5)
+# ASSAY: submission package (v0.1.6)
 
 **ASSAY, "Know before you sign."** A native Android financial OS for Solana Seeker. Its defining mechanism is the **ASSAY Decision Envelope**: independent CoinGecko evidence + a versioned user policy + an executable Jupiter quote + the exact reviewed message digest + MWA wallet authorization + chain-verified outcome. Entry for the CoinGecko × Superteam Long Tail "Seeker Mobile Apps" track.
 
 ## 1. Judge quick-start (free, no real funds)
-1. Install `assay-judge-0.1.5.apk` (package `app.assay.seeker.judge`, devnet). It can sit beside the production app `app.assay.seeker` on the same phone.
+1. Install `assay-judge-0.1.6.apk` (package `app.assay.seeker.judge`, devnet). It can sit beside the production app `app.assay.seeker` on the same phone.
 2. Set your wallet (Phantom, Solflare or Seed Vault) to **devnet** and fund it with a little free devnet SOL from the official Solana devnet faucet.
 3. Home → connect. One wallet interaction authorises and signs in.
 4. Explore → search `SOL`, `USDC`, `TWO` or paste a mint. Open a token: CoinGecko evidence, holders, developer exposure, chart. The judge build labels this "Mainnet reference only": it is mainnet intelligence, not a devnet valuation.
@@ -12,7 +12,7 @@
 Full steps: `docs/JUDGE_GUIDE.md`. Production (mainnet) spends real funds only with the wallet owner's own approval; no judge step needs it.
 
 ## 2. APKs and checksums
-See the Downloads section of `README.md` and `release/v0.1.5/SHA256SUMS`. The owner publishes the GitHub Release; until then the checksums are the only release claim. Both APKs are signed with the certificates recorded in `evidence/release/apk-verification.md` (unchanged since 0.1.0).
+See the Downloads section of `README.md` and `release/v0.1.6/SHA256SUMS`. The owner publishes the GitHub Release; until then the checksums are the only release claim. Both APKs are signed with the certificates recorded in `evidence/release/apk-verification.md` (unchanged since 0.1.0).
 
 ## 3. Product description
 Seven everyday jobs, each protected by the same evidence-before-signature flow: protected swap, pay with any token (swap + exact transfer + reference in one atomic message), direct SOL/SPL payment, merchant terminal and QR with local-currency pricing, bill split and round-ups, Earn (Jupiter Lend), RWA discovery (xStocks / PreStocks mappings), and watch rules with push alerts. A *Policy* screen holds the user's limits. Hard chain-safety rules (wrong network, unknown programs, approvals/delegation, authority changes, expired quotes, message tampering, blocked Token-2022 extensions) always block; missing evidence is "unknown", never "safe".
@@ -58,10 +58,10 @@ Explorer references (devnet): signatures in the two `physical-*.md` files, each 
 
 ## 11. Known limitations (accurate as of release)
 - The owner publishes the GitHub Release (the session may not create it). dApp Store publication is not done and not claimed.
-- Android runtime checks of v0.1.5 could not be run by the builder (no device, ARM APKs, no KVM). v0.1.5's mobile changes are verified by typecheck/lint/tests and builds, not on a phone. The owner's physical-device evidence covers 0.1.3/0.1.4 on devnet only.
+- Android runtime checks of v0.1.6 could not be run by the builder (no device, ARM APKs, no KVM). v0.1.6's mobile changes are verified by typecheck/lint/tests and builds, not on a phone. The owner's physical-device evidence covers 0.1.3/0.1.4 on devnet only.
 - No mainnet transaction has been executed by this project; funded mainnet acceptance is an owner action.
 - Phantom may show its own yellow new-domain warning; ASSAY does not and cannot suppress it.
 - Market-triggered push delivery has not been verified on a device; a test push delivered on the judge build in the owner's 0.1.3 run.
-- CoinGecko does not currently publish issuer logos for some RWA issuers (e.g. PreStocks); ASSAY shows initials rather than invent one. Token logos resolve by exact mint.
+- Token and RWA issuer logos come from CoinGecko by exact mint / issuer id; where CoinGecko has no image, ASSAY shows initials rather than invent one.
 - TALLY-style frozen-account, first-time-recipient and large-amount warnings are not ported (see `docs/TALLY_AUDIT.md`).
 - Seeker hardware and NFC are not verified.
