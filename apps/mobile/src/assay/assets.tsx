@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { get } from './api'
 import { Avatar } from './ui'
 
-export interface AssetMeta { mint: string; symbol: string | null; name: string | null; decimals: number | null; imageUrl: string | null; source: 'coingecko' | 'native' | 'unavailable' }
+export interface AssetMeta { mint: string; symbol: string | null; name: string | null; decimals: number | null; imageUrl: string | null; source: 'coingecko' | 'native' | 'canonical' | 'unavailable'; canonical?: boolean; retryable?: boolean }
 
 /**
  * Process-wide asset metadata cache keyed by EXACT mint (never symbol). Lookups made in the same tick are batched into one request
@@ -13,6 +13,7 @@ const pending = new Set<string>()
 const inflight = new Set<string>()
 const listeners = new Set<() => void>()
 const retries = new Map<string, number>()
+const expiry = new Map<string, number>()
 let timer: ReturnType<typeof setTimeout> | null = null
 
 async function flush() {
@@ -21,7 +22,9 @@ async function flush() {
   batch.forEach((m) => { pending.delete(m); inflight.add(m) })
   try {
     const r = await get<{ assets: Record<string, AssetMeta> }>(`/v1/assets/meta?mints=${batch.join(',')}`)
-    for (const m of batch) cache.set(m, r.assets[m] ?? { mint: m, symbol: null, name: null, decimals: null, imageUrl: null, source: 'unavailable' })
+    // A provider outage (retryable) or a missing entry is never remembered as "this asset has no logo": it expires quickly and is asked again.
+    for (const m of batch) { const a = r.assets[m]; if (a && !a.retryable && a.source !== 'unavailable') cache.set(m, a); else { cache.set(m, a ?? { mint: m, symbol: null, name: null, decimals: null, imageUrl: null, source: 'unavailable' }); expiry.set(m, Date.now() + (a?.retryable || !a ? 20_000 : 10 * 60_000)) } }
+    const redo = batch.filter((m) => expiry.has(m)); if (redo.length) setTimeout(() => { requestAssets(redo); listeners.forEach((l) => l()) }, 21_000)
   } catch {
     // Unresolved: initials for now, one retry shortly (never a request storm).
     for (const m of batch) retries.set(m, (retries.get(m) ?? 0) + 1)
@@ -34,7 +37,7 @@ async function flush() {
 }
 function schedule() { if (!timer) timer = setTimeout(flush, 40) }
 export function requestAssets(mints: Array<string | null | undefined>) {
-  for (const m of mints) if (m && !cache.has(m) && !inflight.has(m) && !pending.has(m)) pending.add(m)
+  for (const m of mints) { if (!m) continue; const exp = expiry.get(m); if (exp && exp < Date.now()) { cache.delete(m); expiry.delete(m) } if (!cache.has(m) && !inflight.has(m) && !pending.has(m)) pending.add(m) }
   if (pending.size) schedule()
 }
 export const assetOf = (mint?: string | null) => (mint ? cache.get(mint) : undefined)

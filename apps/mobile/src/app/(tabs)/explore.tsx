@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AssetIcon } from '@/assay/assets'
 import { View } from 'react-native'
 import { Text } from '@/assay/text'
@@ -27,19 +27,37 @@ export default function Explore() {
     try { const r = await get(`/v1/market/discover?kind=${kind}`); setPools(r.pools); setMeta(r) } catch (e: any) { setErr(e.message) }
   }, [kind])
   useEffect(() => { void load() }, [load])
-  const search = async (text = q) => {
-    setErr(null); setCands(null)
-    if (text.trim().length < 2) return
-    try { setCands((await get(`/v1/market/search?q=${encodeURIComponent(text.trim())}`)).candidates) } catch (e: any) { setErr(e.message) }
-  }
+  // Only the newest request may update the screen: rapid typing can never let a slow, older answer overwrite a newer one.
+  const seq = useRef(0)
+  const [searching, setSearching] = useState(false)
+  const [searchNote, setSearchNote] = useState<string | null>(null)
+  const search = useCallback(async (text: string) => {
+    const mine = ++seq.current
+    const t = text.trim()
+    setErr(null)
+    if (t.length < 2) { setCands(null); setSearching(false); setSearchNote(null); return }
+    setSearching(true)
+    try {
+      const r = await get(`/v1/market/search?q=${encodeURIComponent(t)}`)
+      if (mine !== seq.current) return
+      setCands(r.candidates ?? []); setSearchNote(r.referenceOnlyNote ?? null)
+    } catch (e: any) { if (mine === seq.current) { setErr(e.message); setCands(null) } }
+    finally { if (mine === seq.current) setSearching(false) }
+  }, [])
+  useEffect(() => { const h = setTimeout(() => { void search(q) }, 350); return () => clearTimeout(h) }, [q, search])
   return (
     <Screen large title="Explore" subtitle="Find it. Then test it.">
-      <Input label="Search tokens" hideLabel icon="search" value={q} onChangeText={(v) => { setQ(v); if (v.length < 2) setCands(null) }} onSubmit={() => search()} placeholder="Symbol, name or mint address" />
-      {cands ? (
+      <Input label="Search tokens" hideLabel icon="search" value={q} onChangeText={setQ} onSubmit={() => search(q)} placeholder="Symbol, name or mint address" />
+      {searching ? <Loading /> : null}
+      {cands && !searching ? (
         <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-          {cands.length > 1 ? <View style={{ paddingTop: space.md }}><Notice tone="warn">Several tokens share this name. Check the mint address before you continue.</Notice></View> : null}
-          {cands.length === 0 ? <Empty title="No match" body="Try the full mint address." /> : cands.map((x, i) => (
-            <ListRow key={x.mint ?? x.address} left={<AssetIcon mint={x.mint ?? x.address} uri={x.imageUrl} symbol={x.symbol} />} title={`${x.symbol ?? '?'} · ${x.name ?? ''}`} subtitle={short(x.mint ?? x.address, 8)} right={<Chevron />} onPress={() => router.push(`/token/${x.mint ?? x.address}`)} last={i === cands.length - 1} />
+          {searchNote ? <View style={{ paddingTop: space.md }}><Notice>{searchNote}</Notice></View> : null}
+          {cands.length > 1 && cands.some((x) => x.sameSymbolCount > 1) ? <View style={{ paddingTop: space.md }}><Notice tone="warn">Several different tokens share a symbol. The canonical asset is listed first; always check the mint address.</Notice></View> : null}
+          {cands.length === 0 ? <Empty title="No match" body="Nothing matched this symbol or name. Try the full mint address." /> : cands.map((x, i) => (
+            <ListRow key={x.mint} left={<AssetIcon mint={x.mint} uri={x.imageUrl} symbol={x.symbol} />}
+              title={x.symbol ? `${x.symbol} · ${x.name ?? 'Name unavailable'}` : 'Metadata unavailable'}
+              subtitle={`${short(x.mint, 6)} · ${x.identity === 'canonical' ? 'Canonical asset (ASSAY registry)' : x.identity === 'provider' ? 'Described by CoinGecko' : 'Unverified: no independent metadata'}${x.bestPool ? `\n${x.bestPool.pairName}${x.bestPool.dex ? ' on ' + x.bestPool.dex : ''} · pool ${short(x.bestPool.address, 4)}` : ''}${x.sameSymbolCount > 1 ? `\n${x.sameSymbolCount} tokens share this symbol` : ''}${x.referenceOnly ? '\nMainnet reference only' : ''}`}
+              right={<Chevron />} onPress={() => router.push(`/token/${x.mint}`)} last={i === cands.length - 1} />
           ))}
         </Card>
       ) : null}

@@ -6,6 +6,7 @@ import { clients, usageRecorder } from './services.js';
 import { HttpError, body, isAddress, json, now, rid } from './util.js';
 import * as market from './market.js';
 import * as intel from './intel.js';
+import { searchTokens } from './search.js';
 import * as assets from './assets.js';
 import { seekerInfo, resolveName } from './seeker.js';
 import { quote as fxQuote } from './fx.js';
@@ -58,7 +59,7 @@ async function route(req: Request, env: Env, ctx: ExecutionContext, url: URL): P
 
   // ---- public market reads ----
   if (m === 'GET' && p === '/v1/market/discover') return done(json(await market.discover(c, url.searchParams.get('kind') ?? 'trending', Math.min(Math.max(Number(url.searchParams.get('page') ?? 1), 1), 5))));
-  if (m === 'GET' && p === '/v1/market/search') return done(json(await market.search(c, (url.searchParams.get('q') ?? '').trim())));
+  if (m === 'GET' && p === '/v1/market/search') return done(json(await searchTokens(env, c, (url.searchParams.get('q') ?? '').trim())));
   if (m === 'GET' && p.startsWith('/v1/market/intel/')) return done(json(await intel.intel(env, c, p.split('/')[4]!)));
   if (m === 'GET' && p.startsWith('/v1/market/chart/')) return done(json(await intel.chart(env, c, p.split('/')[4]!, url.searchParams.get('range') ?? '24h')));
   if (m === 'GET' && p.startsWith('/v1/market/tokens/')) return done(json(await market.inspect(env, c, p.split('/')[4]!, url.searchParams.get('amount') ?? undefined)));
