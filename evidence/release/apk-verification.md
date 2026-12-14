@@ -26,3 +26,11 @@ Signing certificates unchanged. apksigner v2 verifies; arm64-v8a; versionCode 2;
 | assay-0.1.4.apk | 1789d0e639dc7eb249f1637cf3b7b1f445493462f45ccf52b1cb51460abea055 | 577092730e3d3272f4adcc47f2bb1a978def10807231e79b9811a2ab631c5300 | app.assay.seeker | arm64-v8a | https://assay-api.assay-seeker.workers.dev |
 | assay-judge-0.1.4.apk | 6c7346b83db0d4251b2b8f610db11e11e54e2d4281db6046af1d686fae8a600a | 49ad46a377af26d35f269ecf564555e4ed0e3ad0b6f1bab47f418d4c0123b0a7 | app.assay.seeker.judge | arm64-v8a | https://assay-api-judge.assay-seeker.workers.dev |
 `apksigner verify` passed; secret scan of the unpacked APKs clean. Deployed Workers: judge `fe210106-0a04-4582-8693-8ca3f7bd2fa7`, production `2025ff83-d066-4262-ba0a-a96218258a7d` (no new migration). Android runtime check: not possible here (the release APKs are arm64-only and the only emulator is x86_64 without KVM); static checks above are what was verified.
+
+## v0.1.5 (versionCode 6), verified 2026-12-14
+| APK | SHA-256 | Signer cert SHA-256 (unchanged) | Package | ABI | API URL embedded |
+|---|---|---|---|---|---|
+| assay-0.1.5.apk | de38440ad5b4439749f09767b109fefee90577f26471acd17987e30380eee5b4 | 577092730e3d3272f4adcc47f2bb1a978def10807231e79b9811a2ab631c5300 | app.assay.seeker | arm64-v8a | https://assay-api.assay-seeker.workers.dev |
+| assay-judge-0.1.5.apk | 48e2ab223fc2cb14d86cd4c7362faf529ca0c8982b0e44c4cf197d3863f25cc0 | 49ad46a377af26d35f269ecf564555e4ed0e3ad0b6f1bab47f418d4c0123b0a7 | app.assay.seeker.judge | arm64-v8a | https://assay-api-judge.assay-seeker.workers.dev |
+`apksigner verify` passed; versionName 0.1.5; secret scan of the unpacked APKs clean. Deployed Workers: judge `8fd23abc-ebef-49b2-93e7-ad544c7297e3`, production `155bb957-c362-41f4-a507-07888b1eca9f` (no new migration). Not run on a device by the builder.
+
