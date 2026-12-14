@@ -131,9 +131,23 @@ export async function runCronWith(env: Env, ctx: { waitUntil(p: Promise<unknown>
 }
 
 /** Delivery check, separate from rule evaluation: sends a clearly labelled TEST notification to this wallet's registered devices and reports FCM's own answer per device. Not a price alert. */
+/** Human-readable delivery summary; per-device detail stays in `result` for Diagnostics. Only active registrations are ever counted as devices. */
+export function summarizeDelivery(res: Record<string, string>) {
+  const v = Object.values(res);
+  const n = (k: string) => v.filter((x) => x === k).length;
+  const summary = { delivered: n('sent'), deactivated: n('revoked'), failed: n('failed'), duplicate: n('duplicate') };
+  const parts: string[] = [];
+  if (summary.delivered) parts.push(`Delivered to ${summary.delivered} device${summary.delivered === 1 ? '' : 's'}.`);
+  if (summary.deactivated) parts.push(`${summary.deactivated} registration${summary.deactivated === 1 ? ' was' : 's were'} no longer valid and ${summary.deactivated === 1 ? 'was' : 'were'} deactivated.`);
+  if (summary.failed) parts.push(`${summary.failed} delivery attempt${summary.failed === 1 ? '' : 's'} failed; try again shortly.`);
+  if (summary.duplicate) parts.push('A delivery for this message was already in progress.');
+  if (!v.length) parts.push('No active device registration was found for this wallet. Turn on push alerts first.');
+  return { summary, message: parts.join(' ') };
+}
 export async function testPush(env: Env, s: Session) {
   if (!env.FCM_PROJECT_ID || !env.FCM_SERVICE_ACCOUNT_JSON) return { sent: 0, devices: 0, result: 'FCM_NOT_CONFIGURED' };
   const id = `test-${rid()}`;
   const r = await sendAlertPush(env, { fetch: (u, i) => fetch(u, i), token: () => fcmAccessToken(env.FCM_SERVICE_ACCOUNT_JSON!) }, s.address, s.network, id, 'SOL', 'test');
-  return { sent: r.sent, devices: Object.keys((r as any).devices ?? {}).length, result: (r as any).devices ?? (r as any).skipped ?? {}, note: 'This was a test message, not a price alert.' };
+  const res = ((r as any).devices ?? {}) as Record<string, string>;
+  return { sent: r.sent, devices: Object.keys(res).length, result: res, ...summarizeDelivery(res), note: 'This was a test message, not a market alert.' };
 }

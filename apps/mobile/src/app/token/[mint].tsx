@@ -53,6 +53,7 @@ export default function Inspect() {
             <Text style={[type.caption, { color: c.onHeroMuted }]}>CoinGecko reference price{d.priceFetchedAtMs ? ` · ${new Date(d.priceFetchedAtMs).toLocaleTimeString()}` : ''}. Not an executable price.</Text>
           </Hero>
 
+          {IS_JUDGE ? <Notice tone="warn">Mainnet reference only: this CoinGecko intelligence describes the mainnet token. It is not a devnet valuation and shows no executable devnet liquidity.</Notice> : null}
           <SectionTitle action={<Pill label={evLabel} tone={evTone} dot />}>Evidence</SectionTitle>
           <Card>
             {d.dimensions.map((x: any) => {

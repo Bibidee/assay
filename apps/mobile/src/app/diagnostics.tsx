@@ -1,4 +1,5 @@
 import { lastJsError } from '@/assay/crashguard'
+import { pushDiag } from '@/assay/push'
 import { useEffect, useState } from 'react'
 import { get } from '@/assay/api'
 import { APP_ENV, API_BASE, CLUSTER } from '@/assay/config'
@@ -40,6 +41,7 @@ export default function Diagnostics() {
           {h.providerUsageToday?.map?.((u: any) => <Row key={u.provider} k={`${u.provider} today`} v={`${u.calls} calls · ${u.errors} ${u.errors === 1 ? 'error' : 'errors'}`} />)}
         </Card>
       ) : null}
+      {pushDiag.last ? <Notice>{`Last test push (${new Date(pushDiag.at ?? 0).toLocaleTimeString()}): ${JSON.stringify(pushDiag.last)}`}</Notice> : null}
       <Notice tone="warn">Push delivery on a physical device has not been verified in this build. ASSAY does not claim it until it is.</Notice>
     </Screen>
   )

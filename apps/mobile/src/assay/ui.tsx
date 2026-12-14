@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Image, Keyboard, Linking, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native'
+import { Image, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native'
 import { Text } from './text'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -27,12 +27,15 @@ function useKeyboardHeight(): number {
   return h
 }
 
+/** Edge-to-edge Android can report a zero bottom inset (3-button bar, gesture pill); content must still scroll fully clear of the system bar. */
+export const SAFE_MIN_ANDROID = 64
+
 export function Screen({ children, title, subtitle, right, scroll = true, large = false }: { children: ReactNode; title?: string; subtitle?: string; right?: ReactNode; scroll?: boolean; large?: boolean }) {
   const c = useColors()
   const insets = useSafeAreaInsets()
   const kb = useKeyboardHeight()
   // Bottom clearance = system navigation inset (never less than 24 even if a device reports none: three-button bars, gesture bars) + room for the keyboard when open.
-  const bottomInset = Math.max(insets.bottom, 24)
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? SAFE_MIN_ANDROID : 24)
   const body = (
     <View style={{ paddingHorizontal: space.lg, paddingTop: large ? insets.top + space.md : space.md, paddingBottom: (large ? 120 : space.xxl) + bottomInset + kb, gap: space.lg }}>
       {title ? (

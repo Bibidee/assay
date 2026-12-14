@@ -115,7 +115,7 @@ export default function Merchant() {
           </Card>
           <Btn kind="secondary" title="Split a bill between people" onPress={() => router.push('/split')} />
           {IS_JUDGE ? <JudgeLab onPay={(id) => router.push(`/pay/${id}`)} /> : null}
-          <Notice>{IS_JUDGE ? 'Devnet judge build: settlement is in test SOL with no monetary value.' : 'Fiat amounts are converted to USDC at the rate shown, then locked. The merchant receives USDC on Solana, not a bank deposit.'} A payment counts only after ASSAY verifies the exact amount, recipient and reference on chain.</Notice>
+          <Notice>{IS_JUDGE ? 'Devnet judge build: settlement is in test SOL with no monetary value. Test conversion scale: 1 USDC-equivalent of the fiat amount = 0.001 test SOL (so 25.00 USDC-equivalent = 0.025 test SOL). The fiat exchange rate is real CoinGecko data; the settled test SOL is not worth that amount.' : 'Fiat amounts are converted to USDC at the rate shown, then locked. The merchant receives USDC on Solana, not a bank deposit.'} A payment counts only after ASSAY verifies the exact amount, recipient and reference on chain.</Notice>
         </>
       ) : (
         <>

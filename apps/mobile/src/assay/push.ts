@@ -44,3 +44,6 @@ export function wirePushListeners(): () => void {
   })
   return () => { refresh.remove(); tap.remove() }
 }
+
+/** Last test-push per-device result, kept for the Diagnostics screen only. */
+export const pushDiag: { last: unknown; at: number | null } = { last: null, at: null }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
-import { alertsEnabled, disableAlerts, enableAlerts } from '@/assay/push'
+import { pushDiag, alertsEnabled, disableAlerts, enableAlerts } from '@/assay/push'
 import { get, post } from '@/assay/api'
 import { AssetIcon, useAssets } from '@/assay/assets'
 import { useSession } from '@/assay/session'
@@ -34,9 +34,9 @@ export default function Watch() {
   const names = useAssets([...rules.map((r) => r.mint), ...inbox.map((a) => a.mint)])
   const testPush = async () => {
     setPushMsg(null)
-    try { const r = await post('/v1/alerts/test-push', {}); setPushMsg(r.result === 'FCM_NOT_CONFIGURED' ? 'This build has no push delivery configured.' : r.devices === 0 ? 'No registered device found for this wallet. Turn on push alerts first.' : `Sent ${r.sent} of ${r.devices} test message(s). Result per device: ${JSON.stringify(r.result)}`) } catch (e: any) { setPushMsg(e.message) }
+    try { const r = await post('/v1/alerts/test-push', {}); setPushMsg(r.result === 'FCM_NOT_CONFIGURED' ? 'This build has no push delivery configured.' : (pushDiag.last = r.result, pushDiag.at = Date.now(), r.message ?? 'Test message sent.')); void load() } catch (e: any) { setPushMsg(e.message) }
   }
-  const val = (metric: string, v?: string | null) => (v ? fmtThreshold(metric, v) : '—')
+  const val = (metric: string, v?: string | null) => (v ? fmtThreshold(metric, v) : 'awaiting observation')
   const when = (ms?: number | null) => (ms ? new Date(ms).toLocaleString() : 'never')
   const add = async () => {
     setErr(null)
