@@ -7,8 +7,7 @@ import { useSession } from '@/assay/session'
 import { Btn, Card, Empty, ErrorNote, Icon, Input, ListRow, Notice, Screen, Segmented, SectionTitle, short, T } from '@/assay/ui'
 import { space } from '@/assay/theme'
 
-import { formatScaled } from '@assay/decision'
-const fmtThreshold = (metric: string, t: string) => { try { return metric === 'price_usd' || metric === 'liquidity_usd' ? `$${formatScaled(BigInt(t), 18, 6)}` : `${Number(t) / 100}%`; } catch { return t } }
+import { fmtThreshold, pushLabel } from '@/assay/watchfmt'
 // Metrics the server cron evaluates from one batched CoinGecko call: price, pool liquidity reserve and absolute 24h move.
 const METRICS: [string, string][] = [['price_usd', 'Price'], ['liquidity_usd', 'Liquidity'], ['pct_move', '24h move']]
 
@@ -72,7 +71,7 @@ export default function Watch() {
       </Card>
       <SectionTitle>Inbox</SectionTitle>
       <Card padded={false} style={{ paddingHorizontal: space.lg }}>
-        {inbox.length === 0 ? <Empty title="No alerts" body="Crossings show up here." /> : inbox.map((a, i) => <ListRow key={a.id} left={<AssetIcon mint={a.mint} symbol={names(a.mint)?.symbol} />} title={`${names(a.mint)?.symbol ?? short(a.mint, 5)}${a.read ? '' : '  · new'}`} subtitle={`${fmtThreshold(a.metric ?? 'price_usd', a.value)} · was ${a.prev_value ? fmtThreshold(a.metric ?? 'price_usd', a.prev_value) : '—'} · ${when(a.observed_at)}\nPush: ${a.push ?? 'not attempted'}`} last={i === inbox.length - 1} />)}
+        {inbox.length === 0 ? <Empty title="No alerts" body="Crossings show up here." /> : inbox.map((a, i) => <ListRow key={a.id} left={<AssetIcon mint={a.mint} symbol={names(a.mint)?.symbol} />} title={`${names(a.mint)?.symbol ?? short(a.mint, 5)}${a.read ? '' : '  · new'}`} subtitle={`${fmtThreshold(a.metric ?? 'price_usd', a.value)} · was ${a.prev_value ? fmtThreshold(a.metric ?? 'price_usd', a.prev_value) : '—'} · ${when(a.observed_at)}\n${pushLabel(a.push)}`} last={i === inbox.length - 1} />)}
       </Card>
     </Screen>
   )

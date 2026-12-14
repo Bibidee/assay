@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { AssetIcon } from '@/assay/assets'
+import { AssetIcon, useAssets } from '@/assay/assets'
+import { fmtThreshold } from '@/assay/watchfmt'
 import { fmtUnits } from '../../assay/amount'
 import { useCallback, useEffect, useState } from 'react'
 import { useRefreshTick } from '../../assay/refresh'
@@ -53,6 +54,7 @@ export default function Home() {
   useEffect(() => { void load() }, [load, tick])
   // Returning to Home (e.g. from the alerts screen) always re-reads the inbox so the badge is never stale.
   useFocusEffect(useCallback(() => { void load() }, [load]))
+  const alertNames = useAssets(inbox.map((a) => a.mint))
   const unread = inbox.filter((a) => !a.read).length
 
   if (s.status === 'loading') return <Screen large><Loading /></Screen>
@@ -194,7 +196,7 @@ export default function Home() {
       <SectionTitle action={inbox.length ? <Text onPress={() => router.push('/watch')} style={{ color: c.accent, fontWeight: '800', fontSize: 13, marginBottom: 4 }}>See all</Text> : undefined}>Alerts</SectionTitle>
       <Card padded={false}>
         {inbox.length === 0 ? <Empty title="No alerts yet" body="Create a price or liquidity rule and ASSAY will tell you when it crosses." action={<Btn small kind="ghost" title="Create a rule" onPress={() => router.push('/watch')} />} /> : inbox.slice(0, 4).map((a, i, arr) => (
-          <ListRow key={a.id} left={<AssetIcon mint={a.mint} />} title={short(a.mint, 5)} subtitle={`${a.value} · was ${a.prev_value ?? '—'}`} right={<Chevron />} onPress={() => router.push(`/token/${a.mint}`)} last={i === arr.length - 1} />
+          <ListRow key={a.id} left={<AssetIcon mint={a.mint} symbol={alertNames(a.mint)?.symbol} />} title={alertNames(a.mint)?.symbol ?? short(a.mint, 5)} subtitle={`${fmtThreshold(a.metric ?? 'price_usd', a.value)} · was ${a.prev_value ? fmtThreshold(a.metric ?? 'price_usd', a.prev_value) : '—'}`} right={<Chevron />} onPress={() => router.push(`/token/${a.mint}`)} last={i === arr.length - 1} />
         ))}
       </Card>
       <Attribution />

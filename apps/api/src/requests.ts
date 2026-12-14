@@ -13,6 +13,9 @@ import { HttpError, isAddress, now, randomHex, reqStr, reqUnits, rid } from './u
 type Cl = ReturnType<typeof clients>;
 
 /** Merchant creates a locked-term request. No fee to create. Reference = random 32-byte key (unique per request, bound into the transfer). */
+/** Control and bidirectional-override characters can disguise the real text of a payment purpose; they are removed and whitespace is collapsed. */
+export const cleanText = (t: string) => t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+
 export async function createRequest(env: Env, c: Cl, s: Session, b: any, lock?: { rate: string; observedAt: number; note: string; currency: string }) {
   if (!flagOn(env, 'PAY')) throw new HttpError(503, 'FLOW_DISABLED', 'Payments disabled');
   const mint = reqStr(b.mint, 'mint');
@@ -45,7 +48,7 @@ export async function createRequest(env: Env, c: Cl, s: Session, b: any, lock?: 
   if (!facts) throw new HttpError(422, 'MINT_NOT_FOUND', 'Mint not found on this network');
   const reference = bs58.encode(crypto.getRandomValues(new Uint8Array(32)));
   const id = rid(); const publicId = randomHex(12); const t = now();
-  await env.DB.prepare('INSERT INTO payment_requests (id,public_id,network,merchant,recipient,mint,decimals,units,reference,ref_currency,ref_amount,purpose,status,finality,expires_at,created_at,fx_rate,fx_source,fx_observed_at,fx_note,recipient_name,recipient_resolved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, publicId, network(env), s.address, recipient, mint, facts.decimals, units, reference, refCurrency, refAmount, typeof b.purpose === 'string' ? b.purpose.slice(0, 120) : null, 'open', b.finality === 'finalized' ? 'finalized' : 'confirmed', t + ttl * 1000, t, fx ? parseRate(fx.rate).toString() : null, fx?.source ?? null, fx?.observedAt ?? null, fx?.note ?? null, recipientName, resolvedAt).run();
+  await env.DB.prepare('INSERT INTO payment_requests (id,public_id,network,merchant,recipient,mint,decimals,units,reference,ref_currency,ref_amount,purpose,status,finality,expires_at,created_at,fx_rate,fx_source,fx_observed_at,fx_note,recipient_name,recipient_resolved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, publicId, network(env), s.address, recipient, mint, facts.decimals, units, reference, refCurrency, refAmount, typeof b.purpose === 'string' ? cleanText(b.purpose).slice(0, 120) || null : null, 'open', b.finality === 'finalized' ? 'finalized' : 'confirmed', t + ttl * 1000, t, fx ? parseRate(fx.rate).toString() : null, fx?.source ?? null, fx?.observedAt ?? null, fx?.note ?? null, recipientName, resolvedAt).run();
   return { id, publicId, reference, units, recipient, recipientName, expiresAt: t + ttl * 1000, fiat: refCurrency ? { currency: refCurrency, amount: refAmount, rate: fx?.rate, rateObservedAt: fx?.observedAt, note: fx?.note } : undefined, link: `${network(env) === 'devnet' ? 'assay-judge' : 'assay'}://pay/${publicId}` };
 }
 

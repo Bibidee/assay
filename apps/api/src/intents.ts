@@ -172,10 +172,11 @@ async function assertReferenceFree(env: Env, intentId: string, ref: string | nul
 }
 
 /** A merchant request can only be paid while it is open, unexpired (with room to land) and with matching recipient/asset/amount. */
-async function assertRequestPayable(env: Env, intent: Intent, marginMs = 90_000) {
+export async function assertRequestPayable(env: Env, intent: Intent, marginMs = 90_000) {
   if (!intent.reference || !(intent.operation === 'pay-direct' || intent.operation === 'pay-any-token')) return;
   const r = await env.DB.prepare('SELECT status,expires_at,recipient,mint,units FROM payment_requests WHERE network=? AND reference=?').bind(network(env), intent.reference).first<any>();
   if (!r) return;
+  if (intent.signer && intent.signer === r.recipient) throw new HttpError(422, 'SELF_PAYMENT', 'You are the recipient of this request. Paying yourself would only cost network fees, so nothing was prepared.');
   const mint = intent.operation === 'pay-direct' ? intent.input.mint : intent.output!.mint;
   if (r.status !== 'open') throw new HttpError(409, 'REQUEST_NOT_OPEN', `This payment request is ${r.status}.`);
   if (r.expires_at < now() + marginMs) throw new HttpError(409, 'REQUEST_EXPIRED', 'This payment request has expired or is about to; ask the merchant for a new one.');
