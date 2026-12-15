@@ -22,7 +22,7 @@ describe('reopening a payment request that is already settled, expired or altere
 });
 
 import { cleanText } from '../src/requests.js';
-describe('ported hardening (reviewed against the read-only TALLY reference)', () => {
+describe('payment hardening', () => {
   it('paying your own request is refused before anything is prepared', async () => {
     await expect(assertRequestPayable(env(setup('open')), intent({ signer: M }))).rejects.toMatchObject({ code: 'SELF_PAYMENT' });
   });

@@ -63,5 +63,5 @@ Explorer references (devnet): signatures in the two `physical-*.md` files, each 
 - Phantom may show its own yellow new-domain warning; ASSAY does not and cannot suppress it.
 - Market-triggered push delivery has not been verified on a device; a test push delivered on the judge build in the owner's 0.1.3 run.
 - Token and RWA issuer logos come from CoinGecko by exact mint / issuer id; where CoinGecko has no image, ASSAY shows initials rather than invent one.
-- TALLY-style frozen-account, first-time-recipient and large-amount warnings are not ported (see `docs/TALLY_AUDIT.md`).
+- Frozen-account, first-time-recipient and large-amount warnings are not implemented.
 - Seeker hardware and NFC are not verified.

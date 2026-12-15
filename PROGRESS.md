@@ -13,7 +13,7 @@ Final pass: wallet-guard-compatible signed-message acceptance with immutable cor
 2026-12-12 acceptance pass: durable guards, simulation assertions, filtered receipts, recovery records, migration 0006, Workers and APKs redeployed/rebuilt. See RELEASE_STATUS.md.
 
 v0.1.6 (2026-12-14): final correction cycle (enriched discovery metadata, issuer logos, verdict sentence, search presentation, safe-area fallback). Submission freeze.
-v0.1.5 (2026-12-14): final acceptance corrections (token search, metadata consistency, security-fact reconciliation, verdict wording, market-intel scopes, watch summaries, safe area, isolation tests, TALLY review). Feature freeze.
+v0.1.5 (2026-12-14): final acceptance corrections (token search, metadata consistency, security-fact reconciliation, verdict wording, market-intel scopes, watch summaries, safe area, isolation tests, payment-reliability review). Feature freeze.
 v0.1.4 (2026-12-13): final corrective release after physical-device testing of 0.1.3 (single-session sign-in, blockhash recovery, evidence consistency, watch consistency, logos, insets). Feature freeze.
 v0.1.3 (2026-12-13): corrective release after physical-device testing (sign-in fallback, reviewed spend limits, balance-aware flows, evidence accuracy, logos, RWA navigation, insets, watch diagnostics, network isolation). Development frozen after this release.
 v0.1.2 (2026-12-12): financial hardening (atomic reservation, recovery), combined SIWS sign-in, CoinGecko token + wallet intelligence, token QR, Seeker indicators, docs and store drafts; see RELEASE_NOTES.md. Feature development frozen after this release.

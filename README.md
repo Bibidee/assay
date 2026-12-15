@@ -8,6 +8,8 @@
 > | **`assay-0.1.6.apk`** (production, dApp Store candidate) | Solana mainnet | `app.assay.seeker` | `dfa9c8695c244c55f73f8ea82f7a5348f6d27600707de0614534972d7c51f995` |
 > | **`assay-judge-0.1.6.apk`** (judge test build, free) | Solana devnet | `app.assay.seeker.judge` | `329be596c40d2899ac07786f45735538418f1e4d3f6a5c2bc186ab6352d5d78c` |
 >
+> **Direct APK links (available now, branch `apk-dist-v0.1.6`):** [assay-0.1.6.apk](https://raw.githubusercontent.com/Bibidee/assay/apk-dist-v0.1.6/assay-0.1.6.apk) · [assay-judge-0.1.6.apk](https://raw.githubusercontent.com/Bibidee/assay/apk-dist-v0.1.6/assay-judge-0.1.6.apk) · [branch](https://github.com/Bibidee/assay/tree/apk-dist-v0.1.6). The formal GitHub Release will follow.
+>
 > Verify: `sha256sum assay-*.apk` against `SHA256SUMS`. Signing cert SHA-256: production `5770...5300`, judge `49ad...b0a7` (full values in [evidence/release/apk-verification.md](evidence/release/apk-verification.md)).
 > **Public website:** https://assay-api.assay-seeker.workers.dev/ ([privacy](https://assay-api.assay-seeker.workers.dev/privacy), [terms](https://assay-api.assay-seeker.workers.dev/terms), [support](https://assay-api.assay-seeker.workers.dev/support)).
 > **Solana dApp Store:** prepared, **not submitted, not approved** ([docs/DAPP_STORE.md](docs/DAPP_STORE.md)).
@@ -107,7 +109,7 @@ Market data: [CoinGecko](https://www.coingecko.com/). Licence: MIT. Privacy: [do
 APK links appear on the GitHub Releases page (`https://github.com/Bibidee/assay/releases`) after the owner publishes `v0.1.5` (see `docs/OWNER_BLOCKERS.md`). Verify with `sha256sum -c SHA256SUMS`:
 - `assay-0.1.6.apk` (mainnet) `dfa9c8695c244c55f73f8ea82f7a5348f6d27600707de0614534972d7c51f995`
 - `assay-judge-0.1.6.apk` (devnet) `329be596c40d2899ac07786f45735538418f1e4d3f6a5c2bc186ab6352d5d78c`
-Submission package (quick-start, CoinGecko/Solana explanation, evidence manifest, demo walkthrough, known limitations): [docs/SUBMISSION.md](docs/SUBMISSION.md). Transaction-reliability review: [docs/TALLY_AUDIT.md](docs/TALLY_AUDIT.md). Judge guide: `docs/JUDGE_GUIDE.md`. Device checklists: `docs/DEVICE_CHECKLISTS.md`.
+Submission package (quick-start, CoinGecko/Solana explanation, evidence manifest, demo walkthrough, known limitations): [docs/SUBMISSION.md](docs/SUBMISSION.md). Judge guide: `docs/JUDGE_GUIDE.md`. Device checklists: `docs/DEVICE_CHECKLISTS.md`.
 
 
 ## CoinGecko access and graceful degradation

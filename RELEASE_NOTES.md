@@ -21,7 +21,7 @@ Final acceptance corrections after owner review of 0.1.4. No new features, no re
 - **Watch and alerts.** Test-push results are readable ("Delivered to 1 device. 1 registration was no longer valid and was deactivated."), raw per-device detail is only in Diagnostics, active-device counts count only active registrations and the list reloads after a test, Home alerts show symbols, logos and formatted values, and a rule with no observation says "awaiting observation".
 - **Safe area.** On Android the scroll content now clears at least 64 dp at the bottom (edge-to-edge builds can report a zero inset), plus the keyboard height.
 - **Isolation.** A new suite runs production and judge against one shared database and proves sessions, payment requests, rules, devices and alerts do not cross networks, and that canonical mints never resolve across networks. The judge labels CoinGecko mainnet intelligence "Mainnet reference only", and explains its devnet fiat test scale (1 USDC-equivalent = 0.001 test SOL).
-- **Payments hardening (from the TALLY review, `docs/TALLY_AUDIT.md`).** Paying your own request is refused; control/bidi characters are stripped from payment purposes; reopening a paid, expired or altered request is covered by integration tests.
+- **Payments hardening.** Paying your own request is refused; control/bidi characters are stripped from payment purposes; reopening a paid, expired or altered request is covered by integration tests.
 - **Evidence.** `evidence/device/physical-0.1.4.md` records the owner's 14 Dec 2026 devnet payment and its independently re-read chain data, separately from tests.
 Known limits are in `docs/SUBMISSION.md`.
 
