@@ -21,6 +21,13 @@ reviewable record, the **ASSAY Decision Envelope**, before your wallet is asked 
 
 Built for the CoinGecko × Superteam Long Tail "Seeker Mobile Apps" track. No custody, no custom on-chain program, no runtime AI: your keys stay in your wallet (Mobile Wallet Adapter / Seed Vault).
 
+## Screenshots (production v0.1.6, Android phone, Solana mainnet, read-only)
+| Discover (CoinGecko trending) | Verdict and CoinGecko counterfactual | Executable Jupiter quote | On-chain state wins |
+|---|---|---|---|
+| <img src="docs/screenshots/01-explore-trending-coingecko.jpg" width="200"> | <img src="docs/screenshots/02-verdict-counterfactual.jpg" width="200"> | <img src="docs/screenshots/03-executable-quote.jpg" width="200"> | <img src="docs/screenshots/04-onchain-state-wins.jpg" width="200"> |
+
+Frames from an owner screen recording of the production build on 15 Dec 2026. Nothing was signed or executed in the recording; see [evidence/device/mainnet-readonly-0.1.6.md](evidence/device/mainnet-readonly-0.1.6.md).
+
 ## Submission summary (CoinGecko × Superteam Long Tail "Seeker Mobile Apps")
 **Template provenance.** The app shell started from Solana Mobile's `templates/mobile/expo-kit-wallet`, pinned at upstream commit
 [`44efac78c3391a896c84e4521917995bc7f057cf`](https://github.com/solana-mobile/templates/tree/44efac78c3391a896c84e4521917995bc7f057cf/mobile/expo-kit-wallet).
@@ -50,7 +57,7 @@ Mobile: `cd apps/mobile && npm ci --legacy-peer-deps && npx expo prebuild -p and
 **Releases.** See the Download box above. If the Releases page is empty, the owner has not yet published tag `v0.1.6`; the signed APK hashes are then the only release claim. dApp Store: prepared in [docs/DAPP_STORE.md](docs/DAPP_STORE.md), publication and approval are **not** claimed.
 
 **Reproducible evidence.** Tests: `npx vitest run`. Fork end-to-end: see "Develop". CoinGecko ablation: `evidence/coingecko/`. Design notes: [docs/DESIGN_NOTES.md](docs/DESIGN_NOTES.md).
-Evidence is labelled by environment (unit / Surfpool fork / devnet / mainnet simulation / emulator / physical device) in [EVIDENCE.md](EVIDENCE.md). No genuine device screenshots are included yet; the UI previews in
+Evidence is labelled by environment (unit / Surfpool fork / devnet / mainnet simulation / emulator / physical device) in [EVIDENCE.md](EVIDENCE.md). Genuine screenshots from the production build on a physical Android phone are in [docs/screenshots](docs/screenshots) (read-only recording, see [evidence/device/mainnet-readonly-0.1.6.md](evidence/device/mainnet-readonly-0.1.6.md)); the UI previews in
 `evidence/ui-preview` are fixtures, not device captures.
 
 ## What it does
@@ -76,7 +83,7 @@ Without: 0 eligible, 0 review, 1 blocked, 29 unknown. The decision changed for 1
 
 ## Status at a glance
 Read [RELEASE_STATUS.md](RELEASE_STATUS.md) for the per-requirement ledger. Verified: unit/contract/adversarial tests, Surfpool end-to-end on a private mainnet fork (swap, atomic pay, SOL/USDC payments, Earn deposit + withdraw, bill split),
-both Workers deployed with D1 and cron, signed APKs. **Physical device**: the owner has tested the 0.1.3 and 0.1.4 builds on a phone with Phantom on devnet (`evidence/device/physical-0.1.3.md`, `physical-0.1.4.md`, with independently re-read devnet transactions); v0.1.6 has not been run on a device by the builder. TalkBack and Seeker hardware are not verified. No mainnet transaction has been executed by this project. Browser previews in `evidence/ui-preview` are fixtures, not device evidence.
+both Workers deployed with D1 and cron, signed APKs. **Physical device**: the owner has tested the 0.1.3 and 0.1.4 builds on a phone with Phantom on devnet (`evidence/device/physical-0.1.3.md`, `physical-0.1.4.md`, with independently re-read devnet transactions); v0.1.6 has not been run on a device by the builder; the owner's read-only recording of the production 0.1.6 build on a phone is summarised in `evidence/device/mainnet-readonly-0.1.6.md` (no signing or execution shown). TalkBack and Seeker hardware are not verified. No mainnet transaction has been executed by this project. Browser previews in `evidence/ui-preview` are fixtures, not device evidence.
 
 ## Architecture
 ```
